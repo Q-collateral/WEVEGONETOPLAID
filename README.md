@@ -87,21 +87,18 @@ dotnet build Source -c Release -p:RimWorldDir="C:\Program Files (x86)\Steam\stea
 
 The first tool makes a copy of the game's main file in which the private parts the mod reads are visible to the compiler. **Never share that copy or anything else in `refs`:** it is RimWorld's own code. The `.gitignore` file keeps it out of the repository.
 
-## Reporting a problem
+## Questions, feedback and problems
 
-Please open an issue with:
+- **Questions, ideas, or how it runs on your PC:** write in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions).
+- **Something is broken:** open an [issue](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new/choose). The form asks for your mod list, what you were doing and the file `Player.log`.
 
-1. Your mod list
-2. What you were doing when it happened
-3. `Player.log`, copied before you start the game again
-
-You find the log here:
+You find the log here. Copy it before you start the game again, because each start writes over it:
 
 ```
 %USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs
 ```
 
-The log can contain the name of your Windows account. Replace it before you post the file.
+**The log can contain the name of your Windows account.** Replace it before you post the file.
 
 ## License and credit
 

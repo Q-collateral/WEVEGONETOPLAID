@@ -1,0 +1,71 @@
+name: Something went wrong
+description: A crash, red error lines, something slow, or something that looks or behaves wrong
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping! Please **back up your save** before you try anything else.
+        If you can, check first whether it still happens with only Harmony and this mod turned on.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you were doing, what you expected, and what you saw instead. Pictures help.
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+        - I haven't tried again
+    validations:
+      required: true
+  - type: dropdown
+    id: without
+    attributes:
+      label: Does it also happen without this mod?
+      options:
+        - "No, only with it"
+        - "Yes, also without it"
+        - I haven't tried
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the mod
+      description: You find it in the game's mod list.
+      placeholder: "0.9.1"
+    validations:
+      required: true
+  - type: input
+    id: map
+    attributes:
+      label: Map size and number of colonists
+      placeholder: "250 x 250, 12 colonists"
+  - type: input
+    id: pc
+    attributes:
+      label: Your PC
+      placeholder: "Processor, memory, graphics card"
+  - type: textarea
+    id: mods
+    attributes:
+      label: Your mod list
+      description: All mods that were turned on, and which expansions you have.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Player.log
+      description: |
+        Drag the file in here. You find it in `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs`. Copy it before you start the game again, because each start writes over it.
+
+        **It can contain the name of your Windows account.** Open it in a text editor and replace the name before you add the file.
