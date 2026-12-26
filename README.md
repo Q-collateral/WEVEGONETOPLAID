@@ -87,6 +87,28 @@ dotnet build Source -c Release -p:RimWorldDir="C:\Program Files (x86)\Steam\stea
 
 The first tool makes a copy of the game's main file in which the private parts the mod reads are visible to the compiler. **Never share that copy or anything else in `refs`:** it is RimWorld's own code. The `.gitignore` file keeps it out of the repository.
 
+## Test it on your PC
+
+The mod has a built-in benchmark. It builds the same test colony from the same seed, once without the mod's changes and once with them, and compares the two. It uses its own test games and doesn't touch your saves.
+
+1. Turn on only Harmony and this mod, start the game and stay at the main menu.
+2. Click **Performance benchmark** at the top left. The mod's settings open.
+3. Scroll down to **Benchmark** and set **Map size** to 250 and **Runs each way** to 1.
+4. Scroll back up and click one of these. Each button says about how long it takes:
+   - **Run the A/B benchmark:** making a new map, and playing a small colony
+   - **Colony stress test A/B:** 25, 50, 100, 200 and 350 colonists. This is where the mod helps most. On a slower PC, change the colony test sizes to `25,50,100` first.
+5. Leave the PC alone until a window says "Benchmark finished". Moving windows or watching a video changes the numbers.
+
+The window shows the result. It is also saved here:
+
+```
+%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\WeveGoneToPlaid\BenchmarkReport.txt
+```
+
+"The maps were NOT all the same" is normal when the mod is compared with the base game: a few plants stand in other places.
+
+Please share your numbers in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions), good or bad. Results from average and older PCs help the most.
+
 ## Questions, feedback and problems
 
 - **Questions, ideas, or how it runs on your PC:** write in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions).
