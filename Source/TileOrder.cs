@@ -21,17 +21,20 @@ namespace GoneToPlaid
         sealed class Strip { public int from = -1, n; public int[] tile = new int[Ahead]; }
         public sealed class Order
         {
-            internal int n, w, h; readonly uint[] key = new uint[Rounds]; const int Rounds = 4; const uint M1 = 0x9E3779B1u, M2 = 0x85EBCA77u; readonly Strip[] strips = { new Strip(), new Strip(), new Strip(), new Strip(), new Strip(), new Strip() }; int last, turn, single = -2;
-            public Order(int width, int height, int seed)
+            internal int n, w, h; readonly uint[] key = new uint[Rounds]; const int Rounds = 4; const uint M1 = 0x9E3779B1u, M2 = 0x85EBCA77u; readonly Strip[] strips = { new Strip(), new Strip(), new Strip(), new Strip(), new Strip(), new Strip() }; int last, turn, single = -2; readonly int run;
+            // run: up to eight tiles that lie side by side in a row come one after the other (the rows are moved by an amount that is the same for eight columns). Everything the game keeps for a tile lies in rows, so eight tiles share a piece of memory
+            // instead of waiting for eight. Every tile still comes once in each round. The list for making a map (GetAll) keeps single tiles, so that the same seed gives the same map as before.
+            public Order(int width, int height, int seed, bool runs = true)
             {
+                run = runs ? 3 : 0;
                 w = width; h = height; n = w * h; uint x = (uint)seed; for (int r = 0; r < Rounds; r++) { x += 0x9E3779B9u; uint z = x; z = (z ^ z >> 16) * 0x85EBCA6Bu; z = (z ^ z >> 13) * 0xC2B2AE35u; key[r] = z ^ z >> 16; }
             }
             // The number is taken as a tile (x, z). In turn the column moves by an amount that depends on the row, and the row by one that depends on the column: each such step can be undone, so no
             // two numbers end on the same tile. What comes out is x and z in one number (z in the upper half).
             static uint Shift(uint v, uint k, uint size) { uint a = (v + k) * M1; a ^= a >> 15; a *= M2; return (a >> 16) * size >> 16; }
-            public int One(int i) { uint x = (uint)(i % w), z = (uint)(i / w); for (int r = 0; r < Rounds; r += 2) { x += Shift(z, key[r], (uint)w); if (x >= (uint)w) x -= (uint)w; z += Shift(x, key[r + 1], (uint)h); if (z >= (uint)h) z -= (uint)h; } return (int)(x | z << 16); }
+            public int One(int i) { uint x = (uint)(i % w), z = (uint)(i / w); for (int r = 0; r < Rounds; r += 2) { x += Shift(z, key[r], (uint)w); if (x >= (uint)w) x -= (uint)w; z += Shift(x >> run, key[r + 1], (uint)h); if (z >= (uint)h) z -= (uint)h; } return (int)(x | z << 16); }
             // the other way round: as which number the tile (x, z) comes
-            public int Number(int tx, int tz) { uint x = (uint)tx, z = (uint)tz; for (int r = Rounds - 2; r >= 0; r -= 2) { uint a = Shift(x, key[r + 1], (uint)h); z = z >= a ? z - a : z + (uint)h - a; a = Shift(z, key[r], (uint)w); x = x >= a ? x - a : x + (uint)w - a; } return (int)(z * (uint)w + x); }
+            public int Number(int tx, int tz) { uint x = (uint)tx, z = (uint)tz; for (int r = Rounds - 2; r >= 0; r -= 2) { uint a = Shift(x >> run, key[r + 1], (uint)h); z = z >= a ? z - a : z + (uint)h - a; a = Shift(z, key[r], (uint)w); x = x >= a ? x - a : x + (uint)w - a; } return (int)(z * (uint)w + x); }
             [MethodImpl(MethodImplOptions.AggressiveOptimization)] public void Some(int from, int count, int* to)
             {
                 int i = 0; if (Vector256.IsHardwareAccelerated && w >= 8)
@@ -42,9 +45,9 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
                     {
                         Vector256<uint> x1 = X, z1 = Z, a1, a2; X += eight; over = Vector256.GreaterThanOrEqual(X, W); X -= over & W; Z -= over; Vector256<uint> x2 = X, z2 = Z; X += eight; over = Vector256.GreaterThanOrEqual(X, W); X -= over & W; Z -= over; 
                         a1 = (z1 + k0) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; x1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * W, 16); x1 = Vector256.Min(x1, x1 - W); a2 = (z2 + k0) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; x2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * W, 16); x2 = Vector256.Min(x2, x2 - W); 
-                        a1 = (x1 + k1) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; z1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * H, 16); z1 = Vector256.Min(z1, z1 - H); a2 = (x2 + k1) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; z2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * H, 16); z2 = Vector256.Min(z2, z2 - H); 
+                        a1 = (Vector256.ShiftRightLogical(x1, run) + k1) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; z1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * H, 16); z1 = Vector256.Min(z1, z1 - H); a2 = (Vector256.ShiftRightLogical(x2, run) + k1) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; z2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * H, 16); z2 = Vector256.Min(z2, z2 - H); 
                         a1 = (z1 + k2) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; x1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * W, 16); x1 = Vector256.Min(x1, x1 - W); a2 = (z2 + k2) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; x2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * W, 16); x2 = Vector256.Min(x2, x2 - W); 
-                        a1 = (x1 + k3) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; z1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * H, 16); z1 = Vector256.Min(z1, z1 - H); a2 = (x2 + k3) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; z2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * H, 16); z2 = Vector256.Min(z2, z2 - H); 
+                        a1 = (Vector256.ShiftRightLogical(x1, run) + k3) * m1; a1 ^= Vector256.ShiftRightLogical(a1, 15); a1 *= m2; z1 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a1, 16) * H, 16); z1 = Vector256.Min(z1, z1 - H); a2 = (Vector256.ShiftRightLogical(x2, run) + k3) * m1; a2 ^= Vector256.ShiftRightLogical(a2, 15); a2 *= m2; z2 += Vector256.ShiftRightLogical(Vector256.ShiftRightLogical(a2, 16) * H, 16); z2 = Vector256.Min(z2, z2 - H); 
                         (x1 | Vector256.ShiftLeft(z1, 16)).AsInt32().Store(to + i); (x2 | Vector256.ShiftLeft(z2, 16)).AsInt32().Store(to + i + 8);
                     }
                 }
@@ -67,10 +70,11 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
         static readonly ConditionalWeakTable<MapCellsInRandomOrder, Order> orders = new ConditionalWeakTable<MapCellsInRandomOrder, Order>(); static MapCellsInRandomOrder lastFor; static Order lastOrder;
         public static Order Of(MapCellsInRandomOrder o)
         {
-            if (ReferenceEquals(o, lastFor)) return lastOrder; if (!orders.TryGetValue(o, out var x)) { var m = o.map; x = new Order(m.Size.x, m.Size.z, Find.World.info.Seed ^ m.Tile.GetHashCode()); orders.Add(o, x); bytesSaved += m.Area * 12L; } lastFor = o; lastOrder = x; return x;
+            if (ReferenceEquals(o, lastFor)) return lastOrder; if (!orders.TryGetValue(o, out var x)) { var m = o.map; x = new Order(m.Size.x, m.Size.z, Seed(m)); orders.Add(o, x); bytesSaved += m.Area * 12L; } lastFor = o; lastOrder = x; return x;
         }
         public static void Forget() { lastFor = null; lastOrder = null; Patch_Gas.order = null; GasFast.Forget(); }
-        static bool looked, others; public static bool On { get { if (Off || !(PlaidMod.Settings?.speedLoadPieces ?? false)) return false; if (!looked) { looked = true; foreach (var n in new[] { "Get", "GetAll", "CreateListIfShould" }) others |= Optimizations.OthersPatch(AccessTools.Method(typeof(MapCellsInRandomOrder), n)); } return !others; } }
+        static int Seed(Map m) => Find.World.info.Seed ^ m.Tile.GetHashCode();
+        static bool looked, others; public static bool On { get { if (Off || !(PlaidMod.Settings?.speedMaking ?? false)) return false; if (!looked) { looked = true; foreach (var n in new[] { "Get", "GetAll", "CreateListIfShould" }) others |= Optimizations.OthersPatch(AccessTools.Method(typeof(MapCellsInRandomOrder), n)); } return !others; } }
         internal static bool Fits(Map m) => m.Size.y == 1 && m.Size.x < 65536 && m.Size.z < 65536;
         static bool Main => Environment.CurrentManagedThreadId == SpeedCaches.mainThread;
         static IntVec3 Tile(MapCellsInRandomOrder o, int i) { if (!Main) { var y = orders.TryGetValue(o, out var k) ? k : null; if (y == null) lock (orders) y = Of(o); return At(y.One(i)); } var x = Of(o); return At(x.At(i)); }
@@ -84,7 +88,8 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
             static bool Prefix(MapCellsInRandomOrder __instance)
             {
                 if (__instance.randomizedCells != null || !On || !Fits(__instance.map)) return true; var x = Of(__instance); int n = x.n; var l = new List<IntVec3>(n); System.Runtime.InteropServices.CollectionsMarshal.SetCount(l, n);
-                WorkScheduler.For(n, 16384, (a, b) => { int* t = stackalloc int[256]; var to = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(l); for (int i = a; i < b; i += 256) { int c = Math.Min(256, b - i); x.Some(i, c, t); for (int k = 0; k < c; k++) to[i + k] = At(t[k]); } }); __instance.randomizedCells = l; listsMade++; return false;
+                var plain = new Order(x.w, x.h, Seed(__instance.map), false);
+                WorkScheduler.For(n, 16384, (a, b) => { int* t = stackalloc int[256]; var to = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(l); for (int i = a; i < b; i += 256) { int c = Math.Min(256, b - i); plain.Some(i, c, t); for (int k = 0; k < c; k++) to[i + k] = At(t[k]); } }); __instance.randomizedCells = l; listsMade++; return false;
             }
         }
         // the map is ready: the whole list isn't needed any more

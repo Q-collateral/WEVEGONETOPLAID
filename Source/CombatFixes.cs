@@ -523,10 +523,10 @@ namespace GoneToPlaid
                 var info = Harmony.GetPatchInfo(potential);
                 if (info == null) return;
                 var others = new HashSet<string>();
-                foreach (var p in info.Prefixes) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
-                foreach (var p in info.Postfixes) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
-                foreach (var p in info.Transpilers) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
-                foreach (var p in info.Finalizers) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
+                foreach (var p in info.Prefixes) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
+                foreach (var p in info.Postfixes) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
+                foreach (var p in info.Transpilers) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
+                foreach (var p in info.Finalizers) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
                 if (others.Count > 0) { off = true; offWhy = "another mod changes the list of possible targets (" + string.Join(", ", others) + ")"; }
             }
             catch (Exception e) { off = true; offWhy = "could not read the other patches: " + e.Message; }

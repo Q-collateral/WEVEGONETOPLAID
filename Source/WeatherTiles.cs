@@ -25,16 +25,16 @@ namespace GoneToPlaid
     // all rooms that are outdoors have the same temperature. So four bits are kept for each tile, side by side: nothing here can do anything by itself; no snow or sand lies here; and where it is:
     // not known, outdoors, no room (a wall, rock), rock with nothing but rock around it. One look, one number. The bits are found out when a tile comes up and are taken back when a region is made
     // anew, a room that isn't outdoors was put together or lost a roof, or something comes or goes. Taking back too many does no harm, they are found out again.
-    public static class WeatherTiles
+    public static partial class WeatherTiles
     {
-        internal sealed class State { public Map map; public int cells, width; public uint[] bits; public bool mixed = true; public float temp; }       // bits: see above; temp: what all rooms outdoors have had since the game last made them the same; mixed: not all of them have it now
+        internal sealed class State { public Map map; public int cells, width; public uint[] bits; public bool mixed = true; public float temp; public TileOrder.Order order; public ulong[] look, ice, wet; public bool anyIce; public int iceAt = -999999, roomsAt = -999; public bool hot, cold, fill; }       // bits: see above; temp: what all rooms outdoors have had since the game last made them the same; mixed: not all of them have it now
         const uint CalmBit = 1, BareBit = 2, Where = 12; const int Outdoors = 1, NoRoom = 2, Rock = 3;
         static readonly ConditionalWeakTable<Map, State> states = new ConditionalWeakTable<Map, State>(); static State last;
         static readonly Dictionary<Type, bool> hasEffect = new Dictionary<Type, bool>(); static byte[] kinds; static int kindsFor = -1;       // per kind of thing: 0 unknown, 1 never does anything, 2 dirt, 3 may rot
         // for the tick we are in
         static Map now; static int tick = -1; static bool usable, gas, conditions, storm; static Room room; static bool roomOut; static float roomTemp;
         public static bool Off, Check; public static long steady, steadyCalm, frost, frostQuick, frostHit, made, forgotten, compared, wrong, placed, rooms, takenBack, atOnce, placesCompared; public static string firstWrong = "";
-        public static void Zero() { steady = steadyCalm = frost = frostQuick = frostHit = made = forgotten = compared = wrong = placed = rooms = takenBack = atOnce = placesCompared = 0; firstWrong = ""; }
+        public static void Zero() { steady = steadyCalm = frost = frostQuick = frostHit = made = forgotten = compared = wrong = placed = rooms = takenBack = atOnce = placesCompared = turns = looksSaved = turnLooks = iceLooks = 0; firstWrong = ""; }
 
         static State Get(Map m)
         {
@@ -43,7 +43,7 @@ namespace GoneToPlaid
         }
         static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && states.TryGetValue(m, out s) ? s : null; }
         internal static void CameAll(Map m, int[] tile, int n) { if (states == null || Known(m) == null) return; int w = m.Size.x; for (int q = 0; q < n; q++) Forget(m, new IntVec3(tile[q] % w, 0, tile[q] / w)); }
-        static void Forget(Map m, IntVec3 c) { var s = Known(m); if (s == null || (uint)c.x >= (uint)s.width) return; int i = c.z * s.width + c.x; if ((uint)i < (uint)s.cells) s.bits[i >> 3] &= ~((CalmBit | Where) << ((i & 7) << 2)); }
+        static void Forget(Map m, IntVec3 c) { var s = Known(m); if (s == null || (uint)c.x >= (uint)s.width) return; int i = c.z * s.width + c.x; if ((uint)i < (uint)s.cells) { s.bits[i >> 3] &= ~((CalmBit | Where) << ((i & 7) << 2)); Again(s, c.x, c.z); } }
 
         // ---- where a tile is
         static int Place(State s, int i) => (int)(s.bits[i >> 3] >> ((i & 7) << 2) + 2 & 3u);
@@ -80,7 +80,7 @@ namespace GoneToPlaid
         static class Patch_Snow
         {
             static IEnumerable<MethodBase> TargetMethods() { foreach (var t in new[] { typeof(SnowGrid), typeof(SandGrid) }) foreach (var n in new[] { "AddDepth", "SetDepth" }) yield return AccessTools.Method(t, n); }
-            static void Postfix(object __instance, IntVec3 __0) { var m = __instance is SnowGrid a ? a.map : ((SandGrid)__instance).map; var s = Known(m); if (s == null || (uint)__0.x >= (uint)s.width) return; int i = __0.z * s.width + __0.x; if ((uint)i < (uint)s.cells) s.bits[i >> 3] &= ~(BareBit << ((i & 7) << 2)); }
+            static void Postfix(object __instance, IntVec3 __0) { var m = __instance is SnowGrid a ? a.map : ((SandGrid)__instance).map; var s = Known(m); if (s == null || (uint)__0.x >= (uint)s.width) return; int i = __0.z * s.width + __0.x; if ((uint)i < (uint)s.cells) { s.bits[i >> 3] &= ~(BareBit << ((i & 7) << 2)); Again(s, __0.x, __0.z); } }
         }
 
         [HarmonyPatch]
@@ -97,7 +97,7 @@ namespace GoneToPlaid
         static class Patch_Ground
         {
             static IEnumerable<MethodBase> TargetMethods() { foreach (var n in new[] { "SetTerrain", "SetUnderTerrain", "RemoveTopLayer", "SetFoundation", "RemoveFoundation", "SetTempTerrain", "RemoveTempTerrain", "RemoveGravshipTerrainUnsafe" }) foreach (var m in typeof(TerrainGrid).GetMethods(AccessTools.all).Where(x => x.Name == n && x.GetParameters().Length > 0 && x.GetParameters()[0].ParameterType == typeof(IntVec3))) yield return m; }
-            static void Postfix(TerrainGrid __instance, IntVec3 __0) => Forget(__instance.map, __0);
+            static void Postfix(TerrainGrid __instance, IntVec3 __0) { Forget(__instance.map, __0); GroundAgain(__instance.map, __0); }
         }
 
         static bool others; static int othersAt = -1;
@@ -219,16 +219,21 @@ namespace GoneToPlaid
             if (Rand.iterations != was || m.thingGrid.ThingsListAtFast(i).Count != things || m.snowGrid.depthGrid.IsCreated && m.snowGrid.depthGrid[i] > 0f) { wrong++; if (firstWrong == "") firstWrong = $"tile {c}: random numbers {Rand.iterations - was}, things {things} and {m.thingGrid.ThingsListAtFast(i).Count}"; }
         }
 
+        // how many tiles: none for the game's loop where they were done in turn order
+        static IEnumerable<CodeInstruction> Counted(this IEnumerable<CodeInstruction> code, string mine)
+        {
+            var many = AccessTools.Method(typeof(Mathf), nameof(Mathf.CeilToInt), new[] { typeof(float) }); int n = 0; foreach (var x in code) { yield return x; if (x.Calls(many)) { n++; yield return new CodeInstruction(OpCodes.Ldarg_0); yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(WeatherTiles), mine)); } } if (n != 1) throw new Exception("the number of tiles for the weather is worked out differently than expected (" + n + ")");
+        }
         static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> code, MethodInfo from, string to)
         {
             int n = 0; foreach (var x in code) { if (x.Calls(from)) { n++; yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(WeatherTiles), to)) { labels = x.labels, blocks = x.blocks }; } else yield return x; }
             if (n != 1) throw new Exception("the weather looks different than expected (" + n + ")");
         }
         [HarmonyPatch(typeof(SteadyEnvironmentEffects), nameof(SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick))]
-        static class Patch_Steady { static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Swap(code, AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), nameof(Steady)); }
+        static class Patch_Steady { static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Swap(code, AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), nameof(Steady)).Counted(nameof(SteadyTurns)); }
         [HarmonyPatch(typeof(TempTerrainManager), nameof(TempTerrainManager.Tick))]
-        static class Patch_Frost { static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Swap(code, AccessTools.Method(typeof(TempTerrainManager), "DoCellSteadyEffects"), nameof(Frost)); }
+        static class Patch_Frost { static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Swap(code, AccessTools.Method(typeof(TempTerrainManager), "DoCellSteadyEffects"), nameof(Frost)).Counted(nameof(FrostTurns)); }
 
-        public static string Report(long t) => $"weather: {steady / (double)Math.Max(1, t):N0} tiles a tick, {steadyCalm * 100.0 / Math.Max(1, steady):0.0}% with nothing to do; water and ice: {frost / (double)Math.Max(1, t):N0} a tick, {frostQuick * 100.0 / Math.Max(1, frost):0.0}% settled at once, {frostHit:N0} for the game; tiles marked {made:N0}; known at one look {atOnce * 100.0 / Math.Max(1, steady + frost):0.0}% (places noted {placed:N0}, compared {placesCompared:N0}, rooms taken back {rooms:N0}, everything {takenBack:N0}); compared {compared:N0}, wrong {wrong}{(firstWrong == "" ? "" : ": " + firstWrong)}";
+        public static string Report(long t) => $"weather: {steady / (double)Math.Max(1, t):N0} tiles a tick, {steadyCalm * 100.0 / Math.Max(1, steady):0.0}% with nothing to do; water and ice: {frost / (double)Math.Max(1, t):N0} a tick, {frostQuick * 100.0 / Math.Max(1, frost):0.0}% settled at once, {frostHit:N0} for the game; tiles marked {made:N0}; known at one look {atOnce * 100.0 / Math.Max(1, steady + frost):0.0}% (places noted {placed:N0}, compared {placesCompared:N0}, rooms taken back {rooms:N0}, everything {takenBack:N0}); {TurnReport()}compared {compared:N0}, wrong {wrong}{(firstWrong == "" ? "" : ": " + firstWrong)}";
     }
 }

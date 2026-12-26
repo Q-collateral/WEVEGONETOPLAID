@@ -41,7 +41,7 @@ namespace GoneToPlaid
         // the things of one of the game's lists, as bits
         internal sealed class SetMap
         {
-            public State s; public int no; public string name; public List<Thing> list; public HashSet<Thing> hash; public bool[] inc; public Bits bits, big; public readonly List<Thing> odd = new List<Thing>(); public int count; public bool off; public bool home; public long searches, made, changes;
+            public State s; public int no; public string name; public List<Thing> list; public HashSet<Thing> hash; public bool[] inc; public Bits bits, big; public readonly List<Thing> odd = new List<Thing>(); public int count; public bool off; public bool home, tiles, pawns; public long searches, made, changes;
             public long Bytes => (bits?.Bytes ?? 0) + (big?.Bytes ?? 0);
             public int Now => hash != null ? hash.Count : list.Count;
             [MethodImpl(MethodImplOptions.AggressiveInlining)] public bool Has(Thing t) => hash != null ? hash.Contains(t) : (uint)t.def.index < (uint)inc.Length && inc[t.def.index];
@@ -114,7 +114,12 @@ namespace GoneToPlaid
                 if (g >= 0 || d != null)
                 {
                     var inc = new bool[DefDatabase<ThingDef>.DefCount]; bool moves = false; foreach (var x in DefDatabase<ThingDef>.AllDefsListForReading) if (d != null ? x == d : ThingListGroupHelper.Includes((ThingRequestGroup)g, x)) { if (x.index < inc.Length) inc[x.index] = true; }
-                    for (int i = 0; i < l.Count && !moves; i++) moves = Moves(l[i].def); if (!moves) m = new SetMap { list = home ? gs[g] ?? l : l, inc = inc, home = home, name = home ? "filth in the home area" : d != null ? d.defName : ((ThingRequestGroup)g).ToString() };
+                    int other = 0; for (int i = 0; i < l.Count && !moves; i++) moves = Moves(l[i].def); if (!home && (moves || s.sets.Count >= 63))
+                    {
+                        // people and animals move, and more than 63 lists aren't kept: but who is meant by the list is told by the kind alone, so the tiles around can be looked at instead
+                        foreach (var x in DefDatabase<ThingDef>.AllDefsListForReading) if (x.index < inc.Length && inc[x.index] && Moves(x)) { if (x.category != ThingCategory.Pawn) other++; } bool people = g == (int)ThingRequestGroup.Pawn; if (people || other == 0 && !moves) { s.of.Add(src, new SetMap { s = s, list = l, inc = inc, off = true, tiles = true, pawns = people, name = d != null ? d.defName : ((ThingRequestGroup)g).ToString() }); return null; }
+                    }
+                    if (!moves) m = new SetMap { list = home ? gs[g] ?? l : l, inc = inc, home = home, name = home ? "filth in the home area" : d != null ? d.defName : ((ThingRequestGroup)g).ToString() };
                 }
             }
             if (m == null || s.sets.Count >= 63) { if (src is List<Thing> || src is HashSet<Thing>) s.of.Add(src, none); return null; }
@@ -214,11 +219,11 @@ namespace GoneToPlaid
                 }
                 uint seed = randSeed(), draws = randDraws(); int calls0 = depth++; Buf b = bufs.Count > 0 ? bufs.Pop() : new Buf(); try
                 {
-                    SetMap m = null; if (a.s != null && (searchSet is HashSet<Thing> hs ? hs.Count >= Long : searchSet is List<Thing> l && l.Count >= Long)) m = SetOf(a.s, searchSet); if (m != null && m.count != m.Now) { Make(m); remade++; } if (m != null && m.off) m = null;
-                    got = m != null ? FromBits(m, searchSet, ref a, b) : FromList(searchSet, ref a, b);
+                    SetMap m = null; if (a.s != null && (searchSet is HashSet<Thing> hs ? hs.Count >= Long : searchSet is List<Thing> l && l.Count >= Long)) m = SetOf(a.s, searchSet); if (m != null && m.count != m.Now) { Make(m); remade++; } if (m != null && m.off) m = null; SetMap close = null; if (m == null && a.s != null && a.max2 <= 64f * 64f && MapWork.Has(MapWork.Close) && searchSet is List<Thing> l2 && l2.Count >= Long && a.s.of.TryGetValue(l2, out close) && (!close.tiles || l2.Count < (close.pawns ? 400 : 3000))) close = null;
+                    got = m != null ? FromBits(m, searchSet, ref a, b) : close != null ? FromTiles(close, ref a, b) : FromList(searchSet, ref a, b);
                 }
                 finally { depth--; Array.Clear(b.th, 0, Math.Min(b.n, b.th.Length)); b.n = 0; b.tie.Clear(); bufs.Push(b); }
-                long dt = Stopwatch.GetTimestamp() - t0; a.how.n++; a.how.ticks += dt; if (got != null) a.how.found++; if (calls0 == 0) { searches++; inSearch += dt; if ((searches & every) == 0 || searches <= 64) Compare(center, searchSet, maxDistance, validator, got, a.how.name, seed, draws); }
+                long dt = Stopwatch.GetTimestamp() - t0; a.how.n++; a.how.ticks += dt; if (got != null) a.how.found++; if (calls0 == 0) { searches++; inSearch += dt; if (((searches & every) == 0 || searches <= 64) && SelfCheck.Near.May()) Compare(center, searchSet, maxDistance, validator, got, a.how.name, seed, draws); }
                 return true;
             }
             catch (Exception e) { Fail("search: " + e); return false; }
@@ -230,6 +235,9 @@ namespace GoneToPlaid
             var from = AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThing_Global)); var to = AccessTools.Method(typeof(MapSearch), nameof(Global)); foreach (var c in code) { if (c.Calls(from)) { swapped++; yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, to) { labels = c.labels, blocks = c.blocks }; } else yield return c; }
         }
         static int depth;
+        // for OnTheWay: the things to be hauled as bits, and where one of them comes in the game's order
+        internal static SetMap Haulables(Map map, HashSet<Thing> h) { var s = Get(map); if (s == null) return null; var m = SetOf(s, h); if (m == null) return null; if (m.count != m.Now) { Make(m); remade++; } return m.off ? null : m; }
+        internal static int PlaceIn(HashSet<Thing> h, Thing t) { int i = hashIndex(h, t); return i < 0 ? int.MaxValue : i; }
         static Bits TouchOf(State s, IntVec3 root, PathEndMode pe, in TraverseParms tp)
         {
             if (pe != PathEndMode.Touch && pe != PathEndMode.ClosestTouch && pe != PathEndMode.OnCell) return null; if (tp.mode != TraverseMode.ByPawn && tp.mode != TraverseMode.PassDoors && tp.mode != TraverseMode.NoPassClosedDoors && tp.mode != TraverseMode.NoPassClosedDoorsOrWater) return null; return s.acc.At(root.x, root.z)?.touch;
@@ -302,6 +310,42 @@ namespace GoneToPlaid
                 if (hi >= far) return null; lo = hi;
             }
         }
+        // Somebody or something close by out of a very long list (an animal looks for its herd: 16,000 people and animals on a map of 7000 x 7000; a chair within 32 tiles: 146,000 buildings). Not the list is gone
+        // through but the tiles around, ring by ring from the inside; people and animals come from the table of pawns, eight at a time. The nearest first, of equally near ones the first in the list: the same answer.
+        static Pawn[] who = new Pawn[4096]; public static long fromTiles, byTable;
+        static Thing FromTiles(SetMap m, ref Ask a, Buf b)
+        {
+            fromTiles++; m.searches++; var s = m.s; var map = s.map; int px = a.center.x, pz = a.center.z; long most = (long)Math.Floor(a.max2), lo = -1; bool table = m.pawns;
+            for (long r = table ? 16 : 8; ; r *= 2)
+            {
+                long hi = Math.Min(r * r, most); int R = (int)Math.Min(r, 64); b.n = 0; rounds++;
+                if (table)
+                {
+                    int k = Benchmark.PawnStates.Around(map, px - R, pz - R, px + R, pz + R, who, int.MaxValue); if (k < 0) table = false; else byTable++;
+                    for (int i = 0; i < k; i++) { var c = who[i].Position; who[i] = null; long dx = c.x - px, dz = c.z - pz, d = dx * dx + dz * dz; if (d > lo && d <= hi) Add(b, d << 32 | (uint)(c.z * s.w + c.x), null); }
+                }
+                int half = 0; if (!table)        // half the width of the circle in this row: wider row by row down to the middle, then narrower again, so no root is needed
+                    for (int z = Math.Max(0, pz - R), z1 = Math.Min(s.h - 1, pz + R); z <= z1; z++)
+                    {
+                        long dz = z - pz, room = hi - dz * dz; if (room < 0) continue; while ((half + 1L) * (half + 1L) <= room) half++; while ((long)half * half > room) half--; for (int x = Math.Max(0, px - half), x1 = Math.Min(s.w - 1, px + half); x <= x1; x++)
+                        {
+                            long d = dz * dz + (long)(x - px) * (x - px); if (d <= lo) { x = Math.Max(x, px + (px - x) - 1); continue; } var l = map.thingGrid.ThingsListAtFast(z * s.w + x); for (int k = 0; k < l.Count; k++) { var t = l[k]; if (!m.Has(t)) continue; var p = t.Position; if (p.x == x && p.z == z) { Add(b, d << 32 | (uint)(z * s.w + x), null); break; } }
+                        }
+                    }
+                int n = b.n; if (n > 1) Array.Sort(b.key, 0, n); tilesLeft += n;
+                for (int i = 0; i < n;)
+                {
+                    long d = b.key[i] >> 32; var tie = b.tie; tie.Clear();
+                    for (; i < n && b.key[i] >> 32 == d; i++)
+                    {
+                        if (i > 0 && b.key[i] == b.key[i - 1]) continue;      // two of them on one tile
+                        int c = (int)(uint)b.key[i], x = c % s.w, z = c / s.w; var l = map.thingGrid.ThingsListAtFast(c); for (int k = 0; k < l.Count; k++) { var t = l[k]; if (!m.Has(t)) continue; var p = t.Position; if (p.x == x && p.z == z && (a.may == null || !Out(ref a, t))) tie.Add(t); }
+                    }
+                    if (tie.Count == 0) continue; if (tie.Count == 1) { var t = tie[0]; if (Passes(t, ref a)) return t; continue; } ties++; var best = First(m.list, tie.ToArray(), ref a); if (best != null) return best;
+                }
+                if (hi >= most) return null; lo = hi;
+            }
+        }
         static readonly Func<HashSet<Thing>, Thing, int> hashIndex = AccessTools.MethodDelegate<Func<HashSet<Thing>, Thing, int>>(AccessTools.Method(typeof(HashSet<Thing>), "FindItemIndex"));
         static Thing First(IEnumerable src, Thing[] g, ref Ask a)
         {
@@ -348,7 +392,7 @@ namespace GoneToPlaid
                 else if (!ReferenceEquals(g, got)) { different++; if (Playing && different >= 3) Fail("three answers that aren't the game's, the last from " + what); if (firstDifferent == "") { firstDifferent = $"{what}, from {center}: game {Say(g, center)}, here {Say(got, center)}"; Benchmark.PawnTableLog.Line("THE SEARCH DIFFERS: " + firstDifferent); } }
             }
             catch (Exception e) { if (firstDifferent == "") firstDifferent = "comparing failed: " + e; }
-            finally { randSeed() = s1; randDraws() = d1; original = false; compareTicks += Stopwatch.GetTimestamp() - t0; }
+            finally { randSeed() = s1; randDraws() = d1; original = false; compareTicks += Stopwatch.GetTimestamp() - t0; SelfCheck.Near.End(); }
         }
         static string Say(Thing t, IntVec3 c) => t == null ? "nothing" : t + " at " + t.PositionHeld + " (" + (t.PositionHeld - c).LengthHorizontalSquared + ")";
         // every map against the game, tile by tile
@@ -397,24 +441,24 @@ namespace GoneToPlaid
         {
             foreach (var s in states.ToArray())
             {
-                if (!On) return; int rows = 32, strips = (s.h + rows - 1) / rows, z0 = n % strips * rows, z1 = Math.Min(s.h, z0 + rows); bool walk = s.accReady && !s.map.regionDirtyer.AnyDirty; var g = gridOf(s.map.regionGrid); mapChecks++;
+                if (!On) return; int rows = Math.Clamp(40000 / s.w, 2, 32), strips = (s.h + rows - 1) / rows, z0 = n % strips * rows, z1 = Math.Min(s.h, z0 + rows); bool walk = s.accReady && !s.map.regionDirtyer.AnyDirty; var g = gridOf(s.map.regionGrid); mapChecks++;
                 for (int z = z0; z < z1; z++) for (int x = 0; x < s.w; x++) { if (walk && s.acc.walk.Get(x, z) != Walk(g[z * s.w + x])) { Wrong($"walkable, tile {x}, {z}"); return; } bool f = ForbAt(s, x, z); if (s.forb.Get(x, z) != f) { if (!f) { Wrong($"forbidden, tile {x}, {z}"); return; } late++; s.forb.Set(x, z, true); } }
                 if (s.sets.Count == 0) continue; var m = s.sets[n % s.sets.Count]; if (m.off || m.bits == null) continue; if (m.count != m.Now) continue;   // (made anew by the next search)
-                var c = new Bits(s.w, s.h); foreach (var t in m.hash != null ? (IEnumerable<Thing>)m.hash : m.list) if (t.Spawned) c.Set(t.Position.x, t.Position.z, true); for (int i = 0; i < c.t.Length; i++) if (c.t[i] != m.bits.t[i]) { Wrong($"{m.name}: box {i} is different"); return; }
+                for (int z = z0; z < z1; z++) for (int x = 0; x < s.w; x++) { var tl = s.map.thingGrid.ThingsListAtFast(z * s.w + x); bool any = false; for (int k = 0; k < tl.Count && !any; k++) { var t = tl[k]; any = m.Has(t) && t.Position.x == x && t.Position.z == z; } if (any != m.bits.Get(x, z)) { Wrong($"{m.name}: tile {x}, {z} is different"); return; } }
             }
         }
         public static void Begin() { End(); if (!Installed || Problem != "" || Current.Game == null) return; Zero(); On = true; foreach (var m in Find.Maps) Get(m); PathNotes.On = true; Benchmark.PawnTableLog.Line($"the map search is on: {states.Count} maps"); }
         public static void End() { On = PathNotes.On = false; states.Clear(); last = null; DoorGraph.Forget(); StorageBits.Forget(); PathNotes.Forget(); depth = 0; original = false; }
         public static void Zero()
         {
-            searches = fromBits = fromList = toGame = remade = rounds = blocks = boxes = tilesLeft = ties = shut = inSearch = upkeep = regionRounds = regionTiles = forbChanges = areaMade = areaChanges = walkMade = compared = different = hintChecked = hintWrong = coins = coinsDifferent = compareTicks = mapChecks = mapWrong = late = 0; firstDifferent = firstWrong = hintFirst = ""; coinKinds.Clear(); hows.Clear(); foreach (var h in new[] { other, plain }) h.n = h.found = h.tried = h.reach = h.jobs = h.ticks = h.sizes = h.quick = 0; DoorGraph.Zero(); StorageBits.Zero(); PathNotes.Zero();
+            searches = fromTiles = byTable = fromBits = fromList = toGame = remade = rounds = blocks = boxes = tilesLeft = ties = shut = inSearch = upkeep = regionRounds = regionTiles = forbChanges = areaMade = areaChanges = walkMade = compared = different = hintChecked = hintWrong = coins = coinsDifferent = compareTicks = mapChecks = mapWrong = late = 0; firstDifferent = firstWrong = hintFirst = ""; coinKinds.Clear(); hows.Clear(); foreach (var h in new[] { other, plain }) h.n = h.found = h.tried = h.reach = h.jobs = h.ticks = h.sizes = h.quick = 0; DoorGraph.Zero(); StorageBits.Zero(); PathNotes.Zero();
         }
         public static long searches, fromBits, fromList, toGame, remade, rounds, blocks, boxes, tilesLeft, ties, shut, inSearch, upkeep, regionRounds, regionTiles, forbChanges, areaMade, areaChanges, walkMade, late;
         static double Us(long t) => t * 1e6 / Stopwatch.Frequency;
         public static string Report(long ticks)
         {
             var sb = new StringBuilder("      FINDING THINGS WITH BITMAPS" + (Problem == "" ? "" : "; PROBLEM: " + Problem) + "\n"); double per = Math.Max(1, ticks);
-            sb.AppendLine($"        searches {searches:N0} ({searches / per:0.0} a tick), {Us(inSearch) / per:0.0} \u00b5s a tick, {Us(inSearch) / Math.Max(1, searches):0.0} \u00b5s each; {fromBits:N0} with a map, {fromList:N0} from a list, {toGame:N0} left to the game; keeping the maps up {Us(upkeep) / per:0.0} \u00b5s a tick (walkable tiles and lists)");
+            sb.AppendLine($"        searches {searches:N0} ({searches / per:0.0} a tick), {Us(inSearch) / per:0.0} \u00b5s a tick, {Us(inSearch) / Math.Max(1, searches):0.0} \u00b5s each; {fromBits:N0} with a map, {fromTiles:N0} from the tiles around ({byTable:N0} rings from the table of pawns), {fromList:N0} from a list, {toGame:N0} left to the game; keeping the maps up {Us(upkeep) / per:0.0} \u00b5s a tick (walkable tiles and lists)");
             sb.AppendLine($"        compared with the game's own answer {compared:N0}, different {different}{(firstDifferent == "" ? "" : " (first: " + firstDifferent + ")")}, searches that throw dice {coins:N0} (came out differently {coinsDifferent:N0}{(coinKinds.Count == 0 ? "" : ": " + string.Join(", ", coinKinds))}); comparing took {Us(compareTicks) / 1e6:0.00} s of the run; every tile checked {mapChecks} times, wrong {mapWrong}{(firstWrong == "" ? "" : " (first: " + firstWrong + ")")}, forbidden tiles not marked {late}");
             sb.AppendLine($"        in maps: {rounds:N0} rings, {blocks:N0} blocks and {boxes:N0} boxes opened, {tilesLeft:N0} tiles left to try, {ties:N0} times several equally near; things shut off and never asked about {shut:N0}; made anew {remade}; ruled out at a glance and asked of the game as well {hintChecked:N0}, wrong {hintWrong}{(hintFirst == "" ? "" : " (first: " + hintFirst + ")")}");
             foreach (var h in hows.Values.Concat(new[] { other, plain }).Where(x => x.n > 0).OrderByDescending(x => x.ticks).Take(24)) sb.AppendLine($"          {h.name,-44} {h.n,8:N0} searches, {Us(h.ticks) / per,7:0.0} \u00b5s a tick, {Us(h.ticks) / h.n,7:0.0} \u00b5s each; {h.sizes / (double)h.n,7:0} in the list, {h.quick / (double)h.n,7:0.0} ruled out at a glance, {h.tried / (double)h.n,6:0.0} tried, {h.reach / (double)h.n,6:0.0} ways, {h.jobs / (double)h.n,6:0.0} job checks, found {h.found * 100.0 / h.n:0}%");

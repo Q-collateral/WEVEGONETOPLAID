@@ -33,7 +33,7 @@ namespace GoneToPlaid
         static MethodInfo M(Type t, string n) => AccessTools.Method(t, n); static bool Others(Type t, params string[] n) => n.Any(x => Optimizations.OthersPatch(M(t, x)));
         static void Look()
         {
-            gameTick = false; var info = Harmony.GetPatchInfo(M(typeof(Pawn), "Tick")); if (info != null && info.Transpilers.Any(p => !p.owner.StartsWith("wevegone.toplaid"))) gameTick = true;
+            gameTick = false; var info = Harmony.GetPatchInfo(M(typeof(Pawn), "Tick")); if (info != null && info.Transpilers.Any(p => !Optimizations.IsMine(p.owner))) gameTick = true;
             gameComps = Others(typeof(ThingWithComps), "Tick"); holdPatched = Others(typeof(CompHoldingPlatformTarget), "CompTick", "get_CanBeCaptured"); empty.Clear(); gameJobs = Others(typeof(Pawn_JobTracker), "JobTrackerTick"); gameDriver = Others(typeof(JobDriver), "DriverTick") || JobChecks.Others(); gameHealth = Others(typeof(Pawn_HealthTracker), "HealthTick"); gameHidden = Others(typeof(InvisibilityUtility), "IsHiddenFromPlayer"); gameWorld = Others(typeof(WorldPawnsUtility), "IsWorldPawn") || Others(typeof(WorldPawns), "Contains", "GetSituation") || Others(typeof(Pawn), "get_Suspended") || Others(typeof(Thing), "get_Suspended"); gameGenes = Others(typeof(Pawn_GeneTracker), "GeneTrackerTick") || Others(typeof(Gene), "Tick", "get_Active"); gameRain = Others(typeof(BloodRainUtility), "BloodRainTick", "ExposedToBloodRain");
             gameEffects = Others(typeof(PawnRenderer), "EffectersTick") || Others(typeof(PawnStatusEffecters), "EffectersTick") || Others(typeof(HediffComp_Effecter), "CurrentStateEffecter");
             gameWalk = Others(typeof(Pawn_PathFollower), "PatherTick", "CostToPayThisTick", "WillCollideWithPawnAt", "AtDestinationPosition", "TrySetMovePercent", "get_Moving", "get_WillCollideNextCell") || Others(typeof(PawnUtility), "ShouldCollideWithPawns") || Others(typeof(Pawn_StanceTracker), "get_FullBodyBusy") || Others(typeof(StaggerHandler), "get_Staggered") || Optimizations.OthersPatch(AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.IsShambler))) || typeof(ReachabilityImmediate).GetMethods().Any(m => m.Name == "CanReachImmediate" && Optimizations.OthersPatch(m)) || OtherWriters();
@@ -47,9 +47,9 @@ namespace GoneToPlaid
             if (now - sweptAt > 2500 || now < sweptAt) Sweep(now);
         }
         // the records of pawns that are no longer on a map are given back
-        static void Sweep(int now) { sweptAt = now; for (int i = 1; i < used; i++) { var r = recs[i]; if (r == null || r.pawn.Spawned) continue; at[r.pawn.thingIDNumber] = 0; recs[i] = null; free.Push(i); } }
+        static void Sweep(int now) { sweptAt = now; for (int i = 1; i < used; i++) { var r = recs[i]; if (r == null || r.pawn.Spawned || !r.pawn.Destroyed && MapWork.Has(MapWork.Away) && RimWorld.Planet.WorldPawnsUtility.IsWorldPawn(r.pawn)) continue; at[r.pawn.thingIDNumber] = 0; recs[i] = null; free.Push(i); } }
         public static void Forget() { game = null; Array.Clear(at); Array.Clear(recs); used = 1; free.Clear(); tick = -1; sweptAt = 0; checkedAt = -100000; rainMap = null; }
-        public static void Zero() { pawns = passed = asked = late = checkedMarks = stood = walked = whole = walkCompared = walkWrong = 0; walkFirst = ""; JobChecks.Zero(); }
+        public static void Zero() { farOnes = pawns = passed = asked = late = checkedMarks = stood = walked = whole = walkCompared = walkWrong = 0; walkFirst = ""; JobChecks.Zero(); }
 
         static readonly Dictionary<Type, bool> empty = new Dictionary<Type, bool>();
         // a kind of part whose own tick is the empty one every part starts with, and that nobody has added something to
@@ -58,6 +58,12 @@ namespace GoneToPlaid
         {
             int id = p.thingIDNumber; if (id < 0 || id > 64 << 20) return null; if (id >= at.Length) Array.Resize(ref at, Math.Max(id + 1, at.Length * 2)); int k = at[id]; if (k != 0) { var r0 = recs[k]; if (ReferenceEquals(r0.pawn, p)) return r0; r0.pawn = p; r0.hash = p.HashOffset(); r0.comps = null; r0.checks.Drop(); r0.sounds = Sounds(p); return r0; }
             if (free.Count > 0) k = free.Pop(); else { k = used++; if (k >= recs.Length) Array.Resize(ref recs, k * 2); } at[id] = k; return recs[k] = new Rec { pawn = p, hash = p.HashOffset(), sounds = Sounds(p) };
+        }
+        // (for Ahead: this pawn's record will be needed in a moment)
+        internal static unsafe void Ahead(Pawn p, int step)
+        {
+            int id = p.thingIDNumber; if ((uint)id >= (uint)at.Length) return; if (step == 0) { System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref at[id])); return; } int k = at[id]; if (k == 0) return; if (step == 1) { var r0 = recs[k]; if (r0 == null) return; System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref r0.pawn)); System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref r0.n)); return; }
+            var r = recs[k]; if (r == null) return; System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref r.checks.driver)); if (r.n > 0) { System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref r.live[0])); if (r.hold != null) System.Runtime.Intrinsics.X86.Sse.Prefetch0(Unsafe.AsPointer(ref r.hold.targetHolder)); }
         }
         static bool Sounds(Pawn p) { var r = p.RaceProps; return r.soundAmbience != null || r.soundMoving != null; }
         static void SetComps(Rec r, List<ThingComp> l)
@@ -139,10 +145,16 @@ namespace GoneToPlaid
         static Map rainMap; static int rainTick = -1; static bool rain;
         static bool Rain(Map m) { if (rainTick == tick && ReferenceEquals(rainMap, m)) return rain; rainTick = tick; rainMap = m; return rain = m.gameConditionManager.GetActiveCondition<GameCondition_BloodRain>() != null; }
 
+        // The people away from the map (relatives, leaders, old visitors: 3,700 of them in the night run of 26 December, 3 ms a tick) tick like everybody else, each of them every tick, though next to nothing can happen to them. The same marks hold for them:
+        // no weapon that does anything, no ability, nothing wrong with their health. What has a tile or a job in it isn't asked anyway for somebody who isn't on a map.
+        static bool away; public static long farOnes; public static string ReportAway(long ticks) => farOnes == 0 ? "" : $"people away from the map: {farOnes / (double)Math.Max(1, ticks):N0} a tick asked by quick marks";
+        [HarmonyPatch(typeof(RimWorld.Planet.WorldPawns), nameof(RimWorld.Planet.WorldPawns.WorldPawnsTick))]
+        static class Patch_Away { static bool Prepare() => PlaidMod.Settings.speedPawnTick; static void Prefix() => away = MapWork.Has(MapWork.Away); static void Finalizer() => away = false; }
+
         // the whole tick of a pawn on a map; false: nothing was done, the game does it
         public static bool Do(Pawn p)
         {
-            int now = Current.Game.tickManager.ticksGameInt; if (now != tick) NewTick(now); if (!on || p.mapIndexOrState < 0 || DebugSettings.noAnimals) return false; int id = p.thingIDNumber; var r = Of(p); if (r == null) return false;
+            int now = Current.Game.tickManager.ticksGameInt; if (now != tick) NewTick(now); if (!on || p.mapIndexOrState < 0 && !away || DebugSettings.noAnimals) return false; if (away) farOnes++; int id = p.thingIDNumber; var r = Of(p); if (r == null) return false;
             pawns++; bool full = (now + id) % 60 == 0; if (full || Every) Full(p, r, id, full);
 
             // its parts (comps)
@@ -186,6 +198,7 @@ namespace GoneToPlaid
         }
 
         // ---------------- the game's code has to be the one these steps were taken from ----------------
+        // (A stricter version, with whole signatures, variables and jumps read from the code itself, was tried for 0.9.3. It found differences on the game's own runtime where there are none, so parts of the mod switched themselves off.)
         internal static ulong Shape(MethodBase m)
         {
             ulong h = 14695981039346656037UL; void Mix(string s) { foreach (char c in s) h = (h ^ c) * 1099511628211UL; h = (h ^ 0xffff) * 1099511628211UL; }
@@ -194,7 +207,7 @@ namespace GoneToPlaid
         internal static readonly (Type type, string name, ulong shape)[] known =
         {
             (typeof(Pawn), "Tick", 0x88ffecaf0b00e92c), (typeof(Pawn), "get_Suspended", 0x1846f3ef6b0ca7f6), (typeof(Thing), "get_Suspended", 0xfcb2bff984c300ab), (typeof(WorldPawns), "GetSituation", 0xb6b8620f49c21506), (typeof(ThingWithComps), "Tick", 0x76cf5b67d2059967), (typeof(Pawn_JobTracker), "JobTrackerTick", 0xfcf4ce37c603adb1), (typeof(JobDriver), "DriverTick", 0x9b27726f49dd3f57), (typeof(JobDriver), "CheckCurrentToilEndOrFail", 0xccc2ea44bf1347d8), (typeof(PawnStatusEffecters), "EffectersTick", 0xb22766f58ed6cb07), (typeof(Pawn_FlightTracker), "FlightTick", 0x3422718adacc8fc5), (typeof(Pawn_FlightTracker), "CheckFlyAnimation", 0x8f6902fb38657919), (typeof(Pawn_RopeTracker), "RopingTick", 0x8eca316b2b5d0c22),
-            (typeof(Pawn_InventoryTracker), "InventoryTrackerTick", 0xd09b6e33473acb9e), (typeof(Pawn_AbilityTracker), "AbilitiesTick", 0x5e162f380bc2c0bf), (typeof(Pawn_EquipmentTracker), "EquipmentTrackerTick", 0xfc288a6a178fa584), (typeof(Pawn_GeneTracker), "GeneTrackerTick", 0xaef679be0d0e70c7), (typeof(BloodRainUtility), "BloodRainTick", 0x803ec96cb1c977be), (typeof(BloodRainUtility), "ExposedToBloodRain", 0x893927a5d22a3e3b), (typeof(CompHoldingPlatformTarget), "CompTick", 0x5ebccb63b2652d12), (typeof(CompHoldingPlatformTarget), "get_CanBeCaptured", 0xb0a380df7d90a66), (typeof(CompAttachBase), "CompTick", 0x56ad0fef0525286a), (typeof(Pawn_HealthTracker), "HealthTick", 0xafbbb621ed8a919d),
+            (typeof(Pawn_InventoryTracker), "InventoryTrackerTick", 0xd09b6e33473acb9e), (typeof(Pawn_AbilityTracker), "AbilitiesTick", 0x5e162f380bc2c0bf), (typeof(Pawn_EquipmentTracker), "EquipmentTrackerTick", 0xfc288a6a178fa584), (typeof(Pawn_GeneTracker), "GeneTrackerTick", 0xaef679be0d0e70c7), (typeof(BloodRainUtility), "BloodRainTick", 0x803ec96cb1c977be), (typeof(BloodRainUtility), "ExposedToBloodRain", 0x893927a5d22a3e3b), (typeof(CompHoldingPlatformTarget), "CompTick", 0x5ebccb63b2652d12), (typeof(CompHoldingPlatformTarget), "get_CanBeCaptured", 0x0b0a380df7d90a66), (typeof(CompAttachBase), "CompTick", 0x56ad0fef0525286a), (typeof(Pawn_HealthTracker), "HealthTick", 0xafbbb621ed8a919d),
         };
         static bool shapeDone, shapeOk;
         static bool SameGame()

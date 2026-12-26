@@ -13,7 +13,7 @@ namespace GoneToPlaid
 {
     // Reservation checks. Each map keeps every reservation (by every pawn, for every thing and cell) in one list, and
     // every check ("can this pawn reserve this cell?", "who reserved this?") reads the whole list, comparing each entry's
-    // target with the one asked about. One recording (1000x1000 map,
+    // target with the one asked about. A recording of a large colony (1000x1000 map,
     // 653 pawns) spent 40 s of 5 minutes there: Pick Up And Haul asks once per stockpile cell when it plans a haul and
     // reserves every item and cell it plans, and the implant reload search asks once per ammo item.
     // Now each map also keeps the same entries grouped by target, in list order, and these checks read only the group

@@ -314,13 +314,22 @@ namespace GoneToPlaid
             var w = waiting; waiting = null; if (w == null || w.Count == 0) return;
             var asked = new HashSet<int>(); void Ask(string s) { if (s != null && s.Length > 6 && ThingIdFast.TryRead(s, out int n)) asked.Add(n); }
             foreach (var r in __instance.loadIDs.idsRead) Ask(r.Value.targetLoadID); foreach (var r in __instance.loadIDs.idListsRead) if (r.Value.targetLoadIDs != null) foreach (var s in r.Value.targetLoadIDs) Ask(s);
-            int top = 0; foreach (var (t, _) in w) if (t.thingIDNumber > top) top = t.thingIDNumber; var one = new ulong[(top >> 6) + 1]; var two = new ulong[(top >> 6) + 1]; var refs = __instance.crossReferencingExposables;
-            void Note(int n) { if ((uint)n > (uint)top) return; ulong b = 1UL << n; ref ulong x = ref one[n >> 6]; if ((x & b) != 0) two[n >> 6] |= b; x |= b; }
-            foreach (var (t, _) in w) Note(t.thingIDNumber); foreach (var e in refs) if (e is Thing t) Note(t.thingIDNumber);
-            var put = new List<(Thing t, int at)>(); foreach (var (t, at) in w) { int n = t.thingIDNumber; bool dup = (two[n >> 6] >> n & 1) != 0; if (!dup && !asked.Contains(n)) continue; if (dup) sameId++; else linked++; put.Add((t, at)); }
+            int top = 0; foreach (var (t, _) in w) if (t.thingIDNumber > top) top = t.thingIDNumber; var refs = __instance.crossReferencingExposables; var twice = new Twice(top, w.Count + refs.Count);
+            foreach (var (t, _) in w) twice.Note(t.thingIDNumber); foreach (var e in refs) if (e is Thing t) twice.Note(t.thingIDNumber); twice.Ready();
+            var put = new List<(Thing t, int at)>(); foreach (var (t, at) in w) { int n = t.thingIDNumber; bool dup = twice.Has(n); if (!dup && !asked.Contains(n)) continue; if (dup) sameId++; else linked++; put.Add((t, at)); }
             if (put.Count == 0) return; var all = new List<IExposable>(refs.Count + put.Count); int k = 0;
             for (int i = 0; i <= refs.Count; i++) { while (k < put.Count && put[k].at == i) all.Add(put[k++].t); if (i < refs.Count) all.Add(refs[i]); }
             if (k != put.Count) throw new InvalidOperationException("a linked thing has no place"); refs.Clear(); refs.AddRange(all);
+        }
+
+        // Which numbers come up more than once? Two bits for each number up to the largest one, or, when there are few things with very large numbers, the numbers themselves in order.
+        internal sealed class Twice
+        {
+            readonly int top; readonly ulong[] one, two; readonly List<int> all; readonly HashSet<int> dup; public bool Listed => all != null;
+            public Twice(int top, int things) { this.top = top; if (top / 4L > 16 << 20 && top / 4L > things * 8L) { all = new List<int>(things); dup = new HashSet<int>(); } else { one = new ulong[(top >> 6) + 1]; two = new ulong[(top >> 6) + 1]; } }
+            public void Note(int n) { if ((uint)n > (uint)top) return; if (all != null) { all.Add(n); return; } ulong b = 1UL << n; ref ulong x = ref one[n >> 6]; if ((x & b) != 0) two[n >> 6] |= b; x |= b; }
+            public void Ready() { if (all == null) return; all.Sort(); for (int i = 1; i < all.Count; i++) if (all[i] == all[i - 1]) dup.Add(all[i]); all.Clear(); all.TrimExcess(); }
+            public bool Has(int n) => all != null ? dup.Contains(n) : (uint)n <= (uint)top && (two[n >> 6] >> n & 1) != 0;
         }
 
         // ---------------- hooks ----------------
@@ -331,7 +340,7 @@ namespace GoneToPlaid
             [HarmonyPriority(Priority.Last)]
             static bool Prefix(ScribeLoader __instance, string __0)
             {
-                Forget(); if (!Ready || !LoadWork.Has(LoadWork.Reading) || DebugViewSettings.logMapLoad || Scribe.mode != LoadSaveMode.Inactive || !ReferenceEquals(__instance, Scribe.loader) || __instance.curParent != null || __instance.curPathRelToParent != null) return true;
+                Forget(); if (!Ready || !Together.In(typeof(SaveText)) || !LoadWork.Has(LoadWork.Reading) || DebugViewSettings.logMapLoad || Scribe.mode != LoadSaveMode.Inactive || !ReferenceEquals(__instance, Scribe.loader) || __instance.curParent != null || __instance.curPathRelToParent != null) return true;
                 try { var e = Read(__0, __instance); if (e == null) return true; __instance.curXmlParent = e; Scribe.mode = LoadSaveMode.LoadingVars; return false; }
                 catch (Exception e) { Forget(); given++; why = (e.InnerException ?? e).Message; return true; }   // the game's own reader says what is wrong with the file
             }

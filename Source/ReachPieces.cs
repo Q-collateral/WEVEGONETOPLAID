@@ -13,8 +13,8 @@ namespace GoneToPlaid
 {
     // Lag: "can this pawn reach that?" (Reachability.CheckRegionBasedReachability) walks the map region by region
     // (12x12-tile pieces) until it finds the target. When the target is unreachable, it walks everything the pawn can
-    // reach before it gives up. A 1000x1000 map can have ancient city blocks sealed in rock, so every work search that
-    // looks at things inside them repeats that full walk. That one method was 31.5% of your frame time (19 Dec).
+    // reach before it gives up. Your 1000x1000 map has ancient city blocks sealed in rock, so every work search that
+    // looks at things inside them repeats that full walk. That one method was 31.5% of the frame time in a large colony.
     //
     // Fix: keep track of which regions are joined by any chain of region links at all, ignoring doors, pawns and
     // danger (the "wall-only pieces"). The game's walk can only move along those links. So if the pawn's regions and
@@ -30,8 +30,8 @@ namespace GoneToPlaid
     //
     // Safety: the first 200 shortcuts, and every 50th after that, also run the game's walk and compare. Any
     // difference switches this off for the session and is logged. It also stays off if another mod patches
-    // CheckRegionBasedReachability. Report: ReachCheck.txt in the WeveGoneToPlaid folder next to your saves.
-    // Offline test against your map (League of Tol, 1000x1000): about 95% of the walk's work removed, no answer changed.
+    // CheckRegionBasedReachability. Report: ReachCheck.txt in the WeveGoneToPlaid folder next to the saves.
+    // Offline test against a 1000x1000 map: about 95% of the walk's work removed, no answer changed.
     public static class ReachPieces
     {
         static readonly Dictionary<Region, int> idOf = new Dictionary<Region, int>();
@@ -44,7 +44,7 @@ namespace GoneToPlaid
         static double lastRecountMs; static int lastRegions, lastPieces; static string lastMismatch;
         static int lastRecountTick = -1, lastLazyTick = -1; static long lazyRecounts, linksSince = 1;
         internal static int VerifyFirst = 200, VerifyEvery = 50, VerifyEveryLater = 2000, VerifyLaterAfter = 5000;   // internal for tests
-        // compare the first 200, then every 50th up to 5,000, then every 2,000th (26,000 comparisons in your first
+        // compare the first 200, then every 50th up to 5,000, then every 2,000th (26,000 comparisons in the first
         // session cost 3% of frame time; after thousands without a difference, a thinner sample is enough)
         static bool Sample(long n) => n <= VerifyFirst || (n <= VerifyLaterAfter ? n % VerifyEvery == 0 : n % VerifyEveryLater == 0);
 
@@ -165,10 +165,10 @@ namespace GoneToPlaid
                 if (!trusted) return true;   // a lookup above found something odd
                 if (samePiece) return BothEnds(__instance, traverseParams, starts, dests, ___cache, ref __result);
                 shortcuts++;
-                if (Sample(shortcuts))
+                if (Sample(shortcuts) && SelfCheck.Walled.May())
                 {
                     verified++;
-                    bool real = Original(__instance, traverseParams);   // also adds the game's own cache entries
+                    bool real = Original(__instance, traverseParams); SelfCheck.Walled.End();   // also adds the game's own cache entries
                     if (real) Mismatch(starts, dests);
                     __result = real; return false;
                 }
@@ -401,10 +401,10 @@ namespace GoneToPlaid
             bothAsked++;
             bool got = Search(starts, dests, tp, out var found);
             if (got) bothYes++;
-            if (Sample(bothAsked))
+            if (Sample(bothAsked) && SelfCheck.Both.May())
             {
                 bothVerified++;
-                bool real = Original(r, tp);   // the game's own walk, which also adds its cache entries
+                bool real = Original(r, tp); SelfCheck.Both.End();   // the game's own walk, which also adds its cache entries
                 if (real != got)
                 {
                     bothMismatches++;
@@ -421,7 +421,7 @@ namespace GoneToPlaid
         }
 
         // ---------------- answering "walled off" before the game's CanReach starts its own checks ----------------
-        // A work search asks CanReach about thousands of things; 94% of those asks on your map were for things walled
+        // A work search asks CanReach about thousands of things; 94% of those asks on a large map were for things walled
         // off from the pawn, and CanReach spends ~2.5 us on each before it gets to the region walk (touch checks,
         // interaction cells, cache lookups). Here the same "no" is given first, when it is certain: every region the
         // game could pick as a target region lies on the thing's cells, the ring of cells around them, or its
@@ -480,13 +480,13 @@ namespace GoneToPlaid
                 }
                 if (!trusted) return true;
                 earlyNo++;
-                if (Sample(earlyNo))
+                if (Sample(earlyNo) && SelfCheck.Early.May())
                 {
                     earlyVerified++;
                     bool real;
                     verifying = true;
                     try { real = __instance.CanReach(start, dest, peMode, traverseParams); }
-                    finally { verifying = false; }
+                    finally { verifying = false; SelfCheck.Early.End(); }
                     if (real)
                     {
                         earlyMismatches++; earlyOff = true;
@@ -518,8 +518,8 @@ namespace GoneToPlaid
                 var others = new HashSet<string>();
                 // a prefix or transpiler could change what the walk does (extra start or target regions, other links);
                 // postfixes only see the result, which is the game's own answer either way
-                foreach (var p in info.Prefixes) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
-                foreach (var p in info.Transpilers) if (!p.owner.StartsWith("wevegone.")) others.Add(p.owner);
+                foreach (var p in info.Prefixes) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
+                foreach (var p in info.Transpilers) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
                 if (others.Count > 0) Disable("another mod also changes this check (" + string.Join(", ", others) + ")");
             }
             catch (Exception e) { Disable("could not read the other patches: " + e.Message); }

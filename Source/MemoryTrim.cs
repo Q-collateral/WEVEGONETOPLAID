@@ -18,7 +18,7 @@ namespace GoneToPlaid
     {
         static bool On => PlaidMod.Settings == null || PlaidMod.Settings.trimMemoryAfterMapGen;
         static bool queued;
-        public static int runs, skipped; public static long freed; public static double ms; public static string last = "";
+        public static int runs, skipped, later; public static long freed; public static double ms; public static string last = "";
 
         [HarmonyPriority(Priority.Last - 1)]
         static void Postfix(Map __result)
@@ -36,6 +36,9 @@ namespace GoneToPlaid
                 var gi = GC.GetGCMemoryInfo();
                 long spare = gi.FragmentedBytes + Math.Max(0, gi.TotalCommittedBytes - gi.HeapSizeBytes);
                 if (spare < (1L << 30)) { skipped++; last = $"not needed after the last map (only {spare / (double)(1L << 30):0.0} GB to give back)"; return; }
+                // (packing a heap of 33 GB stood still for 16 to 19 s on a 7000 x 7000 map to give back 7 GB. On a big heap that is only done when memory is short; otherwise what is no longer used is found in the background while the game goes on, and used again)
+                double used = gi.HeapSizeBytes / (double)(1L << 30), left = gi.TotalAvailableMemoryBytes > 0 ? 1 - gi.MemoryLoadBytes / (double)gi.TotalAvailableMemoryBytes : 0;
+                if (used > 4 && left > 0.25) { var sb = Stopwatch.StartNew(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, false, false); later++; last = $"left to a clean-up in the background after the last map ({used:0.0} GB in use, {spare / (double)(1L << 30):0.0} GB to give back, {left * 100:0}% of the memory free; {sb.Elapsed.TotalMilliseconds:0} ms)"; Log.Message("[Gone to Plaid] Memory after map generation: " + last + "."); return; }
                 long before = Committed();
                 var sw = Stopwatch.StartNew();
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
@@ -52,7 +55,7 @@ namespace GoneToPlaid
         static long Committed() { try { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64; } catch { return GC.GetGCMemoryInfo().TotalCommittedBytes; } }
         static string Gb(long b) => (b / (double)(1L << 30)).ToString("0.0") + " GB";
 
-        public static string Summary() => runs + skipped == 0 ? "memory given back after map generation: not yet this session"
+        public static string Summary() => runs + skipped + later == 0 ? "memory given back after map generation: not yet this session"
             : $"memory given back after map generation: {runs} times, {Gb(freed)} in all, {ms / 1000:0.0} s; {last}";
     }
 }

@@ -91,7 +91,7 @@ namespace GoneToPlaid
         {
             var s = Sections(d); if (s == null) return null; if (ReferenceEquals(d, lastD) && last.s == s) return last; if (all.TryGetValue(d, out var o) && o.s == s) { lastD = d; return last = o; } if (o != null) all.Remove(d);
             int nx = s.GetLength(0), nz = s.GetLength(1); o = new Of { s = s, nx = nx, nz = nz, block = new Block[nx * nz], made = new int[nx * nz], noted = new bool[nx * nz], plain = true };
-            foreach (var x in s) { if (x == null) return null; o.over = Math.Max(o.over, Hangs(x)); foreach (var l in Layers(x)) if (l is SectionLayer_Dynamic && !(l.GetType().Name is "SectionLayer_SunShadows" or "SectionLayer_EdgeShadows" && l.GetType().Assembly == typeof(Section).Assembly)) o.plain = false; }
+            bool one = false; foreach (var x in s) { if (x == null) return null; if (MapPieces.Bare(x)) { if (one) continue; one = true; MapPieces.Layers(x); } o.over = Math.Max(o.over, Hangs(x)); foreach (var l in Layers(x)) if (l is SectionLayer_Dynamic && !(l.GetType().Name is "SectionLayer_SunShadows" or "SectionLayer_EdgeShadows" && l.GetType().Assembly == typeof(Section).Assembly)) o.plain = false; }
             all.Add(d, o); lastD = d; return last = o;
         }
         // a layer of this square was made anew (or given back)

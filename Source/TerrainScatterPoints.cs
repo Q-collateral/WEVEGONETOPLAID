@@ -11,7 +11,7 @@ namespace GoneToPlaid
     // Drawing a new map: the small decorations scattered on the ground (pebbles and the like) are placed at "blue noise"
     // points, worked out once per map. The game shuffles every cell of the map and keeps a cell if no kept point is
     // within 5 cells, checking each candidate against every point kept so far. On a 1000x1000 map that is 1,000,000
-    // candidates against ~50,000 kept points: the recording of one new colony spent 10.8 s of the 21.8 s
+    // candidates against ~50,000 kept points: the recording of a new colony spent 10.8 s of the 21.8 s
     // "map drawing" there (on a 250x250 map it would be well under a tenth of a second).
     // Here the same shuffle (same random numbers) is checked against only the kept points in the neighbouring
     // 5x5-cell squares, with the game's own distance test, so the same cells are kept in the same order.

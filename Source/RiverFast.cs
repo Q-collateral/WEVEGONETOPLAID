@@ -10,7 +10,7 @@ namespace GoneToPlaid
         static float[] deepest, width; static int w, h; static Map of; static object by; public static long rivers, stretches, tiles, asked; public static double ms;
         public static string Report() => rivers == 0 ? "" : $"rivers: {rivers:N0} with {stretches:N0} stretches in {ms:0} ms, {tiles:N0} tiles worked out"; public static void Zero() { rivers = stretches = tiles = asked = 0; ms = 0; }
         internal static void Forget() { deepest = width = null; of = null; by = null; }
-        static bool Wanted => PlaidMod.Settings.speedLoadPieces; static bool looked, others; static readonly Type T = typeof(TileMutatorWorker_River);
+        static bool Wanted => PlaidMod.Settings.speedMaking; static bool looked, others; static readonly Type T = typeof(TileMutatorWorker_River);
         static bool Others() { if (!looked) { looked = true; foreach (var n in new[] { "GenerateDepthMaps", "GetDepth", "GetSegmentDepth" }) others |= Optimizations.OthersPatch(AccessTools.Method(T, n)); } return others; }
         [HarmonyPatch(typeof(TileMutatorWorker_River), "GenerateDepthMaps")]
         static class Patch_Make { static bool Prepare() => Wanted; static bool Prefix(TileMutatorWorker_River __instance, Map __0) { if (__0.Size.y != 1 || Others()) return true; Work(__instance, __0); return false; } }
@@ -89,7 +89,7 @@ namespace GoneToPlaid
     {
         public static long near, flows, flowTiles, floods, banks; public static double flowMs, floodMs; public static void Zero() { near = flows = flowTiles = floods = banks = 0; flowMs = floodMs = 0; }
         public static string Report() => near + flows + floods == 0 ? "" : $"river: {near:N0} tiles near it gone through, direction of {flowTiles:N0} tiles in {flowMs:0} ms; floods {floods:N0} from {banks:N0} tiles at the bank in {floodMs:0} ms";
-        static bool Wanted => PlaidMod.Settings.speedLoadPieces;
+        static bool Wanted => PlaidMod.Settings.speedMaking;
 
         // ---- the ground of a river: every tile of the map is asked for water, bank and rock to be taken away. Far from the river the answer to all three is no.
         [HarmonyPatch(typeof(TileMutatorWorker_River), nameof(TileMutatorWorker_River.GeneratePostTerrain))]

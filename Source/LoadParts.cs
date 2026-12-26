@@ -94,13 +94,13 @@ namespace GoneToPlaid.Benchmark
         }
         public static string Do()
         {
-            var sb = new StringBuilder("    SAVING, the game's way, with the file written behind, and with plants and dirt written by all cores too, by turns\n"); const string A = "plaid save test A", B = "plaid save test B"; try
+            var sb = new StringBuilder("    SAVING, the game's way, with the file written behind, and with plants and dirt written by all cores too, by turns\n"); string A = TestSaves.Free("plaid save test A"), B = TestSaves.Free("plaid save test B"); try
             {
-                double[] sum = new double[3], most = new double[3]; string[] ways = { "the game's way", "written behind", "by all cores" }; for (int i = 0; i < 10; i++) { int way = i == 9 ? 2 : i % 3; bool behind = way > 0; SaveBehind.Off = !behind; SaveThings.Off = way < 2; SaveThings.Verify = i == 9; SaveThings.Zero(); string name = behind ? B : A; long a0 = GC.GetTotalAllocatedBytes(false); var p0 = GC.GetTotalPauseDuration(); var w = Stopwatch.StartNew(); GameDataSaveLoader.SaveGame(name); double s = w.Elapsed.TotalSeconds; if (i < 9) { sum[way] += s; most[way] = Math.Max(most[way], s); } sb.AppendLine($"      {ways[way]}{(i == 9 ? ", compared (its time means nothing)" : "")}: {s:0.00} s, {(GC.GetTotalAllocatedBytes(false) - a0) >> 20:N0} MB of objects made, clean-ups {(GC.GetTotalPauseDuration() - p0).TotalMilliseconds:0} ms{(behind ? "; " + SaveBehind.Describe() : "")}{(way == 2 ? "; " + SaveThings.Describe() : "")}"); if (behind) sb.AppendLine("        " + Same(GenFilePaths.FilePathForSavedGame(A), GenFilePaths.FilePathForSavedGame(B))); }
+                double[] sum = new double[3], most = new double[3]; string[] ways = { "the game's way", "written behind", "by all cores" }; for (int i = 0; i < 10; i++) { int way = i == 9 ? 2 : i % 3; bool behind = way > 0; SaveBehind.Off = !behind; SaveThings.Off = way < 2; SaveThings.Verify = i == 9; SaveThings.Zero(); string name = behind ? B : A; long a0 = GC.GetTotalAllocatedBytes(false); var p0 = GC.GetTotalPauseDuration(); var w = Stopwatch.StartNew(); GameDataSaveLoader.SaveGame(name); double s = w.Elapsed.TotalSeconds; TestSaves.Wrote(name); if (i < 9) { sum[way] += s; most[way] = Math.Max(most[way], s); } sb.AppendLine($"      {ways[way]}{(i == 9 ? ", compared (its time means nothing)" : "")}: {s:0.00} s, {(GC.GetTotalAllocatedBytes(false) - a0) >> 20:N0} MB of objects made, clean-ups {(GC.GetTotalPauseDuration() - p0).TotalMilliseconds:0} ms{(behind ? "; " + SaveBehind.Describe() : "")}{(way == 2 ? "; " + SaveThings.Describe() : "")}"); if (behind) sb.AppendLine("        " + Same(GenFilePaths.FilePathForSavedGame(A), GenFilePaths.FilePathForSavedGame(B))); }
                 sb.AppendLine($"      in the middle: the game's way {sum[0] / 3:0.00} s, written behind {sum[1] / 3:0.00} s, by all cores {sum[2] / 3:0.00} s");
             }
             catch (Exception e) { sb.AppendLine("      failed: " + e); }
-            finally { SaveBehind.Off = SaveThings.Off = SaveThings.Verify = false; foreach (var n in new[] { A, B }) try { File.Delete(GenFilePaths.FilePathForSavedGame(n)); } catch { } }
+            finally { SaveBehind.Off = SaveThings.Off = SaveThings.Verify = false; foreach (var n in new[] { A, B }) TestSaves.Delete(n); }
             return sb.ToString();
         }
     }

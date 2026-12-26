@@ -13,32 +13,38 @@ namespace GoneToPlaid
     // same with one core or thirty. The game is told once, at the end.
     public static unsafe class PollutionPatches
     {
-        public static long again, wider, done; internal static readonly long[] sizes = new long[6], ticks = new long[6]; static string Each() { var a = new string[6]; for (int i = 0; i < 6; i++) a[i] = sizes[i] == 0 ? "-" : (ticks[i] * 1e6 / Stopwatch.Frequency / sizes[i]).ToString("0"); return string.Join("/", a); } public static double msWork, msTell; public static string Report() => done == 0 ? "" : $" ({done:N0} patches at once, squares of 64/128/256/512/1024/more: {string.Join("/", sizes)} at {Each()} us each, {again:N0} worked out again because of a neighbour; told the game in {msTell:0.0} ms)"; public static void Zero() { again = wider = done = 0; Array.Clear(sizes); Array.Clear(ticks); msWork = msTell = 0; }
+        public static long again, wider, done, rounds; internal static readonly long[] sizes = new long[6], ticks = new long[6]; static string Each() { var a = new string[6]; for (int i = 0; i < 6; i++) a[i] = sizes[i] == 0 ? "-" : (ticks[i] * 1e6 / Stopwatch.Frequency / sizes[i]).ToString("0"); return string.Join("/", a); } public static double msWork, msTell; public static string Report() => done == 0 ? "" : $" ({done:N0} patches at once, squares of 64/128/256/512/1024/more: {string.Join("/", sizes)} at {Each()} us each, {again:N0} worked out again because of a neighbour, {rounds:N0} rounds; told the game in {msTell:0.0} ms)"; public static void Zero() { again = wider = done = rounds = 0; Array.Clear(sizes); Array.Clear(ticks); msWork = msTell = 0; }
         internal static int Cores = 0; internal const float Farther = 0.8f;
 
-        internal sealed class Ground { public int[] up; public int w, h, row; public TileMap ever, dirt; public float[] weight; public float highest; }     // (weight: squared, with 16 empty places before and after)
+        internal sealed class Ground { public int[] up; public int w, h, row; public TileMap ever, dirt; public float[] weight; public float highest; public int[] free; }     // (weight: squared, with 16 empty places before and after)
         // 1 / distance squared for everything up to 64 tiles away: 35 KB, which the processor keeps right beside it. Further away it is worked out, in the same way, so that both give the same number to the last bit.
         // (The processor's quick estimate isn't used: it is slower here, and it gives different numbers on processors of different makers, so the same seed could give different maps.)
         const int Near = 64, Across = 136; static readonly float[] near = Table(); static float[] Table() { var t = new float[(Near + 1) * Across]; for (int z = 0; z <= Near; z++) for (int x = 0; x < Across; x++) { int dx = x - Near; t[z * Across + x] = dx == 0 && z == 0 ? 0f : 1f / ((float)dx * dx + (float)z * z); } return t; }
         internal sealed class Patch
         {
             public int x0, z0, W, side, count; public ulong[] have = new ulong[0];
-            ulong[] may, seen, tmp, best; float[] score; readonly BestFirst wait = new BestFirst(); Ground g; int rx, rz;
-            // the tiles this patch adds are the bits of `have`: W columns of 64 tiles, each column from top to bottom
+            ulong[] may = new ulong[0], seen = new ulong[0], tmp = new ulong[0], best = new ulong[0]; float[] score; readonly BestFirst wait = new BestFirst(); Ground g; int rx, rz;
+            // the tiles this patch adds are the bits of `have`: W columns of 64 tiles, each column from top to bottom. Which of these numbers aren't empty is written down (hit), so a patch of 1,000 tiles in a square of 8,192 x 8,192 is read, written and wiped by its few hundred numbers and not by a million
+            int[] hit = new int[512], met = new int[1024]; int hits, mets; ulong[] keep = new ulong[64];
+            void Wipe() { for (int i = 0; i < hits; i++) have[hit[i]] = 0; for (int i = 0; i < mets; i++) best[met[i]] = 0; hits = mets = 0; }
+            static void Note(ref int[] l, ref int n, int i) { if (n == l.Length) Array.Resize(ref l, n * 2); l[n++] = i; }
             public void Work(Ground on, int root, int n)
             {
-                g = on; rx = root % g.w; rz = root / g.w; long t0 = Stopwatch.GetTimestamp(); for (W = 1; ; W *= 2) { side = 64 * W; x0 = rx - side / 2; z0 = rz - side / 2; bool whole = x0 <= 0 && z0 <= 0 && x0 + side >= g.w && z0 + side >= g.h; if ((whole || Open() >= n) && (W <= Small || whole && W == 1 ? Try(n, whole) : Far(n))) { int q = Math.Min(5, BitOperations.Log2((uint)W)); System.Threading.Interlocked.Increment(ref sizes[q]); System.Threading.Interlocked.Add(ref ticks[q], Stopwatch.GetTimestamp() - t0); break; } System.Threading.Interlocked.Increment(ref wider); }
-                count = 0; for (int i = 0, all = W * side; i < all; i++) count += BitOperations.PopCount(have[i]);
+                g = on; rx = root % g.w; rz = root / g.w; long t0 = Stopwatch.GetTimestamp(); Wipe(); for (W = 1; ; W *= 2) { side = 64 * W; x0 = rx - side / 2; z0 = rz - side / 2; bool whole = x0 <= 0 && z0 <= 0 && x0 + side >= g.w && z0 + side >= g.h; if ((whole || Open(n) >= n) && (W <= Small || whole && W == 1 ? Small2(n, whole) : Far(n))) { int q = Math.Min(5, BitOperations.Log2((uint)W)); System.Threading.Interlocked.Increment(ref sizes[q]); System.Threading.Interlocked.Add(ref ticks[q], Stopwatch.GetTimestamp() - t0); break; } System.Threading.Interlocked.Increment(ref wider); }
+                count = 0; for (int i = 0; i < hits; i++) count += BitOperations.PopCount(have[hit[i]]);
             }
             // how many tiles in the square can still be polluted: when there are too few, nothing else has to be looked at
-            int Open() { int c = 0; for (int r = Math.Max(0, -z0); r < side && z0 + r < g.h; r++) for (int k = 0; k < W; k++) c += BitOperations.PopCount(Bits(g.ever, x0 + (k << 6), z0 + r) & ~Bits(g.dirt, x0 + (k << 6), z0 + r)); return c; }
+            int Open(int n) { int c = 0; for (int bz = Math.Max(0, z0 + 63 >> 6); bz + 1 << 6 <= Math.Min(g.h, z0 + side) && c < n; bz++) for (int bx = Math.Max(0, x0 + 63 >> 6); bx + 1 << 6 <= Math.Min(g.w, x0 + side); bx++) c += g.free[bz * g.row + bx]; if (c >= n) return c; c = 0; for (int r = Math.Max(0, -z0); r < side && z0 + r < g.h; r++) for (int k = 0; k < W; k++) c += BitOperations.PopCount(Bits(g.ever, x0 + (k << 6), z0 + r) & ~Bits(g.dirt, x0 + (k << 6), z0 + r)); return c; }
             internal static int Small = 2;
+// (only the front of the lists is used here, and only that is wiped: the lists may be long from a patch in a large square)
+            bool Small2(int n, bool whole) { int all = W * side; Front(have, all); Front(best, all); hits = mets = 0; bool ok = Try(n, whole); if (ok) for (int i = 0; i < all; i++) if (have[i] != 0) Note(ref hit, ref hits, i); if (!ok) Front(have, all); else if (have.Length > all) Array.Clear(have, all, Math.Min(16, have.Length - all)); Front(best, all); return ok; }
+            static void Front(ulong[] a, int all) => Array.Clear(a, 0, Math.Min(a.Length, all + 16));
             int Top(int i) { var up = g.up; int p = up[i]; if (p == i) return i; for (;;) { int q = up[p]; if (q == p) return p; up[i] = q; i = q; p = up[i]; if (p == i) return i; } }     // (ways are made shorter while reading: nobody joins anything at this time, so several cores may do it at once)
             float Score(int x, int z) { int dx = x - rx, dz = Math.Abs(z - rz); float p = 1f + g.dirt.Around(x, z) * 0.03125f, one = dz <= Near && dx >= -Near && dx <= Near ? near[dz * Across + dx + Near] : 1f / ((float)dx * dx + (float)dz * dz); return g.weight[16 + z * g.w + x] * one * (p * p); }
             bool Far(int n)
             {
-                int all = W * side; have = Fresh(have, all); best = Fresh(best, all); wait.Clear(); var dirt = g.dirt; var ever = g.ever; int w = g.w, home = -1;
-                if (!dirt.Has(rx, rz)) { if (!ever.Has(rx, rz)) return true; Mark(best, rx, rz); Mark(have, rx, rz); if (--n == 0) return true; Round(rx, rz); } else home = Top(rz * w + rx);
+                int all = W * side; Wipe(); if (have.Length < all + 8) have = new ulong[all + 8]; if (best.Length < all + 8) best = new ulong[all + 8]; wait.Clear(); var dirt = g.dirt; var ever = g.ever; int w = g.w, home = -1;
+                if (!dirt.Has(rx, rz)) { if (!ever.Has(rx, rz)) return true; Met(rx, rz); Mark(rx, rz); if (--n == 0) return true; Round(rx, rz); } else home = Top(rz * w + rx);
                 for (int inX = 0, inZ = 0, inside = 0; ; )
                 {
                     // the edge of the old pollution in this square, without the smaller square that was looked at before, and without those that n better ones are already waiting for
@@ -46,32 +52,40 @@ namespace GoneToPlaid
                     if (home >= 0)
                     {
                         int xa = Math.Max(x0, 0), xb = Math.Min(x0 + side, w) - 1, za = Math.Max(z0, 0), zb = Math.Min(z0 + side, g.h) - 1;
-                        for (int z = za; z <= zb; z++)
+                        int band = -1, ks = 0; for (int z = za; z <= zb; z++)
                         {
-                            bool middle = inside > 0 && z >= inZ && z < inZ + inside; for (int k = xa >> 6; k <= xb >> 6; k++)
+                            // blocks of 64 x 64 tiles in which nothing is left to pollute are passed by as a whole
+                            if (z >> 6 != band) { band = z >> 6; ks = 0; for (int k = xa >> 6; k <= xb >> 6; k++) if (g.free[band * dirt.row + k] != 0) { if (ks == some.Length) Array.Resize(ref some, ks * 2); some[ks++] = k; } } if (ks == 0) { z = (band + 1 << 6) - 1; continue; }
+                            bool middle = inside > 0 && z >= inZ && z < inZ + inside; for (int q = 0; q < ks; q++)
                             {
+                                int k = some[q];
                                 int at = z * dirt.row + k; ulong b = ever.b[at] & ~dirt.b[at]; if (b == 0) continue; b &= TileMap.Part(k, xa, xb); if (middle && inX + inside - 1 >= k << 6 && inX <= (k << 6 | 63)) b &= ~TileMap.Part(k, Math.Max(inX, k << 6), Math.Min(inX + inside - 1, k << 6 | 63)); if (b == 0) continue; b &= dirt.Beside(k, z);
                                 for (; b != 0; b &= b - 1)
                                 {
-                                    int x = (k << 6) + BitOperations.TrailingZeroCount(b), j = z * w + x; float ax = x - rx, az = z - rz; if (g.weight[16 + j] < cut * (ax * ax + az * az)) continue; ref ulong m = ref best[(x - x0 >> 6) * side + z - z0]; ulong bit = 1UL << (x - x0 & 63); if ((m & bit) != 0) continue;
-                                    if (!(x > 0 && dirt.Has(x - 1, z) && Top(j - 1) == home || x + 1 < w && dirt.Has(x + 1, z) && Top(j + 1) == home || z > 0 && dirt.Has(x, z - 1) && Top(j - w) == home || z + 1 < g.h && dirt.Has(x, z + 1) && Top(j + w) == home)) continue; m |= bit; wait.Put(Score(x, z), j);
+                                    int x = (k << 6) + BitOperations.TrailingZeroCount(b), j = z * w + x; float ax = x - rx, az = z - rz; if (g.weight[16 + j] < cut * (ax * ax + az * az)) continue; int mi = (x - x0 >> 6) * side + z - z0; ulong bit = 1UL << (x - x0 & 63); if ((best[mi] & bit) != 0) continue;
+                                    if (!(x > 0 && dirt.Has(x - 1, z) && Top(j - 1) == home || x + 1 < w && dirt.Has(x + 1, z) && Top(j + 1) == home || z > 0 && dirt.Has(x, z - 1) && Top(j - w) == home || z + 1 < g.h && dirt.Has(x, z + 1) && Top(j + w) == home)) continue; if (best[mi] == 0) Note(ref met, ref mets, mi); best[mi] |= bit; wait.Put(Score(x, z), j);
                                 }
                             }
                         }
                     }
-                    int least = whole ? -1 : BestFirst.DrawerOf(low); while (n > 0) { int d = wait.Best; if (d <= least) break; int j = wait.Take(d), x = j % w, z = j / w; Mark(have, x, z); n--; Round(x, z); }
+                    int least = whole ? -1 : BestFirst.DrawerOf(low); while (n > 0) { int d = wait.Best; if (d <= least) break; int j = wait.Take(d), x = j % w, z = j / w; Mark(x, z); n--; Round(x, z); }
                     if (n == 0 || whole) return true;
                     // twice as wide
-                    inX = x0; inZ = z0; inside = side; have = Wider(have); best = Wider(best); x0 -= side / 2; z0 -= side / 2; W *= 2; side *= 2; System.Threading.Interlocked.Increment(ref wider);
+                    inX = x0; inZ = z0; inside = side; Wider(ref have, hit, hits); Wider(ref best, met, mets); x0 -= side / 2; z0 -= side / 2; W *= 2; side *= 2; System.Threading.Interlocked.Increment(ref wider);
                 }
             }
-            static ulong[] Fresh(ulong[] a, int n) { if (a == null || a.Length < n + 8 || a.Length > 1 << 16 && n < 1 << 14) return new ulong[n + 8]; Array.Clear(a, 0, n); return a; }
-            ulong[] Wider(ulong[] a) { int s2 = side * 2; var b = new ulong[W * 2 * s2 + 8]; for (int k = 0; k < W; k++) Array.Copy(a, k * side, b, (k + W / 2) * s2 + side / 2, side); return b; }
+            // the same tiles in a square twice as wide: every number that isn't empty moves to its new place
+            void Wider(ref ulong[] a, int[] l, int n)
+            {
+                int s2 = side * 2; if (keep.Length < n) keep = new ulong[Math.Max(n, keep.Length * 2)]; for (int i = 0; i < n; i++) { keep[i] = a[l[i]]; a[l[i]] = 0; } if (a.Length < W * 2 * s2 + 8) a = new ulong[W * 2 * s2 + 8]; for (int i = 0; i < n; i++) { int k = l[i] / side, r = l[i] % side; a[l[i] = (k + W / 2) * s2 + r + side / 2] = keep[i]; }
+            }
+            int[] some = new int[128];
+            void Met(int x, int z) { int i = (x - x0 >> 6) * side + z - z0; if (best[i] == 0) Note(ref met, ref mets, i); best[i] |= 1UL << (x - x0 & 63); }
             void Round(int x, int z) { if (x > 0) One(x - 1, z); if (x + 1 < g.w) One(x + 1, z); if (z > 0) One(x, z - 1); if (z + 1 < g.h) One(x, z + 1); }
-            void One(int x, int z) { int a = x - x0, r = z - z0; if ((uint)a >= (uint)side || (uint)r >= (uint)side) return; ref ulong m = ref best[(a >> 6) * side + r]; ulong bit = 1UL << (a & 63); if ((m & bit) != 0) return; m |= bit; if (g.ever.Has(x, z) && !g.dirt.Has(x, z)) wait.Put(Score(x, z), z * g.w + x); }
-            void Mark(ulong[] m, int x, int z) { x -= x0; m[(x >> 6) * side + z - z0] |= 1UL << (x & 63); }
+            void One(int x, int z) { int a = x - x0, r = z - z0; if ((uint)a >= (uint)side || (uint)r >= (uint)side) return; int mi = (a >> 6) * side + r; ulong bit = 1UL << (a & 63); if ((best[mi] & bit) != 0) return; if (best[mi] == 0) Note(ref met, ref mets, mi); best[mi] |= bit; if (g.ever.Has(x, z) && !g.dirt.Has(x, z)) wait.Put(Score(x, z), z * g.w + x); }
+            void Mark(int x, int z) { int i = (x - x0 >> 6) * side + z - z0; if (have[i] == 0) Note(ref hit, ref hits, i); have[i] |= 1UL << (x - x0 & 63); }
             // has someone else taken one of these tiles in the meantime?
-            public bool Taken() { for (int k = 0; k < W; k++) for (int r = 0; r < side; r++) { ulong v = have[k * side + r]; if (v != 0 && (v & Bits(g.dirt, x0 + (k << 6), z0 + r)) != 0) return true; } return false; }
+            public bool Taken() { for (int i = 0; i < hits; i++) if ((have[hit[i]] & Bits(g.dirt, x0 + (hit[i] / side << 6), z0 + hit[i] % side)) != 0) return true; return false; }
             [MethodImpl(MethodImplOptions.AggressiveInlining)] static ulong Bits(TileMap t, int x, int z) { if ((uint)z >= (uint)t.h) return 0; int k = x >> 6, s = x & 63; ulong v = (uint)k < (uint)t.row ? t.b[z * t.row + k] >> s : 0; if (s > 0 && (uint)(k + 1) < (uint)t.row) v |= t.b[z * t.row + k + 1] << 64 - s; return v; }
 
             bool Try(int n, bool whole)
@@ -164,25 +178,32 @@ namespace GoneToPlaid
             public void Join(Ground g)
             {
                 var up = g.up; var d = g.dirt; int w = g.w; int Find(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; } void Both(int a, int b) { a = Find(a); b = Find(b); if (a != b) up[Math.Max(a, b)] = Math.Min(a, b); }
-                for (int k = 0; k < W; k++) for (int r = 0; r < side; r++) for (ulong v = have[k * side + r]; v != 0;) { int s = BitOperations.TrailingZeroCount(v), n = BitOperations.TrailingZeroCount(~(v >> s)), at = (z0 + r) * w + x0 + (k << 6) + s; v = s + n >= 64 ? 0 : v & ~0UL << s + n; for (int i = at; i < at + n; i++) up[i] = at; }
-                for (int k = 0; k < W; k++) for (int r = 0; r < side; r++) for (ulong v = have[k * side + r]; v != 0;)
+                for (int q = 0; q < hits; q++) for (ulong v = have[hit[q]]; v != 0;) { int k = hit[q] / side, r = hit[q] % side, s = BitOperations.TrailingZeroCount(v), n = BitOperations.TrailingZeroCount(~(v >> s)), at = (z0 + r) * w + x0 + (k << 6) + s; v = s + n >= 64 ? 0 : v & ~0UL << s + n; for (int i = at; i < at + n; i++) up[i] = at; }
+                for (int q = 0; q < hits; q++) for (ulong v = have[hit[q]]; v != 0;)
                 {
-                    int s = BitOperations.TrailingZeroCount(v), n = BitOperations.TrailingZeroCount(~(v >> s)), x = x0 + (k << 6) + s, z = z0 + r, at = z * w + x; v = s + n >= 64 ? 0 : v & ~0UL << s + n; if (x > 0 && d.Has(x - 1, z)) Both(at, at - 1); if (x + n < w && d.Has(x + n, z)) Both(at, at + n);
+                    int k = hit[q] / side, r = hit[q] % side, s = BitOperations.TrailingZeroCount(v), n = BitOperations.TrailingZeroCount(~(v >> s)), x = x0 + (k << 6) + s, z = z0 + r, at = z * w + x; v = s + n >= 64 ? 0 : v & ~0UL << s + n; if (x > 0 && d.Has(x - 1, z)) Both(at, at - 1); if (x + n < w && d.Has(x + n, z)) Both(at, at + n);
                     for (int to = -1; to <= 1; to += 2) { if ((uint)(z + to) >= (uint)g.h) continue; bool was = false; for (int i = 0; i < n; i++) { bool now = d.Has(x + i, z + to); if (now && !was) Both(at, at + i + to * w); was = now; } }
                 }
             }
-            public void Write(TileMap to) { for (int k = 0; k < W; k++) for (int r = 0; r < side; r++) { ulong v = have[k * side + r]; if (v == 0) continue; int x = x0 + (k << 6), z = z0 + r, q = x >> 6, s = x & 63; if ((uint)q < (uint)to.row) to.b[z * to.row + q] |= v << s; if (s > 0 && (uint)(q + 1) < (uint)to.row) to.b[z * to.row + q + 1] |= v >> 64 - s; } }
+            public void Write(TileMap to) { for (int i = 0; i < hits; i++) { ulong v = have[hit[i]]; int x = x0 + (hit[i] / side << 6), z = z0 + hit[i] % side, q = x >> 6, s = x & 63; if ((uint)q < (uint)to.row) { to.b[z * to.row + q] |= v << s; g.free[(z >> 6) * to.row + q] -= BitOperations.PopCount(v << s); } if (s > 0 && (uint)(q + 1) < (uint)to.row) { to.b[z * to.row + q + 1] |= v >> 64 - s; g.free[(z >> 6) * to.row + q + 1] -= BitOperations.PopCount(v >> 64 - s); } } }
         }
 
         internal static long Run(Ground g, List<int> roots, int left, int size, int start, int most)
         {
             if (start > 0) { g.up = new int[g.w * g.h]; for (int i = g.dirt.Next(-1); i >= 0; i = g.dirt.Next(i)) g.up[i] = i; for (int i = g.dirt.Next(-1); i >= 0; i = g.dirt.Next(i)) { int x = i % g.w, z = i / g.w; int Find(int a) { while (g.up[a] != a) a = g.up[a] = g.up[g.up[a]]; return a; } if (x > 0 && g.dirt.Has(x - 1, z)) g.up[Find(i)] = Find(i - 1); if (z > 0 && g.dirt.Has(x, z - 1)) g.up[Find(i)] = Find(i - g.w); } } else g.up = new int[g.w * g.h];
-            // how many at once: so that seldom two of them come near one another
-            long total = start; int cores = Cores > 0 ? Cores : Environment.ProcessorCount, group = Math.Clamp((int)((long)g.w * g.h / (2L * 150 * 150)), 1, 64); var team = new Patch[group]; for (int i = 0; i < group; i++) team[i] = new Patch(); var many = new int[group];
-            for (int k = 0; k < roots.Count && total < most; k += group)
+            g.free = new int[g.row * ((g.h + 63 >> 6) + 1)]; for (int z = 0; z < g.h; z++) for (int k = 0; k < g.row; k++) g.free[(z >> 6) * g.row + k] += BitOperations.PopCount(g.ever.b[z * g.row + k] & ~g.dirt.b[z * g.row + k]);
+            // how many at once: so that seldom two of them come near one another. Those of a group that wanted a tile somebody else got are all worked out again at the same time, then put on the map in their order again, until none is left.
+            // (Until 26 December they were worked out again one after the other: 19,563 of 47,012 on a polluted desert of 7000 x 7000, 270 of 340 seconds with one core busy.) When many come into each other's way the next groups are smaller, and larger again later: only the map decides, not the number of cores.
+            long total = start; int cores = Cores > 0 ? Cores : Environment.ProcessorCount, most1 = Math.Clamp((int)((long)g.w * g.h / (2L * 150 * 150)), 1, 64), group = most1; var team = new Patch[most1]; for (int i = 0; i < most1; i++) team[i] = new Patch(); var many = new int[most1]; var open = new int[most1];
+            for (int k = 0; k < roots.Count && total < most; )
             {
-                int here = Math.Min(group, roots.Count - k), k0 = k; for (int i = 0; i < here; i++) { many[i] = Math.Min(size, left); left -= many[i]; } if (here > 1 && cores > 1) WorkScheduler.For(here, 1, (a, b) => { for (int i = a; i < b; i++) team[i].Work(g, roots[k0 + i], many[i]); }); else for (int i = 0; i < here; i++) team[i].Work(g, roots[k0 + i], many[i]);
-                for (int i = 0; i < here && total < most; i++) { var p = team[i]; if (i > 0 && p.Taken()) { p.Work(g, roots[k0 + i], many[i]); again++; } p.Write(g.dirt); p.Join(g); total += p.count; done++; }
+                int here = Math.Min(group, roots.Count - k), k0 = k, n = here, runs = 0; for (int i = 0; i < here; i++) { many[i] = Math.Min(size, left); left -= many[i]; open[i] = i; } k += here;
+                while (n > 0 && total < most)
+                {
+                    if (n > 1 && cores > 1) { int all = n; WorkScheduler.For(all, 1, (a, b) => { for (int i = a; i < b; i++) team[open[i]].Work(g, roots[k0 + open[i]], many[open[i]]); }); } else for (int i = 0; i < n; i++) team[open[i]].Work(g, roots[k0 + open[i]], many[open[i]]);
+                    int wait = 0; for (int i = 0; i < n && total < most; i++) { var p = team[open[i]]; if (i > 0 && p.Taken()) { open[wait++] = open[i]; again++; continue; } p.Write(g.dirt); p.Join(g); total += p.count; done++; } n = wait; runs++;
+                }
+                rounds += runs; if (runs > 4) group = Math.Max(1, group / 2); else if (runs <= 2) group = Math.Min(most1, group * 2);
             }
             return total - start;
         }

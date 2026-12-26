@@ -31,7 +31,9 @@ namespace GoneToPlaid
         {
             times++;
             try { ReachPieces.Forget(); } catch { }
+            try { QuickPeople.Forget(); } catch { }
             try { RescueBedMemory.Forget(); } catch { }
+            try { PathSearch.Tidy(); } catch { }
             try { WorldObjectsKeepCopy.Forget(); } catch { }
             try { MapGenBulkDespawn.Forget(); } catch { }
             try { ReservationIndex.Forget(); } catch { }

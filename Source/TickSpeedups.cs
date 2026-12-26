@@ -81,7 +81,7 @@ namespace GoneToPlaid
     }
 
     // Ancient release traps (Building_TrapReleaseEntity) check every pawn on the map every 60 ticks: not
-    // psychologically invisible, hostile to the trap, and within 20 cells. On your map: 186 traps x 396 pawns, and
+    // psychologically invisible, hostile to the trap, and within 20 cells. On a large map: 186 traps x 396 pawns, and
     // the invisibility test walks each pawn's hediffs (2.3 of 60 seconds on 19 Dec). The three tests have no side
     // effects, so here the cheap distance test runs first and a pawn further than 20 cells is rejected at once. The
     // pawns that pass, and so the trap's behaviour, are the same.

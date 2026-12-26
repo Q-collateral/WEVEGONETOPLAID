@@ -171,8 +171,8 @@ namespace GoneToPlaid
         }
 
         // ---------------- window: ore lumps (GenStep_ScatterLumpsMineable) during map generation ----------------
-        // Each ore block replaces a rock, so the rock comes out of map.spawnedThings (1,000,000 entries on your map):
-        // ~77 µs a rock to shift the list along, 3.9 s for the ~50,000 ore blocks of one recorded map. Here only that
+        // Each ore block replaces a rock, so the rock comes out of map.spawnedThings (1,000,000 entries on a 1000x1000 map):
+        // ~77 µs a rock to shift the list along, 3.9 s for the ~50,000 ore blocks of such a map. Here only that
         // list is batched: dropping the removed entries in one pass leaves exactly the order removing them one by one
         // would (new things are only ever added at the end). The other lists keep the game's own remove-by-swap.
         [HarmonyPatch(typeof(GenStep_ScatterLumpsMineable), nameof(GenStep_ScatterLumpsMineable.Generate))]
@@ -441,7 +441,7 @@ namespace GoneToPlaid
         // Every despawned building is removed from allBuildingsColonist and allBuildingsNonColonist with List.Remove,
         // which walks the list comparing with Thing.Equals. Natural rock is never added to either list (ListerBuildings.Add
         // returns early for it), so for every rock a structure replaces both walks run to the end and find nothing.
-        // A dotnet-trace of one 1000x1000 generation spent 75% of a minute there, inside the ruins map feature.
+        // A dotnet-trace of making a 1000x1000 map spent 75% of a minute there, inside the ruins map feature.
         // Long lists use the fast search instead; the result and the order of what's left are the same as List.Remove.
         [HarmonyPatch(typeof(ListerBuildings), nameof(ListerBuildings.Remove))]
         static class Patch_ListerBuildingsRemove

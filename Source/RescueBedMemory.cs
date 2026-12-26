@@ -28,6 +28,8 @@ namespace GoneToPlaid
         static int epoch;
         sealed class Entry { public Pawn patient, traveler; public Map map; public GuestStatus? gs; public Faction fac; public bool medical; public int epoch, tick; }
         public const int RecheckTicks = 2500;   // one in-game hour
+        // Something solid went away (a wall, a rock): there may be a new way to a bed. Answers from before that hold for 4 seconds more, not for the whole hour. (Not at once: in a mine a rock goes every second, and every one would mean asking anew for everybody.)
+        const int AfterOpening = 250; static int opened = -1; public static void Opened() => opened = Now;
         static int Now => Current.Game?.tickManager?.TicksGame ?? 0;
         static readonly Dictionary<long, Entry> noBed = new Dictionary<long, Entry>();
         static Func<WorkGiver_TakeToBed, Pawn, Pawn, Building_Bed> findBed;
@@ -35,7 +37,7 @@ namespace GoneToPlaid
 
         public static void Changed() { epoch++; changes++; }
         // a game or map is going away: its pawns and map shouldn't be kept alive by remembered answers
-        internal static void Forget() { noBed.Clear(); epoch++; }
+        internal static void Forget() { noBed.Clear(); epoch++; opened = -1; }
 
         public static Building_Bed FindBed(WorkGiver_TakeToBed giver, Pawn pawn, Pawn patient, bool forced)
         {
@@ -46,7 +48,7 @@ namespace GoneToPlaid
             long key = ((long)patient.thingIDNumber << 32) | (uint)pawn.thingIDNumber;
             var map = patient.Map; var gs = patient.GuestStatus; var fac = patient.Faction; bool med = HealthAIUtility.ShouldSeekMedicalRest(patient);
             int now = Now;
-            if (noBed.TryGetValue(key, out var e) && e.epoch == epoch && now - e.tick < RecheckTicks && now >= e.tick && e.patient == patient && e.traveler == pawn && e.map == map && e.gs == gs && e.fac == fac && e.medical == med)
+            if (noBed.TryGetValue(key, out var e) && e.epoch == epoch && now - e.tick < (opened >= e.tick ? AfterOpening : RecheckTicks) && now >= e.tick && e.patient == patient && e.traveler == pawn && e.map == map && e.gs == gs && e.fac == fac && e.medical == med)
             { skipped++; return null; }
             searched++;
             var bed = findBed(giver, pawn, patient);
@@ -97,6 +99,10 @@ namespace GoneToPlaid
                 return code;
             }
         }
+
+        // ---- a tile that can be walked on now ----
+        [HarmonyPatch(typeof(RegionDirtyer), nameof(RegionDirtyer.Notify_WalkabilityChanged))]
+        static class Patch_WayOpened { static void Postfix(bool __1) { if (__1) Opened(); } }
 
         // ---- anything about a bed changing ----
         [HarmonyPatch]

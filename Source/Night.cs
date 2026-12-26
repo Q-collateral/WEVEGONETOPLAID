@@ -20,7 +20,7 @@ namespace GoneToPlaid
 {
     public static class Night
     {
-        public static string Root => Path.Combine(Recorder.Folder(), "night"); public static string Dir = ""; public static bool Active, Kept, Quitting; static string lastLine = "";
+        public static string Root => Path.Combine(Recorder.Folder(), "night"); public static string Dir = ""; public static bool Active, Kept, Quitting; public static string Net = ""; static string lastLine = "";
         static string F(string n) => Path.Combine(Root, n); static readonly object L = new object(); static readonly DateTime started = DateTime.Now;
         public static string N(double x, string f = "0.###") => x.ToString(f, CultureInfo.InvariantCulture);
         public static void Note(string s) { if (Dir == "") return; try { lock (L) File.AppendAllText(Path.Combine(Dir, "night.log"), $"{DateTime.Now:MM-dd HH:mm:ss}  {s}\n"); } catch { } }
@@ -29,19 +29,29 @@ namespace GoneToPlaid
         // ---------------- starting: from the mod's constructor ----------------
         internal static void Begin()
         {
-            string cur = F("current.txt"); if (!File.Exists(cur)) return; Dir = Path.Combine(Root, File.ReadAllText(cur).Trim()); Directory.CreateDirectory(Dir); Active = true;
+            if (!BenchQueue.Asked) return; string cur = F("current.txt"); if (!File.Exists(cur)) return; Dir = Path.Combine(Root, File.ReadAllText(cur).Trim()); Directory.CreateDirectory(Dir); Active = true;
             try { var k = F("keeper.txt"); if (File.Exists(k) && (DateTime.Now - File.GetLastWriteTime(k)).TotalMinutes < 10) { Kept = true; File.Delete(k); } } catch { }
             string run = F("running.txt"); if (File.Exists(run))
             {
                 var r = File.ReadAllLines(run); string why = File.Exists(F("reason.txt")) ? File.ReadAllText(F("reason.txt")).Trim() : "the game ended by itself (a crash)"; string folder = r.Length > 1 ? r[1] : Dir;
                 Note("NOT FINISHED: " + r[0] + ": " + why); Write(Path.Combine(Dir, "results.tsv"), $"{DateTime.Now:MM-dd HH:mm}\tnot finished\t{r[0]}\t{why}\n"); try { File.Delete(run); File.Delete(F("reason.txt")); } catch { } CopyLog(folder);
             }
+            try { foreach (var f in TestSaves.DeleteLeft("Plaid Night - ")) Note("deleted the save of a test: " + f); } catch (Exception e) { Note("old test saves: " + e.Message); }
             // the log of the start before this one, whatever it was
-            try { string prev = Path.Combine(Application.persistentDataPath, "Logs", "Player-prev.log"); if (File.Exists(prev)) { string to = Path.Combine(Dir, "logs"); Directory.CreateDirectory(to); File.Copy(prev, Path.Combine(to, $"until_{DateTime.Now:MMdd-HHmmss}.log"), true); } } catch { }
+            try { string prev = Path.Combine(Application.persistentDataPath, "Logs", "Player-prev.log"); if (File.Exists(prev)) { string to = Path.Combine(Dir, "logs"); Directory.CreateDirectory(to); Copy(prev, Path.Combine(to, $"until_{DateTime.Now:MMdd-HHmmss}.log")); } } catch { }
             if (File.Exists(F("mods_failed.txt"))) { Note("The start with all mods failed; the normal mod list is back. " + File.ReadAllText(F("mods_failed.txt"))); try { File.Move(F("mods_failed.txt"), Path.Combine(Dir, "mods_failed.txt"), true); } catch { } }
+            try { var set = Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(Tells).OrderBy(k => k).Select(k => k + "=" + Environment.GetEnvironmentVariable(k)).ToList(); var gc = GC.GetConfigurationVariables(); Net = $"{(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} clean-up, {(gc.TryGetValue("HeapCount", out var hc) ? hc : "?")} heaps, young objects up to {(gc.TryGetValue("GCGen0MaxBudget", out var gb0) ? Convert.ToInt64(gb0) >> 20 : 0):N0} MB{(set.Count > 0 ? "; given from outside: " + string.Join(", ", set.Select(x => x.Length > 90 ? x.Substring(0, 90) + "..." : x)) : "")}"; Note(".NET: " + Net); } catch (Exception e) { Note(".NET: " + e.Message); }
             Note($"start: {LoadedModManager.RunningModsListForReading.Count} mods{(Kept ? "" : ", without the restart file")}"); Guard.Begin("starting the game", 50, 30 * 60);
         }
-        static void CopyLog(string folder) { try { string logs = Path.Combine(Application.persistentDataPath, "Logs", "Player-prev.log"); if (File.Exists(logs)) { Directory.CreateDirectory(folder); File.Copy(logs, Path.Combine(folder, "Player.log"), true); } } catch (Exception e) { Note("log not copied: " + e.Message); } }
+        // A log names the folders of the PC and with them the name of the Windows account. In the copies it says %USERPROFILE% instead.
+        static void Copy(string from, string to)
+        {
+            string home = ""; try { home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } catch { } if (home.Length < 4) { File.Copy(from, to, true); return; } string other = home.Replace('\\', '/');
+            using var r = new StreamReader(from); using var w = new StreamWriter(to, false); for (string l; (l = r.ReadLine()) != null;) w.WriteLine(l.Replace(home, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase).Replace(other, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase));
+        }
+        // settings of .NET that change how fast something is; anything else that is set on the PC isn't written down
+        static bool Tells(string name) => name.StartsWith("DOTNET_GC", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DOTNET_Tiered", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DOTNET_TC_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DOTNET_ReadyToRun", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DOTNET_Enable", StringComparison.OrdinalIgnoreCase);
+        static void CopyLog(string folder) { try { string logs = Path.Combine(Application.persistentDataPath, "Logs", "Player-prev.log"); if (File.Exists(logs)) { Directory.CreateDirectory(folder); Copy(logs, Path.Combine(folder, "Player.log")); } } catch (Exception e) { Note("log not copied: " + e.Message); } }
         // the main menu is there: what the script looks for, and the time the start took
         static bool menu; internal static void AtMenu(double seconds)
         {
@@ -69,10 +79,14 @@ namespace GoneToPlaid
             if (what == "play" || what == "maps" || what == "decide") { double left = MinutesLeft(); if (left < 6) { Note($"no time left ({left:0} minutes), skipped: {line}"); return false; } if (a.TryGetValue("minutes", out var mm) && double.TryParse(mm, NumberStyles.Any, CultureInfo.InvariantCulture, out double mx) && mx > left - 4) { a["minutes"] = N(left - 4, "0"); Note($"shortened to {a["minutes"]} minutes, the time given ends then: {line}"); } }
             // of a group of map sizes, the first (largest) one that can be made is enough
             if (a.TryGetValue("group", out var grp) && File.Exists(F($"group_{grp}.txt"))) { Note($"skipped, a larger map of this group could be made ({File.ReadAllText(F($"group_{grp}.txt"))}): {line}"); return false; }
-            if (what == "fixes") { bool on = w.Length > 2 && w[2] == "on"; PlaidMod.Settings.optimizationsOn = on; try { PlaidMod.Instance.WriteSettings(); } catch { } Note("this mod's fixes from the next start: " + (on ? "ON" : "OFF")); Quit("start with the fixes " + (on ? "on" : "off")); return true; }
+            if (what == "fixes") { bool on = w.Length > 2 && w[2] == "on"; if (!File.Exists(F("fixes_before.txt"))) try { File.WriteAllText(F("fixes_before.txt"), PlaidMod.Settings.optimizationsOn ? "on" : "off"); } catch (Exception e) { Note("fixes: the setting from before can't be kept, so it isn't changed: " + e.Message); return false; } PlaidMod.Settings.optimizationsOn = on; try { PlaidMod.Instance.WriteSettings(); } catch { } Note("this mod's fixes from the next start: " + (on ? "ON" : "OFF")); Quit("start with the fixes " + (on ? "on" : "off")); return true; }
             if (what == "decide") { var s = PlaidMod.Settings; s.partsOff = 0; MapWork.Parts = MapWork.Usual; Note("the new parts: compared with the game, then each by turns"); Running(line, Path.Combine(Dir, "decide")); if (Bench.StartDecide()) { Guard.Begin("deciding which parts stay on", Gb(a), 15 * 60); return true; } Ended(); Note("couldn't be started"); return false; }
             if (what == "settle") { string t = Decide.Settle(true); Ended(); Guard.End(); Note(t); try { File.AppendAllText(Bench.ReportPath, t); File.Copy(Bench.ReportPath, Path.Combine(Dir, "BenchmarkReport.txt"), true); } catch { } return false; }
             if (what == "restart") { Quit("restart"); return true; }
+            // settings of .NET that can only be given before the game starts (how the memory is cleaned up, how code is made): for the next start only, put in by the file outside the game
+            if (what == "env") { var l = w.Skip(2).Where(x => x.StartsWith("DOTNET_") && x.Contains('=')).ToList(); try { File.WriteAllLines(F("env.txt"), l); } catch (Exception e) { Note("env: " + e.Message); return false; } Note("for the next start: " + string.Join(", ", l)); if (!Kept) Note("(the game wasn't started by the file outside: these settings have no effect)"); Quit("start with other .NET settings"); return true; }
+            // the next start is recorded from its first moment, by .NET itself and by a small script outside
+            if (what == "measure") { string mn = a.TryGetValue("name", out var mv) ? mv : "start"; var l = w.Skip(2).Where(x => x.StartsWith("DOTNET_") && x.Contains('=')).ToList(); try { if (l.Count > 0) File.WriteAllLines(F("env.txt"), l); File.WriteAllText(F("measure.txt"), mn); } catch (Exception e) { Note("measure: " + e.Message); return false; } Note("the next start is measured: " + mn + (l.Count > 0 ? " with " + string.Join(", ", l) : "")); Quit("a measured start"); return true; }
             if (what == "play") { Bench.StartJob(() => new NightPlay(line, a)); return true; }
             if (what == "maps") { Bench.StartJob(() => new NightMaps(line, a)); return true; }
             if (what == "mods") { if (w.Length > 2 && w[2] == "all") return ModsTrial.All(); if (w.Length > 2 && w[2] == "back") return ModsTrial.Back(); }
@@ -96,11 +110,11 @@ namespace GoneToPlaid
         public static void Quit(string why)
         {
             Quitting = true; Guard.End(); BenchQueue.Hold(); if (Recorder.Recording) Recorder.Stop(); bool more = BenchQueue.AnyPending(); Note("leaving the game (" + why + ")" + (Kept ? "" : more ? ", starting it anew from here" : ", nothing left to do"));
-            if (Kept) Leave(); else if (more) GenCommandLine.Restart(); else { Quitting = false; }
+            if (Kept) Leave(); else if (more) { BenchQueue.AfterRestart(); GenCommandLine.Restart(); } else { Quitting = false; }
         }
         // closing can hang; after a minute and a half it is ended the hard way
         static void Leave() { new Thread(() => { Thread.Sleep(90000); Note("closing took too long, ended"); try { Process.GetCurrentProcess().Kill(); } catch { } }) { IsBackground = true, Name = "plaid night leave" }.Start(); Verse.Root.Shutdown(); }
-        static void Finish() { try { File.WriteAllText(F("DONE.txt"), DateTime.Now.ToString()); File.Delete(F("current.txt")); } catch { } Guard.End(); BenchQueue.Hold(); if (PlaidMod.Settings.optimizationsOn == false) { PlaidMod.Settings.optimizationsOn = true; try { PlaidMod.Instance.WriteSettings(); } catch { } } if (Kept) { Quitting = true; Leave(); } Active = false; }
+        static void Finish() { try { File.WriteAllText(F("DONE.txt"), DateTime.Now.ToString()); File.Delete(F("current.txt")); } catch { } Guard.End(); BenchQueue.Hold(); try { if (File.Exists(F("fixes_before.txt"))) { PlaidMod.Settings.optimizationsOn = File.ReadAllText(F("fixes_before.txt")).Trim() != "off"; PlaidMod.Instance.WriteSettings(); File.Delete(F("fixes_before.txt")); } } catch (Exception e) { Note("the setting of the fixes couldn't be put back: " + e.Message); } if (Kept) { Quitting = true; Leave(); } Active = false; }
 
         // ---------------- every tick's time ----------------
         public static volatile bool Timing; static readonly int[] hist = new int[320]; static long tickSum, tickMax, tickN; static readonly double perUs = 1e6 / Stopwatch.Frequency;
@@ -166,7 +180,7 @@ namespace GoneToPlaid
         {
             try
             {
-                if (!File.Exists(Before)) File.Copy(Config, Before); File.Copy(Config, Path.Combine(Night.Dir, "ModsConfig_before.xml"), true); var left = new List<string>(); var take = new List<ModMetaData>(); var seen = new HashSet<string>(); var titles = new Dictionary<string, string>(); var never = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { string lf = Path.Combine(Night.Root, "mods_leave_out.txt"); if (File.Exists(lf)) foreach (var x in File.ReadAllLines(lf)) { var id0 = x.Split('#')[0].Trim(); if (id0 != "") never.Add(id0); } } catch { }
+                if (!File.Exists(Before)) File.Copy(Config, Before); if (!On && !Same(Before, Config)) { File.Copy(Config, Before, true); if (!Same(Before, Config)) { Night.Note("all mods: the mod list couldn't be kept, nothing was changed"); return false; } } File.Copy(Config, Path.Combine(Night.Dir, "ModsConfig_before.xml"), true); var left = new List<string>(); var take = new List<ModMetaData>(); var seen = new HashSet<string>(); var titles = new Dictionary<string, string>(); var never = new HashSet<string>(StringComparer.OrdinalIgnoreCase); try { string lf = Path.Combine(Night.Root, "mods_leave_out.txt"); if (File.Exists(lf)) foreach (var x in File.ReadAllLines(lf)) { var id0 = x.Split('#')[0].Trim(); if (id0 != "") never.Add(id0); } } catch { }
                 // the same mod under another name: brackets, "continued", "forked", numbers and signs don't count
                 string Title(string n) { n = System.Text.RegularExpressions.Regex.Replace((n ?? "").ToLowerInvariant(), @"\([^)]*\)|\[[^\]]*\]|\b(continued|forked|fork|reupload|updated|unofficial|temp|1\.\d)\b", ""); return new string(n.Where(char.IsLetterOrDigit).ToArray()); }
                 foreach (var m in ModLister.AllInstalledMods.ToList())
@@ -190,13 +204,14 @@ namespace GoneToPlaid
                 ModsConfig.SetActiveToList(take.Select(m => m.PackageId).ToList()); try { ModsConfig.TrySortMods(); } catch (Exception e) { Night.Note("sorting the mods: " + e.Message); }
                 // this mod right after the game's own, so that it can time the others
                 var ids = ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId).ToList(); string me = ids.FirstOrDefault(i => i.StartsWith("wevegone.toplaid", StringComparison.OrdinalIgnoreCase)); if (me != null) { ids.Remove(me); int at = ids.FindLastIndex(i => i.StartsWith("ludeon.", StringComparison.OrdinalIgnoreCase) || i.StartsWith("brrainz.harmony", StringComparison.OrdinalIgnoreCase)); ids.Insert(at + 1, me); ModsConfig.SetActiveToList(ids); }
-                var warn = ModsConfig.GetModWarnings().Where(x => !string.IsNullOrEmpty(x.Value)).Select(x => $"  {x.Key}: {x.Value.Replace("\n", " ")}").ToList(); ModsConfig.Save(); File.WriteAllText(Mark, ids.Count.ToString());
+                var warn = ModsConfig.GetModWarnings().Where(x => !string.IsNullOrEmpty(x.Value)).Select(x => $"  {x.Key}: {x.Value.Replace("\n", " ")}").ToList(); File.WriteAllText(Mark, ids.Count.ToString()); ModsConfig.Save();      // (the mark first: whatever happens now, the next start knows that the list has to go back)
                 File.WriteAllText(Path.Combine(Night.Dir, "mods.txt"), $"{ids.Count} mods, in this order:\n" + string.Join("\n", ModsConfig.ActiveModsInLoadOrder.Select(m => $"  {m.PackageIdPlayerFacing}\t{m.Name}")) + $"\n\nLeft out ({left.Count}):\n" + string.Join("\n", left.Select(x => "  " + x)) + "\n\nWhat the game's mod list warns about:\n" + string.Join("\n", warn) + "\n");
                 Night.Note($"all mods: {ids.Count} go in, {left.Count} left out, {warn.Count} warnings (mods.txt)"); Night.Quit("start with all mods"); return true;
             }
             catch (Exception e) { Night.Note("all mods: " + e); PutBack(); return false; }
         }
-        static bool PutBack() { try { if (File.Exists(Before)) { File.Copy(Before, Config, true); File.Delete(Before); } File.Delete(Mark); return true; } catch (Exception e) { Night.Note("the mod list couldn't be put back: " + e.Message); return false; } }
-        public static bool Back() { if (!On) { Night.Note("the normal mod list is in place already"); return false; } PutBack(); Night.Note("the normal mod list is back"); Night.Quit("start with the normal list"); return true; }
+        static bool Same(string a, string b) { try { return File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b)); } catch { return false; } }
+        static bool PutBack() { try { if (!File.Exists(Before)) { Night.Note("the mod list from before isn't there any more (" + Before + "); the list stays as it is"); return false; } File.Copy(Before, Config, true); if (!Same(Before, Config)) { Night.Note("the mod list wasn't written completely; the one from before is still in " + Before); return false; } File.Delete(Mark); File.Delete(Before); return true; } catch (Exception e) { Night.Note("the mod list couldn't be put back: " + e.Message); return false; } }
+        public static bool Back() { if (!On) { Night.Note("the normal mod list is in place already"); return false; } if (!PutBack()) return false; Night.Note("the normal mod list is back"); Night.Quit("start with the normal list"); return true; }
     }
 }

@@ -173,15 +173,17 @@ namespace GoneToPlaid
     // once, or at once when anyone looks at the list: every method of the game and of other mods that touches it tidies it first.
     public static class LaterRemovals
     {
+        // (closing the gaps means going through the whole list once: 129 ms for the 28 million things of a 7000 x 7000 map, every 5 to 6 seconds. So the longer the list, the more removals wait for it: one for every 2,048 things, 13,700 there.)
         const int Many = 256, Big = 4096; public static long flushes, full, back; static ThingOwner<Thing> owner; static readonly HashSet<Thing> gone = new HashSet<Thing>(); static List<Thing> shadow;
         static readonly AccessTools.FieldRef<ThingOwner<Thing>, List<Thing>> inner = AccessTools.FieldRefAccess<ThingOwner<Thing>, List<Thing>>("innerList");
-        public static bool Ready;
+        public static bool Ready; internal static List<Thing> Inner(ThingOwner<Thing> o) => inner(o);
 
         internal static bool Note(ThingOwner o, Thing t, Action<ThingOwner, Thing> notifyRemoved)
         {
             if (!Ready || ListCopies.Off || t == null || o.Count < Big || t.holdingOwner != o || Current.ProgramState != ProgramState.Playing || !UnityData.IsInMainThread || !(o is ThingOwner<Thing> list) || !(o.Owner is Map m) || !ReferenceEquals(m.spawnedThings, o)) return false;
             if (!ReferenceEquals(owner, list)) { Tidy(); owner = list; } if (ListCopies.Verify && gone.Count == 0) shadow = new List<Thing>(inner(list)); if (shadow != null) { int i = shadow.LastIndexOf(t); if (i >= 0) shadow.RemoveAt(i); }
-            t.holdingOwner = null; gone.Add(t); ListCopies.used[2]++; notifyRemoved(o, t); if (gone.Count >= Many) { full++; Tidy(); } return true;
+            if (gone.Count == 0 && shadow == null && OneMove.Take(inner(list), t)) { t.holdingOwner = null; ListCopies.used[2]++; notifyRemoved(o, t); return true; }
+            t.holdingOwner = null; gone.Add(t); ListCopies.used[2]++; notifyRemoved(o, t); if (gone.Count >= Math.Max(Many, o.Count >> 11)) { full++; Tidy(); } return true;
         }
         public static void Tidy()
         {

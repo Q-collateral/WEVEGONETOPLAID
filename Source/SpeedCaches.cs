@@ -10,8 +10,8 @@ using Verse;
 
 namespace GoneToPlaid
 {
-    // "Work out again only when something changed." Two values your play profile shows being recomputed far more
-    // often than they change, mostly because your pawns carry ~2,400 hediffs each and both walk the whole hediff list:
+    // "Work out again only when something changed." Two values a profile of a large colony shows being recomputed far more
+    // often than they change, mostly because its pawns carry ~2,400 hediffs each and both walk the whole hediff list:
     //  - Pawn.CombinedDisabledWorkTags: 11.5% of frame time, 194 calls per frame (Multi Verb Combat Framework turret
     //    verbs ask every tick; gizmo drawing asks several times a frame), about 37 microseconds a call.
     //  - pawn stats (StatWorker.GetValue): 16.3% of frame time; psyfocus gain, ability charges and gene auras ask
@@ -117,6 +117,7 @@ namespace GoneToPlaid
                 var s = PlaidMod.Settings;
                 if (s == null || !s.speedStatCache || !(req.Thing is Pawn p)) return true;
                 if (req.Pawn != null || req.StuffDef != null || req.ForAbility || !OnMain || Current.ProgramState != ProgramState.Playing) return true;
+                if (p.mapIndexOrState < 0 && p.ParentHolder == null) return true;   // somebody who is just being made: his age, body and traits change from one line to the next, within the same tick. (Not a fault anybody could see: the only old answer given here, how much he can eat, is asked for and thrown away by the game, which then clears it and asks again. Food of 35 people made in play before this line: 0.79 and more.)
                 var stat = statOf(__instance);
                 if (stat == null || stat.immutable) return true;   // immutable stats have the game's own cache
                 int k = stat.index * 2 + (applyPostProcess ? 1 : 0);

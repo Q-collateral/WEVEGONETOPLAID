@@ -10,7 +10,7 @@ namespace GoneToPlaid
     // Sketch.Add (how ruins, ancient structures and other generated buildings are drawn up before they are placed)
     // checks every piece already in the sketch twice for each piece added: "is it already in?" (List.Contains) and,
     // for a building, "does it overlap one it replaces?" (a loop over every building in the sketch). A ruin of a few
-    // thousand pieces does millions of these; on one recorded escape pod map it was 3.9 s of the 61 s map generation.
+    // thousand pieces does millions of these; on one map with an escape pod it was 3.9 s of the 61 s map generation.
     // Here each sketch gets an index of its pieces and of which cells its buildings cover. Add then does exactly what the
     // game's Add does, in the same order, using the index for those two questions. The index is only trusted while the
     // sketch's lists are exactly as the index last saw them (the change counter every List keeps); anything else that

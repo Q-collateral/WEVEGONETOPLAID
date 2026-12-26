@@ -969,9 +969,9 @@ namespace GoneToPlaid.Benchmark
             Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
             ColonyBuilder.Active = false;
             PhaseTimes.Reset(); PhaseTimes.On = true;
-            var sw = Stopwatch.StartNew();
+            TestSaves.MakeRoom(LoadBench.DefaultSave); var sw = Stopwatch.StartNew();
             GameDataSaveLoader.SaveGame(LoadBench.DefaultSave);
-            double secs = sw.Elapsed.TotalSeconds;
+            double secs = sw.Elapsed.TotalSeconds; TestSaves.Wrote(LoadBench.DefaultSave);
             PhaseTimes.On = false;
             var fi = new FileInfo(GenFilePaths.FilePathForSavedGame(LoadBench.DefaultSave));
             cur.saved = $"saved \"{LoadBench.DefaultSave}\": {(fi.Exists ? (fi.Length >> 20).ToString("N0") : "?")} MB in {secs:0.00} s ({PhaseTimes.Top(PhaseTimes.Snapshot(), null, 6)}); "
@@ -1348,7 +1348,7 @@ namespace GoneToPlaid.Benchmark
             {
                 var r = new Rect(12f, 12f, 230f, 34f);
                 string label = Running ? "Benchmark: " + (status.Length > 26 ? status.Substring(0, 26) + "…" : status) : "Performance benchmark";
-                if (Widgets.ButtonText(r, label)) Find.WindowStack.Add(new Dialog_ModSettings(PlaidMod.Instance));
+                if (Widgets.ButtonText(r, label)) Find.WindowStack.Add(new BenchWindow());
             }
         }
 
@@ -1389,10 +1389,17 @@ namespace GoneToPlaid.Benchmark
         // adds commands to the end of the queue file (they start by themselves at the main menu)
         public static void Add(params string[] cmds)
         {
-            try { Directory.CreateDirectory(Bench.Folder); File.AppendAllLines(QueuePath, cmds); }
+            try { Directory.CreateDirectory(Bench.Folder); File.AppendAllLines(QueuePath, cmds); asked = true; }
             catch (Exception e) { Log.Warning("[Gone to Plaid] Benchmark queue: couldn't add: " + e.Message); }
         }
-        public static bool AnyPending() => Pending().Split(',').Any(c => c.Trim().Length > 0 && !c.Trim().StartsWith("record"));
+        // Tests that were left over never start just because somebody opens the game. Only three things may start them: the files outside the game (TRY IT FIRST, START NIGHT RUN), the game's own restart between two tests, and a button in the benchmark's window.
+        static bool asked; public static bool Asked => asked; public static void Allow() => asked = true; static string GoOn => Path.Combine(Bench.Folder, "go_on.txt");
+        static bool Fresh(string f) { try { return File.Exists(f) && (DateTime.Now - File.GetLastWriteTime(f)).TotalMinutes < 10; } catch { return false; } }
+        internal static void Begin() { if (!Fresh(GoOn) && !Fresh(Path.Combine(Night.Root, "keeper.txt"))) return; asked = true; AfterRestart(); }
+        internal static void AfterRestart() { try { Directory.CreateDirectory(Bench.Folder); File.WriteAllText(GoOn, "the tests go on after this start"); } catch { } }
+        public static void Clear() { try { if (File.Exists(QueuePath)) File.Delete(QueuePath); } catch (Exception e) { Log.Warning("[Gone to Plaid] The tests that were left over: " + e.Message); } }
+        static bool there;
+        public static bool AnyPending() => asked && Pending().Split(',').Any(c => c.Trim().Length > 0 && !c.Trim().StartsWith("record"));
         public static string Pending()
         {
             try { return File.Exists(QueuePath) ? string.Join(", ", File.ReadAllLines(QueuePath).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#"))) : ""; }
@@ -1410,7 +1417,8 @@ namespace GoneToPlaid.Benchmark
             if (Current.ProgramState != ProgramState.Entry || Current.Game != null || LongEventHandler.ShouldWaitForEvent) { atMenu.Reset(); return; }
             if (!atMenu.IsRunning) atMenu.Restart();
             if (atMenu.Elapsed.TotalSeconds < 15 || sincePoll.Elapsed.TotalSeconds < 3) return;   // let the menu settle
-            sincePoll.Restart();
+            sincePoll.Restart(); if (!there) { there = true; try { File.Delete(GoOn); } catch { } }
+            if (!asked) return;
             List<string> lines;
             try { if (!File.Exists(QueuePath)) return; lines = File.ReadAllLines(QueuePath).Select(l => l.Trim()).ToList(); }
             catch { return; }
@@ -1512,7 +1520,7 @@ namespace GoneToPlaid.Benchmark
                     if (cmd == "map parts") { Bench.StartParts(); return; }
                     if (cmd == "pawn lists") { Bench.StartLists(); return; }
                     if (cmd == "pawn methods") { Bench.StartMethods(); return; }
-                    if (cmd == "next start") { waitForStart = true; Log.Message("[Gone to Plaid] Benchmark queue: close the game and start it again for the rest."); return; }
+                    if (cmd == "next start") { waitForStart = true; AfterRestart(); Log.Message("[Gone to Plaid] Benchmark queue: close the game and start it again for the rest."); return; }
                     if (cmd == "colony table") { Bench.StartTable(); return; }
                     if (cmd == "colony resting") { Bench.StartResting(); return; }
                     if (cmd == "colony tiles") { Bench.StartTiles(BenchScenario.Colony, 2); return; }

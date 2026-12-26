@@ -198,18 +198,19 @@ namespace GoneToPlaid
         }
         static void Tick<T>(ThingOwner o, List<T> l) where T : Thing
         {
-            if (o.dontTickContents) return; for (int i = l.Count - 1; i >= 0; i--) { if (i >= l.Count) continue; var t = l[i]; if (!Never(t)) { ticked++; t.DoTick(); } if (t.Destroyed && o.removeContentsIfDestroyed) o.Remove(t); }
+            if (o.dontTickContents) return; for (int i = l.Count - 1; i >= 0; i--) { if (i >= l.Count) continue; var t = l[i]; if (!Never(t)) { ticked++; ticks = true; t.DoTick(); } if (t.Destroyed && o.removeContentsIfDestroyed) o.Remove(t); }
         }
+        static bool ticks;       // something in there ticked
         // true: done here
         static bool Done(Thing t)
         {
-            if (!(t is Pawn p) || !MapWork.Has(MapWork.Carried) || t.GetType() != typeof(Pawn) || !p.Spawned) return false; var m = p.Map; int n = DefDatabase<ThingDef>.DefCount; if (kindsFor != n) { kindsFor = n; kinds = new byte[n + 1]; }
+            if (!(t is Pawn p) || !MapWork.Has(MapWork.Carried) || t.GetType() != typeof(Pawn) || !p.Spawned) return false; if (Pockets.Empty(p, GenTicks.TicksGame)) return true; bool known = true; ticks = false; var m = p.Map; int n = DefDatabase<ThingDef>.DefCount; if (kindsFor != n) { kindsFor = n; kinds = new byte[n + 1]; }
             if (tickOf != GenTicks.TicksGame || !ReferenceEquals(mapOf, m)) { tickOf = GenTicks.TicksGame; mapOf = m; held = ThingOwnerUtility.ContentsSuspended(m); } if (held) return true; pawns++;
-            if (p.inventory != null && p.inventory.innerContainer is { } a && a.GetType() == typeof(ThingOwner<Thing>)) Tick(a, inner(a)); else if (p.inventory != null) p.inventory.GetDirectlyHeldThings()?.DoTick(); if (p.Destroyed) return true;
-            if (p.carryTracker != null && p.carryTracker.innerContainer is { } b && b.GetType() == typeof(ThingOwner<Thing>)) Tick(b, inner(b)); else if (p.carryTracker != null) p.carryTracker.GetDirectlyHeldThings()?.DoTick(); if (p.Destroyed) return true;
-            if (p.equipment != null) { if (p.equipment.GetDirectlyHeldThings() is ThingOwner<ThingWithComps> e && e.GetType() == typeof(ThingOwner<ThingWithComps>)) Tick(e, gear(e)); else p.equipment.GetDirectlyHeldThings()?.DoTick(); if (p.Destroyed) return true; }
-            if (p.apparel != null) { if (p.apparel.GetDirectlyHeldThings() is ThingOwner<Apparel> w && w.GetType() == typeof(ThingOwner<Apparel>)) Tick(w, worn(w)); else p.apparel.GetDirectlyHeldThings()?.DoTick(); }
-            return true;
+            if (p.inventory != null && p.inventory.innerContainer is { } a && a.GetType() == typeof(ThingOwner<Thing>)) Tick(a, inner(a)); else if (p.inventory != null) { known = false; p.inventory.GetDirectlyHeldThings()?.DoTick(); } if (p.Destroyed) return true;
+            if (p.carryTracker != null && p.carryTracker.innerContainer is { } b && b.GetType() == typeof(ThingOwner<Thing>)) Tick(b, inner(b)); else if (p.carryTracker != null) { known = false; p.carryTracker.GetDirectlyHeldThings()?.DoTick(); } if (p.Destroyed) return true;
+            if (p.equipment != null) { if (p.equipment.GetDirectlyHeldThings() is ThingOwner<ThingWithComps> e && e.GetType() == typeof(ThingOwner<ThingWithComps>)) Tick(e, gear(e)); else { known = false; p.equipment.GetDirectlyHeldThings()?.DoTick(); } if (p.Destroyed) return true; }
+            if (p.apparel != null) { if (p.apparel.GetDirectlyHeldThings() is ThingOwner<Apparel> w && w.GetType() == typeof(ThingOwner<Apparel>)) Tick(w, worn(w)); else { known = false; p.apparel.GetDirectlyHeldThings()?.DoTick(); } }
+            if (!p.Destroyed) Pockets.Seen(p, known && !ticks); return true;
         }
         public static void Forget() { mapOf = null; tickOf = -1; }
 

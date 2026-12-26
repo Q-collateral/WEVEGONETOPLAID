@@ -25,7 +25,7 @@ namespace GoneToPlaid
             long aside = 0; var why = new Dictionary<string, HashSet<string>>(); foreach (var (tn, ms, parts) in watched)
             {
                 var t = Named.Type(tn); if (t == null) continue; foreach (var n in ms) foreach (var m in t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(m => m.Name == n && !m.IsAbstract))
-                    foreach (var o in Optimizations.OtherOwners(m)) { if (o.StartsWith("wevegone.")) continue; aside |= parts; if (!why.TryGetValue(o, out var l)) why[o] = l = new HashSet<string>(); l.Add(t.Name + "." + n); }
+                    foreach (var o in Optimizations.OtherOwners(m)) { if (Optimizations.IsMine(o)) continue; aside |= parts; if (!why.TryGetValue(o, out var l)) why[o] = l = new HashSet<string>(); l.Add(t.Name + "." + n); }
             }
             MapWork.Aside = aside; MapWork.Parts = MapWork.Usual; Told = aside == 0 ? "" : $"{Benchmark.PartsCompare.Names(aside)}: the game's own way, because of {string.Join("; ", why.Select(x => $"{x.Key} ({string.Join(", ", x.Value.Take(4))})"))}"; if (aside != 0) Log.Message("[Gone to Plaid] Stepping aside for other mods' drawing: " + Told);
         }

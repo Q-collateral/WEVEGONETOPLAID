@@ -10,7 +10,7 @@ using Verse;
 namespace GoneToPlaid
 {
     // "Every thing of type X on the map" without walking all of them. ListerThings.GetThingsOfType<T>() goes through
-    // the map's whole thing list (725,000 things on your map) and keeps the ones of that type. Some callers do that
+    // the map's whole thing list (725,000 things on a large map) and keeps the ones of that type. Some callers do that
     // every few frames. Here the matching things are kept per map, per list and per type, and worked out again from the
     // same game list only after a thing of that type was added to or removed from the map's lists. The set of things
     // is always the same as the game's. Their order can differ, because the game reorders its list when things are
@@ -89,7 +89,7 @@ namespace GoneToPlaid
         }
 
         // Callers that only ask "is there any": the boredom and recreation alerts look for a bookcase with books in it
-        // (JoyUtility.CheckForReadingRecreation). 31 ms of every second on your map on 19 Dec.
+        // (JoyUtility.CheckForReadingRecreation). 31 ms of every second on a large map.
         [HarmonyPatch(typeof(JoyUtility), "CheckForReadingRecreation")]
         static class Patch_Reading
         {

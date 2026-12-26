@@ -133,7 +133,7 @@ namespace GoneToPlaid
     [HarmonyPatch(typeof(RelativeNeighborhoodGraph), MethodType.Constructor, new[] { typeof(Delaunator) })]
     public static class RoomNet
     {
-        public static long nets, rooms; static readonly AccessTools.FieldRef<RelativeNeighborhoodGraph, Dictionary<Vector2, List<Vector2>>> netOf = AccessTools.FieldRefAccess<RelativeNeighborhoodGraph, Dictionary<Vector2, List<Vector2>>>("connections"); static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
+        public static long nets, rooms; static readonly AccessTools.FieldRef<RelativeNeighborhoodGraph, Dictionary<Vector2, List<Vector2>>> netOf = AccessTools.FieldRefAccess<RelativeNeighborhoodGraph, Dictionary<Vector2, List<Vector2>>>("connections"); static bool Prepare() => PlaidMod.Settings.speedMaking;
         static bool Prefix(RelativeNeighborhoodGraph __instance, Delaunator __0)
         {
             var p = __0.Points; int n = p.Length; var index = new Dictionary<Vector2, int>(n); for (int i = 0; i < n; i++) if (!index.TryAdd(p[i], i)) return true;
@@ -159,7 +159,7 @@ namespace GoneToPlaid
     // Ruins in ice: "is this tile inside a room of any ruin?" is asked for every tile of ice, by going through all rooms of all ruins. Here the rooms are marked on a map of bits first.
     public static class RuinIce
     {
-        static ulong[] bits; static TileMap rooms; static int w, h; static Map map; public static long asked; static bool Wanted => PlaidMod.Settings.speedLoadPieces && Ask() != null;
+        static ulong[] bits; static TileMap rooms; static int w, h; static Map map; public static long asked; static bool Wanted => PlaidMod.Settings.speedMaking && Ask() != null;
         static MethodBase Ask() { foreach (var t in typeof(GenStep_FrozenRuins).GetNestedTypes(BindingFlags.NonPublic)) if (t.GetField("structureSketches", AccessTools.all) != null) foreach (var m in t.GetMethods(AccessTools.allDeclared)) if (m.Name.Contains("Validator") && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(IntVec3)) return m; return null; }
         [HarmonyPatch(typeof(GenStep_FrozenRuins), "EncaseStructuresInIce")]
         static class Patch_All
@@ -183,7 +183,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(MapGenUtility), "SpawnExteriorLumps")]
         static class Patch_Lumps
         {
-            static bool Prepare() => PlaidMod.Settings.speedLoadPieces; static readonly Dictionary<Type, FieldInfo> roomOf = new Dictionary<Type, FieldInfo>();
+            static bool Prepare() => PlaidMod.Settings.speedMaking; static readonly Dictionary<Type, FieldInfo> roomOf = new Dictionary<Type, FieldInfo>();
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) { int n = 0; foreach (var c in code) { if (c.operand is MethodInfo m && m.Name == "RemoveWhere" && m.DeclaringType == typeof(HashSet<IntVec3>)) { c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(Patch_Lumps), nameof(Out)); n++; } yield return c; } if (n != 1) Log.Warning("[Gone to Plaid] MapGenUtility.SpawnExteriorLumps looks different in this game version; it stays as slow as in the game."); }
             internal static int Out(HashSet<IntVec3> set, Predicate<IntVec3> inside)
             {
@@ -205,7 +205,7 @@ namespace GoneToPlaid
     [HarmonyPatch]
     static class NoiseByNumbers
     {
-        static bool Prepare() => PlaidMod.Settings.speedLoadPieces && TargetMethods().Any();
+        static bool Prepare() => PlaidMod.Settings.speedMaking && TargetMethods().Any();
         static IEnumerable<MethodBase> TargetMethods() => new[] { (typeof(TileMutatorWorker_Lake), "GetValAt"), (typeof(TileMutatorWorker_Headwater), "GetValAt"), (typeof(TileMutatorWorker_LavaCrater), "GeneratePostElevationFertility"), (typeof(TileMutatorWorker_CaveLakes), "GeneratePostTerrain"), (typeof(TileMutatorWorker_Caves), "GeneratePostTerrain"), (typeof(TileMutatorWorker_LavaCaves), "GeneratePostTerrain") }.Select(x => (MethodBase)AccessTools.DeclaredMethod(x.Item1, x.Item2)).Where(m => m != null);
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
         {
@@ -223,7 +223,7 @@ namespace GoneToPlaid
     [HarmonyPatch(typeof(LavaFXComponent), "Notify_OnTerrainChanged")]
     static class LavaLater
     {
-        public static long passed; static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
+        public static long passed; static bool Prepare() => PlaidMod.Settings.speedMaking;
         static bool Prefix(LavaFXComponent __instance) { var m = MapGenerator.mapBeingGenerated; if (m == null || !ReferenceEquals(m, __instance.map) || ReferenceEquals(made.Target, m)) return true; passed++; return false; }
         static readonly WeakReference made = new WeakReference(null);
         [HarmonyPatch(typeof(LavaFXComponent), nameof(LavaFXComponent.FinalizeInit))]

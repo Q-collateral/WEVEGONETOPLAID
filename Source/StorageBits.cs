@@ -19,7 +19,7 @@ namespace GoneToPlaid
     {
         internal sealed class Table
         {
-            public Map map; public List<SlotGroup> src; public int version, epoch, room = -1, words, look; public bool sorted; public SlotGroup[] g; public StorageSettings[] set; public StoragePriority[] prio; public Faction[] fac; public (int, int, int)[] stamp, parentStamp;
+            public Map map; public List<SlotGroup> src; public int version, epoch, room = -1, words, look; public bool sorted; public SlotGroup[] g; public StorageSettings[] set; public StoragePriority[] prio; public Faction[] fac; public (int, int, int)[] stamp, parentStamp; public (int x0, int z0, int x1, int z1)[] box; public int boxes, lookBox;
             public ulong[][] byDef, sure, part; public ulong[] known, full, odd, mine; public Faction mineFor; public bool mineMade; public int[] atLeast;
             public bool Knows(int i) => (known[i >> 6] >> (i & 63) & 1) != 0;
             // a storage was looked through: full or not, and which kinds have a part-filled stack in it
@@ -35,7 +35,7 @@ namespace GoneToPlaid
         public static void Forget() { tables.Clear(); }
         public static void Zero() { searches = groups = asked = passed = drawn = made = kinds = compared = different = drawsDifferent = fullChecked = fullWrong = changed = ticks = 0; firstDifferent = ""; }
         static void Changed() { if (MapSearch.On) { epoch++; changed++; } }
-        static void CellsChanged(SlotGroup __instance) { if (MapSearch.On) StorageRoom.DirtyGroup(__instance); }
+        static void CellsChanged(SlotGroup __instance) { boxes++; if (MapSearch.On) StorageRoom.DirtyGroup(__instance); }
         static void OwnerChanged(Thing __instance) { if (MapSearch.On && __instance is ISlotGroupParent) Changed(); }
 
         internal static void Install(Harmony h)
@@ -61,7 +61,7 @@ namespace GoneToPlaid
                 // a few are looked at every time, in turn, in case something changed them without telling
                 bool ok = true; for (int k = 0; k < 2 && t.g.Length > 0 && ok; k++) { int i = t.look = t.look + 1 >= t.g.Length ? 0 : t.look + 1; var s = t.g[i].Settings; ok = ReferenceEquals(s, t.set[i]) && s.Priority == t.prio[i] && ReferenceEquals(OwnerOf(t.g[i]), t.fac[i]) && Stamp(s.filter) == t.stamp[i] && Stamp(s.owner?.GetParentStoreSettings()?.filter) == t.parentStamp[i]; } if (ok) return t; epoch++;
             }
-            made++; int n = l.Count, defs = DefDatabase<ThingDef>.DefCount + 64; t.src = l; t.version = v; t.epoch = epoch; t.g = l.ToArray(); t.set = new StorageSettings[n]; t.prio = new StoragePriority[n]; t.fac = new Faction[n]; t.stamp = new (int, int, int)[n]; t.parentStamp = new (int, int, int)[n]; t.words = (n + 63) >> 6; if (t.byDef != null && t.byDef.Length == defs) { Array.Clear(t.byDef); Array.Clear(t.sure); Array.Clear(t.part); } else { t.byDef = new ulong[defs][]; t.sure = new ulong[defs][]; t.part = new ulong[defs][]; } t.known = new ulong[t.words]; t.full = new ulong[t.words]; t.odd = new ulong[t.words]; t.mine = new ulong[t.words]; t.mineMade = false; t.mineFor = null; t.atLeast = new int[258]; t.look = 0; t.sorted = true;
+            made++; t.box = null; int n = l.Count, defs = DefDatabase<ThingDef>.DefCount + 64; t.src = l; t.version = v; t.epoch = epoch; t.g = l.ToArray(); t.set = new StorageSettings[n]; t.prio = new StoragePriority[n]; t.fac = new Faction[n]; t.stamp = new (int, int, int)[n]; t.parentStamp = new (int, int, int)[n]; t.words = (n + 63) >> 6; if (t.byDef != null && t.byDef.Length == defs) { Array.Clear(t.byDef); Array.Clear(t.sure); Array.Clear(t.part); } else { t.byDef = new ulong[defs][]; t.sure = new ulong[defs][]; t.part = new ulong[defs][]; } t.known = new ulong[t.words]; t.full = new ulong[t.words]; t.odd = new ulong[t.words]; t.mine = new ulong[t.words]; t.mineMade = false; t.mineFor = null; t.atLeast = new int[258]; t.look = 0; t.sorted = true;
             for (int i = 0; i < n; i++)
             {
                 var s = t.set[i] = t.g[i].Settings; t.prio[i] = s.Priority; t.fac[i] = OwnerOf(t.g[i]); t.stamp[i] = Stamp(s.filter); t.parentStamp[i] = Stamp(s.owner?.GetParentStoreSettings()?.filter); if (i > 0 && t.prio[i] > t.prio[i - 1]) t.sorted = false; for (int p = 0; p <= (int)t.prio[i]; p++) t.atLeast[p]++;
@@ -116,6 +116,29 @@ namespace GoneToPlaid
                 if (gr != yes || gr && gc != at) { different++; if (MapSearch.Playing && different >= 3) MapSearch.Fail("three storage places that aren't the game's, the last for " + t); if (firstDifferent == "") Say($"{t} from {now}: game {(gr ? gc.ToString() : "nowhere")}, here {(yes ? at.ToString() : "nowhere")}"); }
             }
             finally { comparing = false; randSeed() = s1; randDraws() = d1; }
+        }
+        // For OnTheWay: which storages of this side may lie that near to the goal? (the box around their tiles: some may be too far, none is missing). False: not known
+        internal static bool NearGoal(Map map, Faction f, IntVec3 to, double limit, List<int> into)
+        {
+            into.Clear(); var a = Of(map); if (!a.sorted) return false; int n = a.g.Length; if (n == 0) return true; if (!a.mineMade || !ReferenceEquals(a.mineFor, f)) Mine(a, f); var b = a.box; if (b == null || a.boxes != boxes) { b = a.box = new (int x0, int z0, int x1, int z1)[n]; a.boxes = boxes; for (int i = 0; i < n; i++) b[i] = StorageSearchPrune.Around(a.g[i].CellsList); }
+            else { a.lookBox = a.lookBox + 1 >= n ? 0 : a.lookBox + 1; var c = StorageSearchPrune.Around(a.g[a.lookBox].CellsList); if (c != b[a.lookBox]) { boxes++; boxesLate++; return NearGoal(map, f, to, limit, into); } }      // one is looked at every time, in turn, in case its tiles changed without a word
+            for (int i = 0; i < n; i++)
+            {
+                ref var c = ref b[i]; long dx = Math.Max(0, Math.Max(c.x0 - to.x, to.x - c.x1)), dz = Math.Max(0, Math.Max(c.z0 - to.z, to.z - c.z1)); if (dx * dx + dz * dz <= limit && (a.mine[i >> 6] >> (i & 63) & 1) != 0) into.Add(i);
+            }
+            return true;
+        }
+        static int boxes = 1; public static long boxesLate;
+        // could one of these take the thing, better than where it is, and isn't known to be full? (way: from where he stands to the thing, squared)
+        internal static bool Might(Map map, Thing t, StoragePriority now, IntVec3 to, double way, double trip2, List<int> near)
+        {
+            if (near.Count == 0) return false; var a = Of(map); if (near[near.Count - 1] >= a.g.Length) return true; var d = t.GetInnerIfMinified().def; var b = Bits(a, d); if (b == null) return true; var part = a.part[d.index]; int end = a.atLeast[(int)now + 1]; bool room = StorageRoom.Usable; if (room) { int e = StorageRoom.Epoch(); if (a.room != e) { Array.Clear(a.known); a.room = e; } }
+            for (int k = 0; k < near.Count; k++)
+            {
+                int i = near[k], w = i >> 6; if (i >= end) break; ulong m = 1UL << (i & 63); if ((b[w] & m) == 0 || room && (a.known[w] & a.full[w] & ~a.odd[w] & m) != 0 && (part == null || (part[w] & m) == 0)) continue;
+                var c = a.box[i]; long dx = Math.Max(0, Math.Max(c.x0 - to.x, to.x - c.x1)), dz = Math.Max(0, Math.Max(c.z0 - to.z, to.z - c.z1)); if (OnTheWay.Within(way, dx * dx + dz * dz, trip2) && AcceptCache.Accepts(a.set[i], t)) return true;
+            }
+            return false;
         }
         static void Say(string s) { firstDifferent = s; Benchmark.PawnTableLog.Line("THE STORAGE DIFFERS: " + s); }
         public static string Report(long t) => $"storage: {searches:N0} searches, {ticks * 1e6 / Stopwatch.Frequency / Math.Max(1, t):0.0} \u00b5s a tick, {ticks * 1e6 / Stopwatch.Frequency / Math.Max(1, searches):0.0} \u00b5s each; {groups / (double)Math.Max(1, searches):0} storages there, {passed / (double)Math.Max(1, searches):0.0} passed over as full, {asked / (double)Math.Max(1, searches):0.0} looked at; random numbers drawn for the full ones {drawn:N0}; drawn up {made:N0} times ({changed:N0} changes told), {kinds:N0} kinds of things; compared with the game {compared:N0}, different {different}, random numbers used differently {drawsDifferent}; full ones checked tile by tile {fullChecked:N0}, wrong {fullWrong}{(firstDifferent == "" ? "" : " (first: " + firstDifferent + ")")}";

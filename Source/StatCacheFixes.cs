@@ -143,7 +143,7 @@ namespace GoneToPlaid
                 if (m == null) continue;
                 var info = Harmony.GetPatchInfo(m);
                 if (info == null) continue;
-                foreach (var o in info.Owners) if (!o.StartsWith(Optimizations.Id) && !o.StartsWith("wevegone.toplaid")) { othersPatched = true; Log.Message("[Gone to Plaid] " + o + " patches the stat lookup; new things' hit points use the game's cache during map generation."); return true; }
+                foreach (var o in info.Owners) if (!Optimizations.IsMine(o)) { othersPatched = true; Log.Message("[Gone to Plaid] " + o + " patches the stat lookup; new things' hit points use the game's cache during map generation."); return true; }
             }
             return false;
         }

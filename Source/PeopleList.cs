@@ -32,7 +32,7 @@ namespace GoneToPlaid
         {
             get
             {
-                if (Off || Broken || PlaidMod.Settings == null || !PlaidMod.Settings.peopleList || Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || WorldRendererUtility.WorldSelected || !Find.PlaySettings.showColonistBar) return false;
+                if (Off || Broken || PlaidMod.Settings == null || !PlaidMod.Settings.peopleList || ColonyGroups.Loaded || Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || WorldRendererUtility.WorldSelected || !Find.PlaySettings.showColonistBar) return false;
                 return Find.ColonistBar.Entries.Count >= PlaidMod.Settings.peopleListFrom;
             }
         }

@@ -2,7 +2,9 @@
 
 **A performance mod for RimWorld 1.7.** It speeds up making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod gets to the answers with less work.
 
-> **Status: beta.** Back up your saves before you try it.
+> **This mod is no longer being worked on.** There wasn't enough interest in it, so I have stopped. If interest does pick up, I will continue to work on it, but don't expect that to happen. You are welcome to use the code or carry on with it.
+
+> **Version 0.9.3. It never got past the beta.** Back up your saves before you try it. The making of people and the sleepers in ancient caskets are new in this version and have had the least testing.
 
 > **AI generated, human directed.** The code, text and pictures were made with AI (Claude). A human decided what to build and tested it in the game.
 
@@ -16,7 +18,7 @@
 
 ## Results
 
-Measured on one fast PC: i9-14900KS, 64 GB of memory, RTX 4090. Other PCs will give other numbers.
+Measured on one fast PC: i9-14900KS, 64 GB of memory, RTX 4090, with version 0.9.1. Other PCs will give other numbers.
 
 | Test | Without | With the mod |
 |---|---:|---:|
@@ -38,13 +40,14 @@ The very large save is a 1000 x 1000 map with 350 colonists and about 545,000 th
 - **Finding the way:** walking costs and walled-off places are remembered
 - **Hauling, storage and bills:** full or distant storage is passed over, and stock is counted once
 - **People and animals:** checks that can't have a new answer yet are skipped
+- **Making people:** names, traits, genes, skills, clothes and weapons are picked from tables, for raids, visitors and new maps
 - **Fights and fires:** targets, light from fires, and smoke
 - **Drawing:** parts of the map that didn't change are not drawn up again
 - **Memory:** fewer throwaway objects, and most of an old game is let go when you leave it
 
 ## How it works
 
-The mod uses Harmony to change about 470 functions of the game. The main ideas:
+The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 - **Bitmaps instead of searches.** Questions such as "can anything grow here?" are stored as one bit per tile, so 64 tiles are answered with one look.
 - **Work only where something changed.** Light, weather, walking costs and pictures are brought up to date from a list of changes, not by going over the whole map.
@@ -53,16 +56,24 @@ The mod uses Harmony to change about 470 functions of the game. The main ideas:
 - **The same seed, the same map.** The random numbers for map making don't depend on how many cores the PC has.
 - **Checked against the game.** Many of the faster answers can be compared with the game's own while it runs.
 
+## Other mods
+
+156 mods were loaded together with an earlier test version of this mod and played in one short test. See the [compatibility list](COMPATIBILITY.md).
+
 ## What you will notice
 
+- **People asleep in ancient caskets** are only made when a casket is opened or attacked, on maps over 500 x 500. **Before you remove the mod, click "Fill the ... caskets whose people are still asleep now" in its settings, wait for the message that all of them were filled, and save.** Without that their caskets are empty.
+- **New people** are other people than without the mod, picked by the same rules and nearly the same chances. Their clothes are a little warmer and plainer. The parents of brothers and sisters among strangers are only a note in the save until one of them joins you.
+- **Rescue:** somebody who found no way to a bed looks again after an in-game hour, or a few seconds after a wall or a rock went away. Your own orders always count at once.
 - **Seeds give other maps.** With the mod, a seed gives the same map every time, but not exactly the map you would get without it.
-- **The colonist bar changes from 30 colonists on.** Portraits become one button for each group. You can turn this off in the settings.
+- **The colonist bar changes from 30 colonists on.** Portraits become one button for each group. You can turn this off in the settings. If [LTO] Colony Groups is loaded, its groups are shown instead.
 - **A "Performance benchmark" button on the main menu.** It does nothing until you click it.
 - **Many settings.** Most parts of the mod can be switched off one by one.
 
-## Not tested yet
+## Not tested
 
-- Other mods, apart from Harmony and Better Map Sizes
+- Long play with version 0.9.3. It has many changes
+- Mods that are not on the [compatibility list](COMPATIBILITY.md)
 - Playing without some of the expansions
 - Average and older PCs
 - Removing the mod from a running colony
@@ -85,16 +96,18 @@ dotnet run --project Tools/OpenGame -- "C:\Program Files (x86)\Steam\steamapps\c
 dotnet build Source -c Release -p:RimWorldDir="C:\Program Files (x86)\Steam\steamapps\common\RimWorld" -p:HarmonyDll="path\to\0Harmony.dll"
 ```
 
-The first tool makes a copy of the game's main file in which the private parts the mod reads are visible to the compiler. **Never share that copy or anything else in `refs`:** it is RimWorld's own code. The `.gitignore` file keeps it out of the repository.
+If the second command says STOPPED, your game is another version than the one this code was made for, and the mod can't be built for it.
+
+That tool makes a copy of the game's main file in which the private parts the mod reads are visible to the compiler. **Never share that copy or anything else in `refs`:** it is RimWorld's own code. The `.gitignore` file keeps it out of the repository.
 
 ## Test it on your PC
 
-The mod has a built-in benchmark. It builds the same test colony from the same seed, once without the mod's changes and once with them, and compares the two. It uses its own test games and doesn't touch your saves.
+The mod has a built-in benchmark. It builds the same test colony from the same seed, once without the mod's changes and once with them, and compares the two. It uses its own test games. A save that a test didn't make itself is never written over or deleted.
 
 1. Turn on only Harmony and this mod, start the game and stay at the main menu.
-2. Click **Performance benchmark** at the top left. The mod's settings open.
-3. Scroll down to **Benchmark** and set **Map size** to 250 and **Runs each way** to 1.
-4. Scroll back up and click one of these. Each button says about how long it takes:
+2. Click **Performance benchmark** at the top left.
+3. Set **Map size** to 250 and **Runs each way** to 1.
+4. Click one of these. Each button says about how long it takes:
    - **Run the A/B benchmark:** making a new map, and playing a small colony
    - **Colony stress test A/B:** 25, 50, 100, 200 and 350 colonists. This is where the mod helps most. On a slower PC, change the colony test sizes to `25,50,100` first.
 5. Leave the PC alone until a window says "Benchmark finished". Moving windows or watching a video changes the numbers.
@@ -107,9 +120,9 @@ The window shows the result. It is also saved here:
 
 "The maps were NOT all the same" is normal when the mod is compared with the base game: a few plants stand in other places.
 
-Please share your numbers in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions), good or bad. Results from average and older PCs help the most.
+## Questions and problems
 
-## Questions, feedback and problems
+The mod isn't being worked on, so please don't expect an answer or a fix. You can still write, so that others with the same question or problem find it.
 
 - **Questions, ideas, or how it runs on your PC:** write in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions).
 - **Something is broken:** open an [issue](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new/choose). The form asks for your mod list, what you were doing and the file `Player.log`.

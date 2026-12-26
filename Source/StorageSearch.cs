@@ -199,6 +199,14 @@ namespace GoneToPlaid
 
         public static string ModeName(int m) => m == 1 ? "nearest, priority first" : m == 2 ? $"soft priority ({PlaidMod.Settings.storagePriorityCells} cells a step)" : "the game's";
 
+        // is p + root(d) less than q + root(e)?
+        internal static bool Nearer(long p, long d, long q, long e)
+        {
+            long k = q - p; if (k < 0) return !(k == 0) && Less(e, -k, d); long r = d - e - k * k; return r < 0 || (Int128)r * r < (Int128)4 * k * k * e;
+        }
+        // is root(d) + k less than root(e)? (k more than 0)
+        static bool Less(long e, long k, long d) { long r = e - d - k * k; return r > 0 && (Int128)r * r > (Int128)4 * k * k * d; }
+
         [HarmonyPriority(Priority.Last)]
         static bool Prefix(Thing t, Pawn carrier, Map map, StoragePriority currentPriority, Faction faction, ref IntVec3 foundCell, ref bool __result, bool __runOriginal)
         {
@@ -210,31 +218,31 @@ namespace GoneToPlaid
             if (!spawned && carrier == null) return true;
             IntVec3 a = spawned ? t.PositionHeld : carrier.PositionHeld;
             var groups = map.haulDestinationManager.AllGroupsListInPriorityOrder;
-            float step = mode == 1 ? map.Size.x + map.Size.z + 10 : Math.Max(0, PlaidMod.Settings.storagePriorityCells);
-            float best = float.MaxValue; IntVec3 bestCell = IntVec3.Invalid;
+            // How far a storage counts: its distance, and so many tiles more for every step down in priority. "Farther than the best" is answered without roots: p + root(d) < q + root(e) is the same as d < e + 2k root(e) + k * k with
+            // k = q - p, and that can be squared once more (whole numbers, so nothing is rounded).
+            long step = mode == 1 ? map.Size.x + map.Size.z + 10 : Math.Max(0, PlaidMod.Settings.storagePriorityCells);
+            long bestP = 0, bestD = -1; IntVec3 bestCell = IntVec3.Invalid;
             cand ??= new List<(int, int)>();
             for (int gi = 0; gi < groups.Count; gi++)
             {
                 var g = groups[gi];
                 var prio = g.Settings.Priority;
                 if (prio <= currentPriority) break;
-                float penalty = step * ((int)StoragePriority.Critical - (int)prio);
-                if (penalty >= best) break;                               // every later group is this far behind or more
+                long penalty = step * ((int)StoragePriority.Critical - (int)prio);
+                if (bestD >= 0 && !Nearer(penalty, 0, bestP, bestD)) break;                               // every later group is this far behind or more
                 if (g.parent is Thing th && th.Faction != faction) continue;
                 if (!g.parent.HaulDestinationEnabled) continue;
                 if (!AcceptCache.Accepts(g.Settings, t)) continue;
                 var cells = g.CellsList;
                 if (cells == null || cells.Count == 0) continue;
-                if (penalty + Mathf.Sqrt(StorageSearchPrune.BoxDistSq(cells, a)) >= best) continue;
+                if (bestD >= 0 && !Nearer(penalty, StorageSearchPrune.BoxDistSq(cells, a), bestP, bestD)) continue;
                 if (StorageRoom.CantTake(g, cells, map, t)) continue;
                 // the cells that could still win, nearest first (ties in list order)
                 cand.Clear();
-                float room = best - penalty;
-                float roomSq = room >= 46340f ? float.MaxValue : room * room;
                 for (int i = 0; i < cells.Count; i++)
                 {
                     int d = (a - cells[i]).LengthHorizontalSquared;
-                    if (d < roomSq) cand.Add((d, i));
+                    if (bestD < 0 || Nearer(penalty, d, bestP, bestD)) cand.Add((d, i));
                 }
                 if (cand.Count == 0) continue;
                 cand.Sort((x, y) => x.d != y.d ? x.d.CompareTo(y.d) : x.i.CompareTo(y.i));
@@ -242,8 +250,7 @@ namespace GoneToPlaid
                 {
                     var c = cells[cand[k].i];
                     if (!StoreUtility.IsGoodStoreCell(c, map, t, carrier, faction)) continue;
-                    float eff = penalty + Mathf.Sqrt(cand[k].d);
-                    if (eff < best) { best = eff; bestCell = c; }
+                    bestP = penalty; bestD = cand[k].d; bestCell = c;
                     break;
                 }
             }
@@ -263,7 +270,7 @@ namespace GoneToPlaid
             {
                 bool spawned = t.SpawnedOrAnyParentSpawned;
                 IntVec3 a = spawned ? t.PositionHeld : carrier?.PositionHeld ?? foundCell;
-                distSum += Mathf.Sqrt((a - foundCell).LengthHorizontalSquared);
+                int dx = Math.Abs(a.x - foundCell.x), dz = Math.Abs(a.z - foundCell.z); distSum += Math.Max(dx, dz) + 0.41421356 * Math.Min(dx, dz);     // in steps, slanting ones count 1.41 (until 26 December as the crow flies, with a root)
                 var sg = map.haulDestinationManager.SlotGroupAt(foundCell);
                 if (sg != null) byPriority[Math.Min(7, (int)sg.Settings.Priority)]++;
             }
@@ -290,8 +297,9 @@ namespace GoneToPlaid.Benchmark
     static class Patch_StorageSearchTiming
     {
         [HarmonyPriority(Priority.First)]
-        static void Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
+        static void Prefix(out long __state) => __state = Watching ? Stopwatch.GetTimestamp() : 0;
+        static bool Watching => Bench.Running || Night.Active;     // nobody reads it in a normal game
         [HarmonyPriority(Priority.Last)]
-        static void Postfix(long __state, Thing t, Pawn carrier, Map map, IntVec3 foundCell, bool __result) => StorageModes.Measure(__state, t, carrier, map, foundCell, __result);
+        static void Postfix(long __state, Thing t, Pawn carrier, Map map, IntVec3 foundCell, bool __result) { if (__state != 0) StorageModes.Measure(__state, t, carrier, map, foundCell, __result); }
     }
 }

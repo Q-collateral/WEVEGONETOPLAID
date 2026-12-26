@@ -18,7 +18,7 @@ namespace GoneToPlaid
     public static class MapChanges
     {
         public const int Looks = 0, Ways = 1, Kinds = 2;      // what a tile looks like (things, floor, roof, pollution, storage); which region it belongs to
-        public sealed class State { public Map map; public int w, h, bw, bh; public int[][] at = new int[Kinds][]; public int now => clock; public int rooms; public readonly Dictionary<IntVec3, BeautyTiles.Memo> beauty = new Dictionary<IntVec3, BeautyTiles.Memo>(); public readonly EnemiesNear.Walk[] walks = new EnemiesNear.Walk[4096]; public List<Thing> targets; }
+        public sealed class State { public Map map; public int w, h, bw, bh; public int[][] at = new int[Kinds][]; public int now => clock; public int rooms; public readonly Dictionary<IntVec3, BeautyTiles.Memo> beauty = new Dictionary<IntVec3, BeautyTiles.Memo>(); public EnemiesNear.Walk[] walks; public List<Thing> targets; }
         static readonly ConditionalWeakTable<Map, State> states = new ConditionalWeakTable<Map, State>(); static State last; static int clock = 1;
         // (one row of numbers for all maps, so a number means the same everywhere; before it runs out everything begins anew)
         static int Next() { if (++clock < int.MaxValue - 8) return clock; clock = 1; Forget(); return clock; }
@@ -27,7 +27,7 @@ namespace GoneToPlaid
         public static State Of(Map m)
         {
             var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; if (m == null) return null; if (states.TryGetValue(m, out s)) return last = s;
-            if (m.cellIndices.NumGridCells == 0) return null; s = new State { map = m, w = m.Size.x, h = m.Size.z }; s.bw = (s.w + 7) >> 3; s.bh = (s.h + 7) >> 3; for (int k = 0; k < Kinds; k++) s.at[k] = new int[s.bw * s.bh]; states.Add(m, s); return last = s;
+            if (m.cellIndices.NumGridCells == 0) return null; s = new State { map = m, w = m.Size.x, h = m.Size.z, walks = new EnemiesNear.Walk[(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(m.cellIndices.NumGridCells / 1500, 4096, 1 << 16))] }; s.bw = (s.w + 7) >> 3; s.bh = (s.h + 7) >> 3; for (int k = 0; k < Kinds; k++) s.at[k] = new int[s.bw * s.bh]; states.Add(m, s); return last = s;
         }
         static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && states.TryGetValue(m, out s) ? s : null; }
         public static void Forget() { last = null; states.Clear(); BeautyTiles.Forget(); }
@@ -86,7 +86,7 @@ namespace GoneToPlaid
         public static bool Calm(Pawn pawn, int regions)
         {
             if (Off || !MapWork.Has(MapWork.Near) || pawn?.Map == null || !UnityData.IsInMainThread) return false; var m = pawn.Map; asked++; var root = pawn.Position.GetRegion(m, (RegionType)14); if (root == null) return false; var s = MapChanges.Of(m); if (s == null) return false;
-            ref var w = ref s.walks[(root.id * 31 + regions) & 4095]; if (w == null || w.region != root.id || w.regions != regions || !MapChanges.Same(s, MapChanges.Ways, w.x0 - 1, w.z0 - 1, w.x1 + 1, w.z1 + 1, w.since))
+            ref var w = ref s.walks[(root.id * 31 + regions) & s.walks.Length - 1]; if (w == null || w.region != root.id || w.regions != regions || !MapChanges.Same(s, MapChanges.Ways, w.x0 - 1, w.z0 - 1, w.x1 + 1, w.z1 + 1, w.since))
             {
                 var n = w ?? new Walk(); n.region = root.id; n.regions = regions; n.since = s.now; n.x0 = n.z0 = int.MaxValue; n.x1 = n.z1 = int.MinValue; box = n; RegionTraverser.BreadthFirstTraverse(pawn.Position, m, enter, look, regions, (RegionType)14); box = null; w = n;
             }

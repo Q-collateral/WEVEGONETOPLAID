@@ -39,7 +39,7 @@ namespace GoneToPlaid
         public bool gcNoCollectStartup = true;
         public bool speedStorageRoom = true, speedNoAllocChecks = true;
         // round 6
-        public bool speedPathData = true, speedOpenRoof = true, speedYoungsters = true, speedLoadFast = true, speedLoadPieces = true;
+        public bool speedPathData = true, speedOpenRoof = true, speedYoungsters = true, speedLoadFast = true, speedLoadPieces = true, speedMaking = true;
         public bool speedForgetGames = true;
         public long partsOff = 0;      // parts of the mod found not worth it by the benchmark's own decision, as bits of MapWork
         public int purgeAtGb = 0;      // free memory by itself at this many GB; 0: at three quarters of the PC's memory, -1: never
@@ -54,8 +54,10 @@ namespace GoneToPlaid
         public bool speedFleckCreate = true, speedStorageAccept = true, speedPlantClusters = true, speedBeauty = true, speedStyle = true, speedDistricts = true, speedDrawNear = true, mouseFirst = true, speedResting = false, speedPawnTick = true, speedSaveBehind = true, speedWealth = true, speedLessRubbish = true; public int gcPlayWindowMb = 0;
         // round 9
         public bool speedPawnStates = true, speedListCopies = true;
+        // memory clean-ups on several cores: .NET takes that in only while the game starts (see CleanUpCores)
+        public bool cleanUpCores = false;
         // round 10: what only the benchmark switched on until now, and what a crowd makes the game ask over and over
-        public bool speedMapSearch = true, speedEvents = true, speedBeliefs = true, speedEnemyNear = true, speedDeaths = true, speedMapPieces = true, speedMapPieceMemory = true, speedBaking = true, speedPortraits = true, speedTurning = true, speedKeptDraws = true, speedKeptLookups = true, speedSteps = true, speedPartMarks = true, speedRanges = true, speedSmoke = true, speedPlaces = true, speedDepth = true, speedWalk = true, peopleList = true; public int peopleListFrom = 30; public bool learningButton = true;
+        public bool speedPeople = true, speedSleepers = true, speedLooks = true, speedMapSearch = true, speedEvents = true, speedBeliefs = true, speedEnemyNear = true, speedDeaths = true, speedMapPieces = true, speedMapPieceMemory = true, speedBaking = true, speedPortraits = true, speedTurning = true, speedKeptDraws = true, speedKeptLookups = true, speedSteps = true, speedPartMarks = true, speedRanges = true, speedSmoke = true, speedPlaces = true, speedDepth = true, speedWalk = true, peopleList = true; public int peopleListFrom = 30; public bool learningButton = true;
         // the game's limits (see Limits): speed 1 = the game's own, 2 and 4 times, 0 = none
         public int limitSpeed = 1, limitPictures = 30, limitTickMs = 45; public bool limitNoSlow = false, limitView = false;
         // how much there is of everything, in percent of the game's own amount (see Density)
@@ -137,7 +139,7 @@ namespace GoneToPlaid
             Scribe_Values.Look(ref speedOpenRoof, "speedOpenRoof", true);
             Scribe_Values.Look(ref speedYoungsters, "speedYoungsters", true);
             Scribe_Values.Look(ref speedLoadFast, "speedLoadFast", true);
-            Scribe_Values.Look(ref speedLoadPieces, "speedLoadPieces", true);
+            Scribe_Values.Look(ref speedLoadPieces, "speedLoadPieces", true); Scribe_Values.Look(ref speedMaking, "speedMaking", true);
             Scribe_Values.Look(ref speedForgetGames, "speedForgetGames", true);
             Scribe_Values.Look(ref purgeAtGb, "purgeAtGb", 0); Scribe_Values.Look(ref partsOff, "partsOff", 0L);
             Scribe_Values.Look(ref speedFriendlyFire, "speedFriendlyFire", true);
@@ -162,10 +164,10 @@ namespace GoneToPlaid
             Scribe_Values.Look(ref mouseFirst, "mouseFirst", true);
             Scribe_Values.Look(ref speedResting, "speedRestingOn", false); Scribe_Values.Look(ref speedPawnTick, "speedPawnTick", true); Scribe_Values.Look(ref speedSaveBehind, "speedSaveBehind", true); Scribe_Values.Look(ref speedWealth, "speedWealth", true); Scribe_Values.Look(ref speedLessRubbish, "speedLessRubbish", true); Scribe_Values.Look(ref gcPlayWindowMb, "gcPlayWindowMb", 0);
             Scribe_Values.Look(ref measureMouse, "measureMouse", false);
-            Scribe_Values.Look(ref speedPawnStates, "speedPawnStates", true);
+            Scribe_Values.Look(ref cleanUpCores, "cleanUpCores", false); Scribe_Values.Look(ref speedPawnStates, "speedPawnStates", true);
             Scribe_Values.Look(ref speedMapSearch, "speedMapSearch", true); Scribe_Values.Look(ref speedEvents, "speedEvents", true); Scribe_Values.Look(ref speedBeliefs, "speedBeliefs", true); Scribe_Values.Look(ref speedEnemyNear, "speedEnemyNear", true); Scribe_Values.Look(ref speedDeaths, "speedDeaths", true);
             Scribe_Values.Look(ref speedListCopies, "speedListCopies", true);
-            Scribe_Values.Look(ref speedKeptDraws, "speedKeptDraws", true); Scribe_Values.Look(ref speedKeptLookups, "speedKeptLookups", true); Scribe_Values.Look(ref speedSteps, "speedSteps", true); Scribe_Values.Look(ref speedPartMarks, "speedPartMarks", true); Scribe_Values.Look(ref speedRanges, "speedRanges", true); Scribe_Values.Look(ref speedSmoke, "speedSmoke", true); Scribe_Values.Look(ref speedPlaces, "speedPlaces", true); Scribe_Values.Look(ref speedDepth, "speedDepth", true); Scribe_Values.Look(ref speedWalk, "speedWalk", true); Scribe_Values.Look(ref peopleList, "peopleList", true); Scribe_Values.Look(ref peopleListFrom, "peopleListFrom", 30); Scribe_Values.Look(ref learningButton, "learningButton", true); Scribe_Values.Look(ref speedMapPieces, "speedMapPieces", true); Scribe_Values.Look(ref speedMapPieceMemory, "speedMapPieceMemory", true); Scribe_Values.Look(ref speedBaking, "speedBaking", true); Scribe_Values.Look(ref speedPortraits, "speedPortraits", true); Scribe_Values.Look(ref speedTurning, "speedTurning", true);
+            Scribe_Values.Look(ref speedLooks, "speedLooks", true); Scribe_Values.Look(ref speedSleepers, "speedSleepers", true); Scribe_Values.Look(ref speedPeople, "speedPeople", true); Scribe_Values.Look(ref speedKeptDraws, "speedKeptDraws", true); Scribe_Values.Look(ref speedKeptLookups, "speedKeptLookups", true); Scribe_Values.Look(ref speedSteps, "speedSteps", true); Scribe_Values.Look(ref speedPartMarks, "speedPartMarks", true); Scribe_Values.Look(ref speedRanges, "speedRanges", true); Scribe_Values.Look(ref speedSmoke, "speedSmoke", true); Scribe_Values.Look(ref speedPlaces, "speedPlaces", true); Scribe_Values.Look(ref speedDepth, "speedDepth", true); Scribe_Values.Look(ref speedWalk, "speedWalk", true); Scribe_Values.Look(ref peopleList, "peopleList", true); Scribe_Values.Look(ref peopleListFrom, "peopleListFrom", 30); Scribe_Values.Look(ref learningButton, "learningButton", true); Scribe_Values.Look(ref speedMapPieces, "speedMapPieces", true); Scribe_Values.Look(ref speedMapPieceMemory, "speedMapPieceMemory", true); Scribe_Values.Look(ref speedBaking, "speedBaking", true); Scribe_Values.Look(ref speedPortraits, "speedPortraits", true); Scribe_Values.Look(ref speedTurning, "speedTurning", true);
             Scribe_Values.Look(ref storageMode, "storageMode", 0);
             Scribe_Values.Look(ref limitSpeed, "limitSpeed", 1); Scribe_Values.Look(ref limitPictures, "limitPictures", 30); Scribe_Values.Look(ref limitTickMs, "limitTickMs", 45); Scribe_Values.Look(ref limitNoSlow, "limitNoSlow", false); Scribe_Values.Look(ref limitView, "limitView", false); Scribe_Values.Look(ref densityPlants, "densityPlants", 100); Scribe_Values.Look(ref densityAnimals, "densityAnimals", 100); Scribe_Values.Look(ref densityRocks, "densityRocks", 100); Scribe_Values.Look(ref densityRuins, "densityRuins", 100); Scribe_Values.Look(ref densityFilth, "densityFilth", 100); Scribe_Values.Look(ref densitySmoke, "densitySmoke", 100); Scribe_Values.Look(ref speedSoundsAhead, "speedSoundsAhead", true); Scribe_Values.Look(ref speedFilesAhead, "speedFilesAhead", true); Scribe_Values.Look(ref speedWarmCode, "speedWarmCode", true); Scribe_Values.Look(ref speedSmallTicks, "speedSmallTicks", true); Scribe_Values.Look(ref speedSquares, "speedSquares", true); Scribe_Values.Look(ref speedLabels, "speedLabels", true); Scribe_Values.Look(ref speedPawnDraws, "speedPawnDraws", true);
             Scribe_Values.Look(ref storagePriorityCells, "storagePriorityCells", 40);
@@ -200,8 +202,9 @@ namespace GoneToPlaid
         {
             PawnNumber.AddFieldIfAsked(System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + content.FolderName + "_" + nameof(PlaidMod) + ".xml")));      // first of all, before the game's pawns are in use
             Instance = this;
-            Settings = GetSettings<PlaidSettings>();
-            MapWork.Parts = MapWork.Usual; try { Night.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Night run: " + e.Message); } try { TestMonitor.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] The monitor for tests: " + e.Message); }
+            Settings = GetSettings<PlaidSettings>(); CleanUpCores.AtStart(Settings.cleanUpCores);
+            if (Settings.optimizationsOn) PeopleCores.Mark();      // as early as can be: before the functions around these have run often enough to have them built in
+            MapWork.Parts = MapWork.Usual; try { BenchQueue.Begin(); Night.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Night run: " + e.Message); } try { TestMonitor.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] The monitor for tests: " + e.Message); }
             StartupReport.Begin(); StartAhead.Begin(); WarmCode.Begin(); if (Settings.optimizationsOn) CodeScan.Ahead();
             SpeedCaches.mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;   // a guess; Root.Update sets the real one
         }
@@ -210,16 +213,16 @@ namespace GoneToPlaid
 
         static Vector2 scroll; static float viewHeight = 900f;
 
-        public override void DoSettingsWindowContents(Rect rect)
+        // the benchmark has a window of its own: nothing of it is in the settings
+        static Vector2 benchScroll; static float benchHeight = 900f;
+        internal void BenchmarkPage(Rect rect)
         {
-            var s = Settings;
-            var l = new Listing_Standard();
-            var view = new Rect(0f, 0f, rect.width - 20f, viewHeight);
-            Widgets.BeginScrollView(rect, ref scroll, view);
-            l.Begin(view);
+            var s = Settings; var l = new Listing_Standard(); var view = new Rect(0f, 0f, rect.width - 20f, benchHeight); Widgets.BeginScrollView(rect, ref benchScroll, view); l.Begin(view); bool atMenu = Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.ShouldWaitForEvent;
+            l.Label("Compares the game with and without this mod. It makes its own test games. Nothing starts until you click one of the buttons."); l.Gap(6f);
+            l.Label("Map size: " + s.benchMapSize); s.benchMapSize = Mathf.RoundToInt(l.Slider(s.benchMapSize, 250, 1500) / 50f) * 50;
+            l.Label("Runs each way: " + s.benchRunsEach); s.benchRunsEach = Mathf.RoundToInt(l.Slider(s.benchRunsEach, 1, 5));
+            l.GapLine(10f);
 
-            bool atMenu = Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.ShouldWaitForEvent;
-            Text.Font = GameFont.Medium; l.Label("Start a benchmark"); Text.Font = GameFont.Small; TestMonitor.Menu(l);
             if (Bench.Running)
             {
                 l.Label("Benchmark running: " + Bench.Status);
@@ -240,27 +243,111 @@ namespace GoneToPlaid
                 if (l.ButtonText("Make the large save for the loading test (100% planet, " + string.Join(" > ", Bench.StageList()) + " colonists)")) { WriteSettings(); Bench.StartMakeSave(); }
                 if (LoadBench.Exists(LoadBench.DefaultSave) && l.ButtonText("Save loading A/B with \"" + LoadBench.DefaultSave + "\" (" + s.benchRunsEach * 2 + " loads)")) { WriteSettings(); Bench.StartJob(() => new LoadBench("ab", null)); }
             }
-            else l.Label("(Benchmarks start from the main menu, with no game loaded" + (Current.ProgramState == ProgramState.Entry ? "; the main menu is still loading" : "; this is open during a game") + ". Lines in the queue file below start by themselves 15 seconds after the main menu appears.)");
+            else l.Label("(Benchmarks start from the main menu, with no game loaded.)");
             l.CheckboxLabeled("Record CPU, allocations and lock waits while benchmarking (.nettrace files; slows the game a little)", ref s.benchRecord);
             l.CheckboxLabeled("Keep the screen on while a benchmark runs", ref s.benchScreenOn);
             l.CheckboxLabeled("Record the next startup too (from this mod's first moment to the main menu; once)", ref s.recordNextStartup);
             l.CheckboxLabeled("Same map every run: benchmark maps are made on the main thread, so nothing else draws from the game's random numbers meanwhile (the screen holds still while the map is made)", ref s.benchDeterministic);
             l.Label("Startup times are written on every launch to " + Shown.Path(StartupReport.ReportPath));
-            l.CheckboxLabeled("Hold off garbage collections while the game loads (from the next start; uses up to 2 GB more memory while loading)", ref s.gcNoCollectStartup);
-            string q = BenchQueue.Pending();
-            l.Label(q.Length > 0 ? "Queued to start by themselves at the main menu: " + q : "Queue file (benchmarks that start by themselves at the main menu): " + BenchQueue.QueuePath);
+            string q = BenchQueue.Pending(); if (q.Length > 0 && !Bench.Running)
+            {
+                l.Label((BenchQueue.Asked ? "These start by themselves in a moment: " : "Tests that were left over from before. They don't start by themselves: ") + q);
+                if (!BenchQueue.Asked && atMenu && l.ButtonText("Start them")) BenchQueue.Allow(); if (l.ButtonText("Throw them away")) BenchQueue.Clear();
+            }
             l.Label(Bench.LastSummary);
             l.GapLine(10f);
 
+            Text.Font = GameFont.Medium; l.Label("More options"); Text.Font = GameFont.Small;
+            TestMonitor.Menu(l);
+            l.CheckboxLabeled("Test: measure how long clicks and orders take (clicks: a line in the benchmark report and the log every 10 clicks; orders: a line each in OrderDelays.txt)", ref s.measureMouse);
+            l.Label("Starts the same colony every time (Crashlanded, Cassandra Rough, world seed \"" + s.benchSeed + "\", 30% planet, same starting tile, "
+                + s.benchMapSize + "x" + s.benchMapSize + " map through Better Map Sizes), times it, plays " + s.benchWarmupSeconds + " s to settle and " + s.benchPlaySeconds
+                + " s to measure at the fastest speed, then goes back to the main menu. The A/B run does this " + s.benchRunsEach + " times with the optimizations off and "
+                + s.benchRunsEach + " times on, alternating, in one session. Results: " + Shown.Path(Bench.ReportPath));
+            l.Label("Measured play: " + s.benchPlaySeconds + " s after " + s.benchWarmupSeconds + " s to settle");
+            s.benchPlaySeconds = Mathf.RoundToInt(l.Slider(s.benchPlaySeconds, 30, 600) / 10f) * 10;
+            l.Label("Recordings folder: " + Recorder.Folder());
+            s.recordFolder = l.TextEntryLabeled("Another folder (empty = the one above):", s.recordFolder ?? "");
+            l.Label("Colony test sizes (colonists, comma separated): ");
+            s.colonyStages = l.TextEntry(s.colonyStages ?? "");
+            l.Label("Colony test: settle " + s.colonySettleTicks + " ticks and measure " + s.colonyMeasureTicks + " ticks at each size (2,500 ticks = 1 in-game hour)");
+            s.colonyMeasureTicks = Mathf.RoundToInt(l.Slider(s.colonyMeasureTicks, 1250, 15000) / 250f) * 250;
+            if (!Bench.Running)
+            {
+                if (l.ButtonText(Recorder.Recording ? "Stop recording (" + Recorder.Status + ")" : "Start recording now (until stopped)"))
+                { if (Recorder.Recording) Recorder.Stop(); else Recorder.Start("manual"); }
+                if (Recorder.LastFile.Length > 0) l.Label("Last recording: " + Recorder.LastFile);
+            }
+
+            benchHeight = l.CurHeight + 20f;
+            l.End();
+            Widgets.EndScrollView();
+        }
+
+        public override void DoSettingsWindowContents(Rect rect)
+        {
+            var s = Settings;
+            var l = new Listing_Standard();
+            var view = new Rect(0f, 0f, rect.width - 20f, viewHeight);
+            Widgets.BeginScrollView(rect, ref scroll, view);
+            l.Begin(view);
+
+            bool atMenu = Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.ShouldWaitForEvent;
             Text.Font = GameFont.Medium; l.Label("Optimizations: " + (Optimizations.Applied ? "ON" : "OFF")); Text.Font = GameFont.Small;
             l.Label(Optimizations.Summary());
             if (atMenu && !Bench.Running)
             {
-                if (l.ButtonText(Optimizations.Applied ? "Switch all optimizations off for normal play (this does not start a benchmark)" : "Switch all optimizations on for normal play (this does not start a benchmark)"))
+                if (l.ButtonText(Optimizations.Applied ? "Switch all optimizations off" : "Switch all optimizations on"))
                 { s.optimizationsOn = !Optimizations.Applied; Optimizations.Set(s.optimizationsOn); WriteSettings(); }
             }
             else l.Label("(The optimizations can be turned on or off from the main menu.)");
+            if (StepAside.Told != "") l.Label("Stepping aside for other mods: " + StepAside.Told);
+            if (s.partsOff != 0) { l.Label("Left out because they saved nothing on this PC when it was measured: " + PartsCompare.Names(s.partsOff)); if (l.ButtonText("Put them back in")) { s.partsOff = 0; MapWork.Parts = MapWork.Usual; } }
             l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("What you see"); Text.Font = GameFont.Small;
+            l.CheckboxLabeled("People in groups at the top of the screen instead of the packed row of portraits: who needs help, squads, prisoners, guests, enemies", ref s.peopleList);
+            if (s.peopleList && ColonyGroups.Loaded) l.Label("    [LTO] Colony Groups is loaded, so its groups are shown instead of these"); else
+            if (s.peopleList) { l.Label($"    from {s.peopleListFrom} colonists on; with fewer the game's own row stays"); s.peopleListFrom = Mathf.RoundToInt(l.Slider(s.peopleListFrom, 1f, 100f)); }
+            l.CheckboxLabeled("Learning helper behind a small button at the top right, closed until you open it", ref s.learningButton);
+            l.CheckboxLabeled("Mouse first: while a mouse button is in use, draw after every tick instead of filling the frame with ticks", ref s.mouseFirst);
+            l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("How much there is of everything"); Text.Font = GameFont.Small;
+            l.Label("100% is the game's own amount. Other values change the game. What is already on the map stays.");
+            int Amount(string what, int v, int most) { l.Label($"{what}: {v}%"); return Mathf.RoundToInt(l.Slider(v, 0, most) / 5f) * 5; }
+            s.densityPlants = Amount("Wild plants (new maps, and what grows back)", s.densityPlants, 200); s.densityAnimals = Amount("Wild animals (new maps, and those that arrive)", s.densityAnimals, 200); s.densityRocks = Amount("Loose rocks (new maps)", s.densityRocks, 200); s.densityRuins = Amount("Ruins and what lies around them (new maps)", s.densityRuins, 100);
+            s.densityFilth = Amount("New blood, dirt and other stains", s.densityFilth, 100); s.densitySmoke = Amount("Smoke, dust and sparks", s.densitySmoke, 100);
+            l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("The game's own limits"); Text.Font = GameFont.Small;
+            l.Label("Ticks a second at the third speed: " + (s.limitSpeed == 1 ? "the game's limit (360)" : s.limitSpeed == 0 ? "no limit, as many as fit" : $"{s.limitSpeed} times the game's limit ({360 * s.limitSpeed})") + ". Small colonies run faster; big ones are held back by the processor, not by this.");
+            { int at = s.limitSpeed == 0 ? 3 : s.limitSpeed == 4 ? 2 : s.limitSpeed == 2 ? 1 : 0; at = Mathf.RoundToInt(l.Slider(at, 0, 3)); s.limitSpeed = at == 0 ? 1 : at == 1 ? 2 : at == 2 ? 4 : 0; }
+            if (s.limitSpeed == 0) { l.Label($"    pictures a second to keep while there is no limit: {s.limitPictures}"); s.limitPictures = Mathf.RoundToInt(l.Slider(s.limitPictures, 10, 60)); }
+            l.Label($"Time for ticks before the next picture, at the highest speeds: {s.limitTickMs} ms" + (s.limitTickMs == 45 ? " (the game's own)" : ": faster, with fewer pictures a second")); s.limitTickMs = Mathf.RoundToInt(l.Slider(s.limitTickMs, 45, 120) / 5f) * 5;
+            l.CheckboxLabeled("Keep the speed you chose when there is danger, instead of going back to normal speed", ref s.limitNoSlow);
+            l.CheckboxLabeled("At the highest speeds, bring people in view up to date as often as everybody else, every 15 ticks (from the next start)", ref s.limitView);
+            l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("Memory"); Text.Font = GameFont.Small;
+            l.Label("Free memory by itself " + (s.purgeAtGb < 0 ? "never" : s.purgeAtGb == 0 ? $"when the game uses three quarters of the PC's memory ({Purge.Limit / 1024:0} GB)" : $"when the game uses {s.purgeAtGb} GB") + ". The game stands still for a moment.");
+            s.purgeAtGb = Mathf.RoundToInt(l.Slider(s.purgeAtGb, -1, 128)); if (l.ButtonText("Free memory now")) Purge.Ask("asked for in the settings"); if (Purge.last != null) l.Label("    " + Purge.last);
+            bool had = s.cleanUpCores; l.CheckboxLabeled("Memory clean-ups on " + CleanUpCores.Cores + " cores (shorter standstills, made for very big maps)", ref s.cleanUpCores); if (had != s.cleanUpCores) CleanUpCores.ForNext(s.cleanUpCores);
+            GUI.color = new Color(1f, 0.72f, 0.3f); l.Label("NEEDS A RESTART. This is decided while the game starts and can't be changed while it runs. As long as it is on, the game starts twice each time: a few seconds more, about 12 with 170 mods."); GUI.color = Color.white; l.Label("    " + CleanUpCores.State(s.cleanUpCores));
+            if (s.cleanUpCores != CleanUpCores.OnNow && atMenu && !Bench.Running && CleanUpCores.why == "" && l.ButtonText("Restart the game now")) { WriteSettings(); CleanUpCores.ForNext(s.cleanUpCores); GenCommandLine.Restart(); }
+            l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("Hauling"); Text.Font = GameFont.Small;
+            l.Label("Where hauled things go (the last two change the game):");
+            if (l.RadioButton("The game's way", s.storageMode == 0)) s.storageMode = 0;
+            if (l.RadioButton("Nearest free cell, higher priority always first", s.storageMode == 1)) s.storageMode = 1;
+            if (l.RadioButton("Soft priority: each step down counts as " + s.storagePriorityCells + " cells farther", s.storageMode == 2)) s.storageMode = 2;
+            s.storagePriorityCells = Mathf.RoundToInt(l.Slider(s.storagePriorityCells, 0, 200));
+            l.GapLine(10f);
+
+            Text.Font = GameFont.Medium; l.Label("The parts of the mod"); Text.Font = GameFont.Small;
+            l.Label("The speedups, one by one. If something goes wrong in your game, switch them off one after the other to find out which one it is.");
+            l.Gap(6f);
 
             l.Label("Play speed");
             l.CheckboxLabeled("Reservation checks look only at the target asked about", ref s.speedReservations);
@@ -274,8 +361,13 @@ namespace GoneToPlaid
             l.CheckboxLabeled("  ... and check from both ends", ref s.speedReachBothEnds);
             l.CheckboxLabeled("Remember \"no bed to carry this pawn to\" until a bed changes", ref s.speedRescueBeds);
             l.CheckboxLabeled("Build the list of all pawns once per name or backstory pick", ref s.speedNameChecks);
+            l.CheckboxLabeled("New people: names, traits, genes, skills, implants, clothes, weapons and relatives from tables (the same seed gives the same people, but others than without the mod)", ref s.speedPeople);
+            l.CheckboxLabeled("Clothes, hair, beards and tattoos of new people: picked from numbered lists, one bit for each item", ref s.speedLooks);
             l.Gap(6f);
             l.Label("Map generation and loading");
+            l.Label("    Right now: people from tables " + QuickPeople.State() + "; people of shrines by all cores " + (s.speedMaking ? PeopleCores.status : "off") + "; sleepers " + (s.speedSleepers ? s.speedMaking ? Sleepers.status : "off, because making maps is off" : "off") + ". These three work without each other.");
+            l.CheckboxLabeled("People asleep in the ancient caskets of large maps are made when their casket is opened, attacked or destroyed", ref s.speedSleepers);
+            if (Sleepers.Count > 0 && Current.ProgramState == ProgramState.Playing && !Bench.Running && l.ButtonText($"Fill the {Sleepers.Count:N0} caskets whose people are still asleep now (do this and save before you remove the mod, or those caskets will be empty)")) LongEventHandler.QueueLongEvent(Sleepers.BuildAllAndTell, "Making the people in the caskets", false, null);
             l.CheckboxLabeled("Index sketch pieces when generated buildings are drawn up", ref s.speedSketchAdd);
             l.CheckboxLabeled("Lighter loading screen while a map is made", ref s.lightLoadingScreen);
             l.CheckboxLabeled("Give unused memory back after a map is made", ref s.trimMemoryAfterMapGen);
@@ -305,6 +397,7 @@ namespace GoneToPlaid
             l.CheckboxLabeled("\"Children in the colony\" mood: counted without copying the colonist list", ref s.speedYoungsters);
             l.CheckboxLabeled("Loading and new maps: objects made through the cached constructor, thing IDs read without a regular expression, section grids written in one go, spawn checks without list copies", ref s.speedLoadFast);
             l.CheckboxLabeled("Loading in pieces: the save is read by all cores at once, plants and dirt are built straight from its text, and placing and setting up the map is shared out", ref s.speedLoadPieces);
+            l.CheckboxLabeled("Making maps: rock, rivers, lava, caves, ruins, hives and pollution from lists and bitmaps, and on maps over 500 the caskets of all shrines together, their people by all cores (a change needs a restart)", ref s.speedMaking);
             l.CheckboxLabeled("Memory: the game's own caches and scratch lists let go of a game when it ends (they kept old maps alive)", ref s.speedForgetGames);
             l.CheckboxLabeled("Choosing targets: the friendly-fire score worked out without LINQ (same cells, same order, same score)", ref s.speedFriendlyFire);
             l.CheckboxLabeled("Hostility checks: traits that can't turn hostility off are passed over without asking whether they're suppressed", ref s.speedHostility);
@@ -324,7 +417,6 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Ideology style around believers: each cell's style kept until something there changes", ref s.speedStyle);
             l.CheckboxLabeled("Connected areas (districts) rebuilt in one pass, and rock formations placed without searching long lists", ref s.speedDistricts);
             l.CheckboxLabeled("Pawns' drawn places worked out only in the view and half a screen around it (they live on as before)", ref s.speedDrawNear);
-            l.CheckboxLabeled("Mouse first: while a mouse button is in use, draw after every tick instead of filling the frame with ticks", ref s.mouseFirst);
             l.CheckboxLabeled("Pawns: up or down, drafted, free, whose enemy ... kept side by side in one table and written when they change, instead of asking every pawn each time (from the next start)", ref s.speedPawnStates);
             l.Label("    " + PawnStates.Summary());
             l.CheckboxLabeled("Nearest things, ways from room to room, storage and jobs that can't be there found with bitmaps of the map (same answers)", ref s.speedMapSearch);
@@ -348,31 +440,12 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Drawing pawns: who else stands on a tile is read from the table of pawns, eight at a time (from the next start)", ref s.speedPlaces);
             l.CheckboxLabeled("Drawing: what lies on top of what is counted from a row of bits instead of sorted (from the next start)", ref s.speedDepth);
             l.CheckboxLabeled("Walking pawns: standing ones passed by, walkers only brought one tick nearer to the next tile while nothing else can happen (from the next start)", ref s.speedWalk);
-            l.CheckboxLabeled("People in groups at the top of the screen instead of the packed row of portraits: who needs help, squads, prisoners, guests, enemies", ref s.peopleList);
-            if (s.peopleList) { l.Label($"    from {s.peopleListFrom} colonists on; with fewer the game's own row stays"); s.peopleListFrom = Mathf.RoundToInt(l.Slider(s.peopleListFrom, 1f, 100f)); }
-            l.CheckboxLabeled("Learning helper behind a small button at the top right, closed until you open it", ref s.learningButton);
             l.CheckboxLabeled("Many small things in the ticks: sounds, fleeing, danger of regions, news for groups, carried things, lists for paths, the combat log (from the next start)", ref s.speedSmallTicks);
             l.CheckboxLabeled("At the highest speeds: squares of the map where something changed made anew at most five times a second (from the next start)", ref s.speedSquares);
             l.CheckboxLabeled("At the highest speeds: the small pictures of people seen from far away painted anew at most every 0.4 seconds (from the next start)", ref s.speedPawnDraws);
             l.CheckboxLabeled("Names over things: the edges of the drawing area asked for once instead of for each name (from the next start)", ref s.speedLabels);
-            Text.Font = GameFont.Medium; l.Label("The game's own limits"); Text.Font = GameFont.Small;
-            l.Label("Ticks a second at the third speed: " + (s.limitSpeed == 1 ? "the game's limit (360)" : s.limitSpeed == 0 ? "no limit, as many as fit" : $"{s.limitSpeed} times the game's limit ({360 * s.limitSpeed})") + ". Small colonies run faster; big ones are held back by the processor, not by this.");
-            { int at = s.limitSpeed == 0 ? 3 : s.limitSpeed == 4 ? 2 : s.limitSpeed == 2 ? 1 : 0; at = Mathf.RoundToInt(l.Slider(at, 0, 3)); s.limitSpeed = at == 0 ? 1 : at == 1 ? 2 : at == 2 ? 4 : 0; }
-            if (s.limitSpeed == 0) { l.Label($"    pictures a second to keep while there is no limit: {s.limitPictures}"); s.limitPictures = Mathf.RoundToInt(l.Slider(s.limitPictures, 10, 60)); }
-            l.Label($"Time for ticks before the next picture, at the highest speeds: {s.limitTickMs} ms" + (s.limitTickMs == 45 ? " (the game's own)" : ": faster, with fewer pictures a second")); s.limitTickMs = Mathf.RoundToInt(l.Slider(s.limitTickMs, 45, 120) / 5f) * 5;
-            l.CheckboxLabeled("Keep the speed you chose when there is danger, instead of going back to normal speed", ref s.limitNoSlow);
-            l.CheckboxLabeled("At the highest speeds, bring people in view up to date as often as everybody else, every 15 ticks (from the next start)", ref s.limitView);
-            Text.Font = GameFont.Medium; l.Label("Memory"); Text.Font = GameFont.Small;
-            l.Label("Free memory by itself " + (s.purgeAtGb < 0 ? "never" : s.purgeAtGb == 0 ? $"when the game uses three quarters of the PC's memory ({Purge.Limit / 1024:0} GB)" : $"when the game uses {s.purgeAtGb} GB") + ". The game stands still for a moment.");
-            s.purgeAtGb = Mathf.RoundToInt(l.Slider(s.purgeAtGb, -1, 128)); if (l.ButtonText("Free memory now")) Purge.Ask("asked for in the settings"); if (Purge.last != null) l.Label("    " + Purge.last);
-            if (StepAside.Told != "") l.Label("Stepping aside for other mods: " + StepAside.Told);
-            if (s.partsOff != 0) { l.Label("Left out because they saved nothing on this PC when it was measured: " + PartsCompare.Names(s.partsOff)); if (l.ButtonText("Put them back in")) { s.partsOff = 0; MapWork.Parts = MapWork.Usual; } }
-            Text.Font = GameFont.Medium; l.Label("How much there is of everything"); Text.Font = GameFont.Small;
-            l.Label("100% is the game's own amount. Other values change the game. What is already on the map stays.");
-            int Amount(string what, int v, int most) { l.Label($"{what}: {v}%"); return Mathf.RoundToInt(l.Slider(v, 0, most) / 5f) * 5; }
-            s.densityPlants = Amount("Wild plants (new maps, and what grows back)", s.densityPlants, 200); s.densityAnimals = Amount("Wild animals (new maps, and those that arrive)", s.densityAnimals, 200); s.densityRocks = Amount("Loose rocks (new maps)", s.densityRocks, 200); s.densityRuins = Amount("Ruins and what lies around them (new maps)", s.densityRuins, 100);
-            s.densityFilth = Amount("New blood, dirt and other stains", s.densityFilth, 100); s.densitySmoke = Amount("Smoke, dust and sparks", s.densitySmoke, 100);
             Text.Font = GameFont.Medium; l.Label("Starting the game"); Text.Font = GameFont.Small;
+            l.CheckboxLabeled("Hold off memory clean-ups while the game loads (from the next start; uses up to 2 GB more memory while loading)", ref s.gcNoCollectStartup);
             l.CheckboxLabeled("The game's sounds opened by other threads while the data files are read (from the next start)", ref s.speedSoundsAhead);
             l.CheckboxLabeled("Mods' pictures and sounds read ahead by more threads, with more room (from the next start)", ref s.speedFilesAhead);
             l.CheckboxLabeled("Code that a start and the first load need is noted once and made ready by other threads at every later start", ref s.speedWarmCode); if (WarmCode.Problem != "") l.Label("    " + WarmCode.Problem);
@@ -382,18 +455,12 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Colony wealth: the recipe an item is made by looked up once instead of for every item, floors counted by all cores", ref s.speedWealth);
             l.CheckboxLabeled("Fewer objects thrown away while playing, so memory is cleaned up less often", ref s.speedLessRubbish);
             if (PawnTick.Problem != "") l.Label("    left as the game has it: " + PawnTick.Problem);
-            l.CheckboxLabeled("Test: measure how long clicks and orders take (clicks: a line in the benchmark report and the log every 10 clicks; orders: a line each in OrderDelays.txt)", ref s.measureMouse);
             l.CheckboxLabeled("Map generation: clumping plants found from a grid instead of reading ~800 cells each time (same map)", ref s.speedPlantClusters);
-            l.Label("Where hauled things go (the last two change the game; for testing):");
-            if (l.RadioButton("The game's way", s.storageMode == 0)) s.storageMode = 0;
-            if (l.RadioButton("Nearest free cell, higher priority always first", s.storageMode == 1)) s.storageMode = 1;
-            if (l.RadioButton("Soft priority: each step down counts as " + s.storagePriorityCells + " cells farther", s.storageMode == 2)) s.storageMode = 2;
-            s.storagePriorityCells = Mathf.RoundToInt(l.Slider(s.storagePriorityCells, 0, 200));
             l.CheckboxLabeled("World generation: the terrain noise worked out ahead on every CPU thread", ref s.speedWorldNoise);
             l.Label("    " + WorldTerrainNoiseAhead.last);
             l.CheckboxLabeled("Map generation: which wild plants can grow on each cell worked out ahead on every CPU thread", ref s.speedPlantsAhead);
             l.Gap(6f);
-            l.Label("Garbage collector experiments (measure with the benchmark first)");
+            l.Label("Memory clean-ups, experiments (off is the normal way)");
             l.Label("No collections while a map is made, up to " + (s.gcNoCollectMapGenMb == 0 ? "off" : s.gcNoCollectMapGenMb + " MB") + " (uses more memory during map generation)");
             s.gcNoCollectMapGenMb = Mathf.RoundToInt(l.Slider(s.gcNoCollectMapGenMb, 0, 8192) / 256f) * 256;
             l.Label("No collections while a save loads, up to " + (s.gcNoCollectLoadMb == 0 ? "off" : s.gcNoCollectLoadMb + " MB") + " (uses more memory while loading)");
@@ -404,31 +471,6 @@ namespace GoneToPlaid
             l.Label("Always on while the optimizations are on: removing rock in bulk when structures are placed, the ground decorations' spacing check, "
                 + "the ancient quarry's rock count, the abandoned colony's building check, maps over 999,999 things, lock-free comp lookups, things of one type kept per map, "
                 + "pawns in containers remembered within a tick, the think tree's short lists, wind sources without a lock, the health list copy kept between updates.");
-            l.GapLine(10f);
-
-            Text.Font = GameFont.Medium; l.Label("Benchmark"); Text.Font = GameFont.Small;
-            l.Label("Starts the same colony every time (Crashlanded, Cassandra Rough, world seed \"" + s.benchSeed + "\", 30% planet, same starting tile, "
-                + s.benchMapSize + "x" + s.benchMapSize + " map through Better Map Sizes), times it, plays " + s.benchWarmupSeconds + " s to settle and " + s.benchPlaySeconds
-                + " s to measure at the fastest speed, then goes back to the main menu. The A/B run does this " + s.benchRunsEach + " times with the optimizations off and "
-                + s.benchRunsEach + " times on, alternating, in one session. Results: " + Shown.Path(Bench.ReportPath));
-            l.Label("Map size: " + s.benchMapSize);
-            s.benchMapSize = Mathf.RoundToInt(l.Slider(s.benchMapSize, 250, 1500) / 50f) * 50;
-            l.Label("Runs each way: " + s.benchRunsEach);
-            s.benchRunsEach = Mathf.RoundToInt(l.Slider(s.benchRunsEach, 1, 5));
-            l.Label("Measured play: " + s.benchPlaySeconds + " s after " + s.benchWarmupSeconds + " s to settle");
-            s.benchPlaySeconds = Mathf.RoundToInt(l.Slider(s.benchPlaySeconds, 30, 600) / 10f) * 10;
-            l.Label("Recordings folder: " + Recorder.Folder());
-            s.recordFolder = l.TextEntryLabeled("Folder (empty = D:\\RimWorldTraces if it exists, else the save folder):", s.recordFolder ?? "");
-            l.Label("Colony test sizes (colonists, comma separated): ");
-            s.colonyStages = l.TextEntry(s.colonyStages ?? "");
-            l.Label("Colony test: settle " + s.colonySettleTicks + " ticks and measure " + s.colonyMeasureTicks + " ticks at each size (2,500 ticks = 1 in-game hour)");
-            s.colonyMeasureTicks = Mathf.RoundToInt(l.Slider(s.colonyMeasureTicks, 1250, 15000) / 250f) * 250;
-            if (!Bench.Running)
-            {
-                if (l.ButtonText(Recorder.Recording ? "Stop recording (" + Recorder.Status + ")" : "Start recording now (until stopped)"))
-                { if (Recorder.Recording) Recorder.Stop(); else Recorder.Start("manual"); }
-                if (Recorder.LastFile.Length > 0) l.Label("Last recording: " + Recorder.LastFile);
-            }
 
             viewHeight = l.CurHeight + 20f;
             l.End();
@@ -464,12 +506,12 @@ namespace GoneToPlaid
                 Log.Message("[Gone to Plaid] Optimizations off.");
                 return;
             }
-            classes = 0; failed = 0; failures.Clear();
+            classes = 0; failed = 0; failures.Clear(); Together.Begin();
             foreach (var t in PatchTypes())
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 try { var r = harmony.CreateClassProcessor(t).Patch(); if (r != null && r.Count > 0) classes++; }
-                catch (Exception e) { failed++; failures.Add(t.Name + ": " + (e.InnerException ?? e).Message); }
+                catch (Exception e) { failed++; failures.Add(t.Name + ": " + (e.InnerException ?? e).Message); Together.Failed(t); }
                 if (!timed) took.Add(((t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds));
             }
             timed = true;
@@ -478,15 +520,17 @@ namespace GoneToPlaid
             if (S.speedPawnStates) try { PawnStates.Install(); Log.Message("[Gone to Plaid] The table of pawn states: " + PawnStates.Summary() + "."); } catch (Exception e) { PawnStates.Problem = e.Message; failed++; failures.Add("PawnStates: " + e.Message); }
             if (S.speedMapSearch) { MapSearch.Install(); if (MapSearch.Problem != "") { failed++; failures.Add("MapSearch: " + MapSearch.Problem); } }
             try { MapGenBulkDespawn.SelfTest(); } catch { }
-            Applied = true;
+            Applied = true; Together.Settle(harmony);
             CompatReport.Run(harmony, "optimizations put in");
-            Log.Message("[Gone to Plaid] Optimizations on: " + classes + " patch groups" + (ReservationIndex.patched.Count > 0 ? ", reservation checks in " + ReservationIndex.patched.Count + " methods" : "")
+            Log.Message("[Gone to Plaid] Version " + typeof(Optimizations).Assembly.GetName().Version.ToString(3) + ", optimizations on: " + classes + " patch groups" + (ReservationIndex.patched.Count > 0 ? ", reservation checks in " + ReservationIndex.patched.Count + " methods" : "")
                 + (failed > 0 ? "; " + failed + " could not be applied: " + string.Join("; ", failures) : "") + ".");
         }
 
         // patches on a method that aren't this mod's own (its optimizations, benchmark or startup timers)
         public static void CheckCompat(string when) { if (!Applied) return; CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
-        public static bool IsMine(string owner) => owner != null && owner.StartsWith("wevegone.toplaid");
+        // every name this mod's own patches go by; nobody else's, however much it looks like one
+        static readonly HashSet<string> own = new HashSet<string>(new[] { "", ".ahead", ".bench", ".costprobe", ".framesplit", ".kinds", ".mapsearch", ".maptiles", ".monitor", ".nightmore", ".pawnstates", ".pawntable", ".pawnwatch", ".people", ".probe", ".randwatch", ".roots", ".sleepers", ".startup", ".trace" }.Select(x => Id + x));
+        public static bool IsMine(string owner) => owner != null && own.Contains(owner);
         public static List<string> OtherOwners(MethodBase m)
         {
             var r = new List<string>();
@@ -510,7 +554,7 @@ namespace GoneToPlaid
                 .Where(t => t.Namespace == "GoneToPlaid.Benchmark" && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0 && t.GetCustomAttributes(typeof(BenchOnlyAttribute), false).Length == 0));
             KeptApart.Startup();
             // put in even when they are off, and taken out again: otherwise some of them wouldn't be reached when they are switched on later (see KeptApart)
-            Optimizations.Set(true); if (!PlaidMod.Settings.optimizationsOn) Optimizations.Set(false);
+            Sleepers.Install(); Optimizations.Set(true); if (!PlaidMod.Settings.optimizationsOn) Optimizations.Set(false);
             try { Log.Message("[Gone to Plaid] " + HardwareInfo.Describe()); } catch { }
             if (PlaidMod.Settings.optimizationsOn) { }
             else Log.Message("[Gone to Plaid] Optimizations are off (mod settings).");

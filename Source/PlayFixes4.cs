@@ -107,6 +107,8 @@ namespace GoneToPlaid
             return nb;
         }
 
+        internal static (int x0, int z0, int x1, int z1) Around(List<IntVec3> cells) { if (cells == null || cells.Count == 0) return (int.MaxValue / 4, int.MaxValue / 4, int.MaxValue / 4, int.MaxValue / 4); var b = BoxOf(cells); return (b.minX, b.minZ, b.maxX, b.maxZ); }
+
         // true when every cell is farther than the best so far (so the game's loop would pass over all of them)
         static bool AllFarther(List<IntVec3> cells, IntVec3 a, float closest)
         {

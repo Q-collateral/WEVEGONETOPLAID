@@ -42,7 +42,7 @@ namespace GoneToPlaid.Benchmark
         // How often each kind of thing has changed. Who has worked something out remembers the numbers it depends on; the same numbers: nothing to do.
         public static int moves, life, drafts, minds, frees, lies, joys, youngs, specials, relations, held, run; static bool relationsOld = true;
 
-        public sealed class Area { public List<Pawn>[] free = new List<Pawn>[256]; public int[] freeAt = new int[256], freeCount = new int[256], calmAt = new int[256]; public int youngAt = -1, joyAt = -1, lyingAt = -1; public readonly List<Pawn> bigs = new List<Pawn>(), strangers = new List<Pawn>(); public int strangersAt = -1, strangersThere; public readonly List<Pawn> lying = new List<Pawn>(); public int index, end, holes, closed; public MapPawns owner; public Pawn[] who = new Pawn[1024]; public int Start => index * Room; }
+        public sealed class Area { public List<Pawn>[] free = new List<Pawn>[256]; public int[] freeAt = new int[256], freeCount = new int[256], calmAt = new int[256]; public int youngAt = -1, joyAt = -1, lyingAt = -1; public readonly List<Pawn> people = new List<Pawn>(), bigs = new List<Pawn>(), strangers = new List<Pawn>(); public int strangersAt = -1, strangersThere; public readonly List<Pawn> lying = new List<Pawn>(); public int index, end, holes, closed; public MapPawns owner; public Pawn[] who = new Pawn[1024]; public int Start => index * Room; }
         static readonly List<Area> areas = new List<Area>(); static Area last; static readonly Area[] slots = new Area[Areas]; public static int maps, mapsLeft;
         // is this really the pawn who has the number? (a mod can copy a pawn, number and all)
         static bool Mine(Pawn p, int n) { var a = slots[n >> 16]; int row = n & 65535; return a != null && row <= a.end && ReferenceEquals(a.who[row], p); }
@@ -84,12 +84,12 @@ namespace GoneToPlaid.Benchmark
         static void Add(Area a, Pawn p)
         {
             if (a.end >= Room - 1 || a.holes > 64 && a.holes * 4 > a.end) { Close(a); if (a.end >= Room - 1) { Fail("more than 65,535 pawns on one map"); return; } }
-            int row = ++a.end, n = a.Start + row; if (row >= a.who.Length) Array.Resize(ref a.who, a.who.Length * 2); a.who[row] = p; F[n] = NoOf(p.Faction); number(p) = n; Write(p, n); added++; moves++; if (Big(p)) a.bigs.Add(p);
+            int row = ++a.end, n = a.Start + row; if (row >= a.who.Length) Array.Resize(ref a.who, a.who.Length * 2); a.who[row] = p; F[n] = NoOf(p.Faction); number(p) = n; Write(p, n); added++; moves++; if (Big(p)) a.bigs.Add(p); if (p.def?.race != null && p.def.race.Humanlike) a.people.Add(p);
         }
         static void Remove(Area a, Pawn p)
         {
             int n = number(p), row = n - a.Start; if (n == 0 || row < 1 || row > a.end || !ReferenceEquals(a.who[row], p)) return;
-            a.who[row] = null; A[n] = B[n] = G[n] = 0; F[n] = 0; number(p) = 0; removed++; moves++; if (Big(p)) a.bigs.Remove(p); if (row == a.end) { while (a.end > 0 && a.who[a.end] == null) { if (a.end != row) a.holes--; a.end--; } } else a.holes++;
+            a.who[row] = null; A[n] = B[n] = G[n] = 0; F[n] = 0; number(p) = 0; removed++; moves++; if (Big(p)) a.bigs.Remove(p); if (p.def?.race != null && p.def.race.Humanlike) a.people.Remove(p); if (row == a.end) { while (a.end > 0 && a.who[a.end] == null) { if (a.end != row) a.holes--; a.end--; } } else a.holes++;
         }
         // the gaps are closed, everyone keeps his place in the order
         static void Close(Area a)
@@ -98,7 +98,7 @@ namespace GoneToPlaid.Benchmark
             a.end = to; a.holes = 0; a.closed++; closings++;
         }
         static Area AreaOf(MapPawns m) { var a = Find(m); if (a != null) return a; int i = 0; while (i < Areas && slots[i] != null) i++; if (i == Areas) { Fail("more than 32 maps at once"); return null; } a = new Area { index = i, owner = m }; slots[i] = a; areas.Add(a); maps++; return a; }
-        static void Empty(Area a) { for (int i = 1; i <= a.end; i++) { int n = a.Start + i; if (a.who[i] != null) { ref int x = ref number(a.who[i]); if (x == n) x = 0; } A[n] = B[n] = G[n] = 0; F[n] = 0; } a.end = a.holes = 0; a.bigs.Clear(); a.strangers.Clear(); a.strangersAt = -1; slots[a.index] = null; }
+        static void Empty(Area a) { for (int i = 1; i <= a.end; i++) { int n = a.Start + i; if (a.who[i] != null) { ref int x = ref number(a.who[i]); if (x == n) x = 0; } A[n] = B[n] = G[n] = 0; F[n] = 0; } a.end = a.holes = 0; a.bigs.Clear(); a.people.Clear(); a.strangers.Clear(); a.strangersAt = -1; slots[a.index] = null; }
         // a map is gone: its numbers are free for the next one
         public static void MapGone(MapPawns m) { if (!On || m == null) return; try { var a = Find(m); if (a == null) return; Empty(a); areas.Remove(a); last = null; moves++; held++; mapsLeft++; } catch (Exception e) { Fail(e.ToString()); } }
         static void Registered(MapPawns __instance, Pawn __0)
@@ -247,9 +247,9 @@ namespace GoneToPlaid.Benchmark
             return h;
         }
         // Everybody whose place is on these tiles. -1: can't be told here: no table, too many, or somebody near who takes up more than one tile or isn't in the table (asleep until something wakes him).
-        public static int Around(Map m, int x0, int z0, int x1, int z1, Pawn[] got)
+        public static int Around(Map m, int x0, int z0, int x1, int z1, Pawn[] got, int upTo = 8000)
         {
-            if (!On || number == null || !main || !(Find(m.mapPawns) is Area a) || a.end > 8000) return -1; var all = m.listerThings.ThingsInGroup(ThingRequestGroup.Pawn); if (a.bigs.Count > 0 && Close(a.bigs, x0, z0, x1, z1)) return -1;
+            if (!On || number == null || !main || !(Find(m.mapPawns) is Area a) || a.end > upTo) return -1; var all = m.listerThings.ThingsInGroup(ThingRequestGroup.Pawn); if (a.bigs.Count > 0 && Close(a.bigs, x0, z0, x1, z1)) return -1;
             if (all.Count != a.end - a.holes) { if (a.strangersAt != moves + odd || a.strangersThere != all.Count) { a.strangers.Clear(); for (int i = 0; i < all.Count; i++) { var p = (Pawn)all[i]; int n = number(p); if (n == 0 || !Mine(p, n)) a.strangers.Add(p); } a.strangersAt = moves + odd; a.strangersThere = all.Count; } if (a.strangers.Count > 64 || Close(a.strangers, x0, z0, x1, z1)) return -1; }
             x0 = Math.Max(x0, 0); z0 = Math.Max(z0, 0); if (x1 < x0 || z1 < z0) return 0; int s = a.Start, end = s + a.end, h = 0; int low = z0 << 16 | x0, most = z1 - z0 << 16 | x1 - x0;
             if (!Vector256.IsHardwareAccelerated) { for (int i = s + 1; i <= end; i++) { int p = P[i]; if ((ushort)((ushort)p - x0) <= x1 - x0 && (ushort)((p >> 16) - z0) <= z1 - z0 && a.who[i - s] is Pawn w) { if (h == got.Length) return -1; got[h++] = w; } } return h; }
@@ -307,8 +307,8 @@ namespace GoneToPlaid.Benchmark
 
         // ---------------- the game's loops that use it ----------------
         static bool pass;      // the game's own way is asked for comparison
-        public static readonly string[] loopNames = { "a baby to feed by itself", "a baby in an unsafe place", "hungry patients", "hungry babies (2 kinds of work)", "young people in a mood", "someone joyous around", "free people of a faction", "pawns inside something", "is he an enemy (1 of 4,096)" };
-        public static readonly long[] asked = new long[9], same = new long[9], wrong = new long[9]; static string firstWrong = "";
+        public static readonly string[] loopNames = { "a baby to feed by itself", "a baby in an unsafe place", "hungry patients", "hungry babies (2 kinds of work)", "young people in a mood", "someone joyous around", "free people of a faction", "pawns inside something", "is he an enemy (1 of 4,096)", "people on the map" };
+        public static readonly long[] asked = new long[10], same = new long[10], wrong = new long[10]; static string firstWrong = "";
         static bool Compare(int k) => (++asked[k] & 63) == 1 || Every; static bool CompareEnemy() { long t = ++tenth; return ((t & 4095) == 0 || Every && (t & 15) == 0) && main; }
         static void Judge(int k, bool ok, string what) { if (ok) same[k]++; else { wrong[k]++; if (firstWrong == "") firstWrong = loopNames[k] + ": " + what; if (Mode == 0) Differs(loopNames[k] + ": " + what); else if (wrong[k] <= 20) PawnTableLog.Line("another answer than the game's, " + loopNames[k] + ": " + what); } }
         // in play: the table stays off from here on, the game goes on in its own way
@@ -339,6 +339,13 @@ namespace GoneToPlaid.Benchmark
             if (!On || pass || __0?.Map is not Map bm || BabyOn(bm)) return true; nobody.Clear(); __result = nobody;
             if (Compare(3)) { bool ok = true; foreach (var p in __0.Map.mapPawns.SpawnedHungryPawns) if (ChildcareUtility.CanSuckle(p, out _)) ok = false; Judge(3, ok, "a hungry baby"); }
             return false;
+        }
+        // everybody on the map who is a person, in the game's order; null: not known. The game walks through all pawns for that, 15,900 with the animals of a 7000 x 7000 map
+        public static List<Pawn> PeopleOn(MapPawns m)
+        {
+            if (!On || pass || m == null || !main || !(Find(m) is Area a)) return null;
+            if (Compare(9)) { int k = 0; bool ok = true; foreach (var p in m.AllPawnsSpawned) if (p.RaceProps.Humanlike && (k >= a.people.Count || !ReferenceEquals(a.people[k++], p))) ok = false; ok &= k == a.people.Count; Judge(9, ok, a.people.Count + " people"); if (!ok) { a.people.Clear(); foreach (var p in m.AllPawnsSpawned) if (p.RaceProps.Humanlike) a.people.Add(p); } }
+            return a.people;
         }
         public static bool NobodyYoung(Map map)
         {

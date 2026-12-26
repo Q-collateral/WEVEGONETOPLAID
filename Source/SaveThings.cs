@@ -28,9 +28,9 @@ namespace GoneToPlaid
         // a piece of text outside the game's own memory, given back when the last one who uses it is done
         internal sealed class Text
         {
-            public byte* p; public int n; int size, uses = 1; public Text(int s) { p = (byte*)NativeMemory.Alloc((nuint)s); size = s; }
+            public byte* p; public int n; int size, uses = 1; public static int Alive; public Text(int s) { p = (byte*)NativeMemory.Alloc((nuint)s); size = s; Interlocked.Increment(ref Alive); }      // Alive: how many pieces nobody has given back yet (0 after every save)
             public void Room(int more) { if (n + more <= size) return; size = Math.Max(size * 2, n + more); p = (byte*)NativeMemory.Realloc(p, (nuint)size); }
-            public void Use() => Interlocked.Increment(ref uses); public void Done() { if (Interlocked.Decrement(ref uses) == 0) { NativeMemory.Free(p); p = null; } }
+            public void Use() => Interlocked.Increment(ref uses); public void Done() { if (Interlocked.Decrement(ref uses) == 0) { NativeMemory.Free(p); p = null; Interlocked.Decrement(ref Alive); } }
             public void Put(byte[] b) { b.AsSpan().CopyTo(new Span<byte>(p + n, b.Length)); n += b.Length; }
             public void Int(int v) { if (v < 0) { if (v == int.MinValue) { Put(least); return; } p[n++] = (byte)'-'; v = -v; } int d = 1; for (int t = v; t >= 10; t /= 10) d++; for (int i = n + d - 1; i >= n; i--) { p[i] = (byte)('0' + v % 10); v /= 10; } n += d; }
             public void Float(float v) { v.TryFormat(new Span<byte>(p + n, 64), out int k, "G9", CultureInfo.InvariantCulture); n += k; }
@@ -97,7 +97,7 @@ namespace GoneToPlaid
         {
             try { if (!Wanted(t)) return; if (ids) { if (used.Contains(t.ThingID)) Log.Error("Saving Thing with already-used ID " + t.ThingID); else used.Add(t.ThingID); } var x = t; Scribe_Deep.Look(ref x, "thing"); byGame++; } catch (OutOfMemoryException) { throw; } catch (Exception e) { Log.Error($"Exception saving {t}: {e}"); }
         }
-        sealed class Piece { public Text text; public readonly List<(int at, int index)> others = new List<(int, int)>(); public int plants, dirt; }
+        sealed class Piece { public bool given; public Text text; public readonly List<(int at, int index)> others = new List<(int, int)>(); public int plants, dirt; }
         static readonly List<Thing> nothing = new List<Thing>();
 
         // called where the game asks for the list of the map's things: writes all of them and gives back an empty list; or leaves them to the game's loop
@@ -109,21 +109,24 @@ namespace GoneToPlaid
             bool same = false; long before = byGame; for (; i < n; i++)
             {
                 var t = all[i]; var k = Plain(t); if (k == null || byGame == before) { One(t, true); continue; }   /* (not the very first: in front of it the list's own tag is still open) */ w.Flush(); s.Room(1 << 15); int mark = s.Mark; One(t, true); w.Flush(); i++; var got = s.Since(mark); int a = got.IndexOf((byte)'<'); if (a < 1 || got.Slice(0, a).IndexOfAnyExcept((byte)'\r', (byte)'\n', (byte)'\t') >= 0) { why = "a thing doesn't begin on a line of its own"; break; }
-                Words(Encoding.UTF8.GetString(got.Slice(0, a))); var o = new Text(4096); Write(o, t, k); same = got.SequenceEqual(new ReadOnlySpan<byte>(o.p, o.n)); if (!same) why = "the text came out different: " + Encoding.UTF8.GetString(o.p, o.n) + " / " + Encoding.UTF8.GetString(got); o.Done(); break;
+                Words(Encoding.UTF8.GetString(got.Slice(0, a))); var o = new Text(4096); try { Write(o, t, k); same = got.SequenceEqual(new ReadOnlySpan<byte>(o.p, o.n)); if (!same) why = "the text came out different: " + Encoding.UTF8.GetString(o.p, o.n) + " / " + Encoding.UTF8.GetString(got); } finally { o.Done(); } break;
             }
             if (same && !Numbers(all)) { same = false; why = "a number is used twice"; } if (!same) { if (why != "") Log.Warning("[Gone to Plaid] Saving: the things of this map are written by the game (" + why + ")."); for (; i < n; i++) One(all[i], true); used = null; return nothing; }
             var clock = new Stopwatch(); var join = new Stopwatch(); double text = 0; try
             {
                 for (int from = i; from < n; from += Unit * Window)
                 {
-                    int to = Math.Min(n, from + Unit * Window), count = (to - from + Unit - 1) / Unit, start = from; var pieces = new Piece[count]; clock.Restart();
+                    int to = Math.Min(n, from + Unit * Window), count = (to - from + Unit - 1) / Unit, start = from; var pieces = new Piece[count]; clock.Restart(); try
+                    {
                     WorkScheduler.For(count, 1, (a, b) => { for (int c = a; c < b; c++) pieces[c] = Make(all, start + c * Unit, Math.Min(to, start + (c + 1) * Unit)); }); text += clock.Elapsed.TotalMilliseconds; join.Start();
                     for (int c = 0; c < count; c++)
                     {
                         var p = pieces[c]; int at = 0; foreach (var (x, j) in p.others) { var t = all[j]; try { if (!Wanted(t)) continue; } catch (Exception e) { Log.Error($"Exception saving {t}: {e}"); continue; } if (x > at) { w.Flush(); s.Put(p.text, at, x - at); at = x; } One(t, !t.def.HasThingIDNumber); }
-                        if (p.text.n > at) { w.Flush(); s.Put(p.text, at, p.text.n - at); } p.text.Done(); plants += p.plants; dirt += p.dirt; if (Verify) Check(all, start + c * Unit, Math.Min(to, start + (c + 1) * Unit));
+                        if (p.text.n > at) { w.Flush(); s.Put(p.text, at, p.text.n - at); } p.given = true; p.text.Done(); plants += p.plants; dirt += p.dirt; if (Verify) Check(all, start + c * Unit, Math.Min(to, start + (c + 1) * Unit));
                     }
                     join.Stop();
+                    }
+                    finally { foreach (var p in pieces) if (p != null && !p.given) { p.given = true; p.text.Done(); } }      // (the disk was full, or a thing threw: the rest of the window goes back too)
                 }
             }
             catch (Exception e) { Scribe.saver.anyInternalException = true; Log.Error("[Gone to Plaid] Exception while saving things: " + e); }
@@ -131,13 +134,15 @@ namespace GoneToPlaid
         }
         static Piece Make(List<Thing> all, int a, int b)
         {
-            var p = new Piece { text = new Text((b - a) * 480 + 8192) }; var o = p.text; for (int i = a; i < b; i++) { var t = all[i]; if (!t.def.isSaveable) continue; var k = Plain(t); if (k == null) { p.others.Add((o.n, i)); continue; } Write(o, t, k); if (k.dirt) p.dirt++; else p.plants++; } return p;
+            var p = new Piece { text = new Text((b - a) * 480 + 8192) }; var o = p.text; bool ok = false; try { for (int i = a; i < b; i++) { var t = all[i]; if (!t.def.isSaveable) continue; var k = Plain(t); if (k == null) { p.others.Add((o.n, i)); continue; } Write(o, t, k); if (k.dirt) p.dirt++; else p.plants++; } ok = true; return p; } finally { if (!ok) o.Done(); }
         }
         // no number twice among the map's things (the game says so in the log if there is, so then it writes them all)
         static bool Numbers(List<Thing> all)
         {
-            int n = all.Count, most = Find.UniqueIDsManager.nextThingID + 1; if (most < 0) return false; var seen = new int[(most >> 5) + 1]; int bad = 0; WorkScheduler.For((n + Unit - 1) / Unit, 1, (a, b) => { for (int i = a * Unit; i < Math.Min(n, b * Unit); i++) { var t = all[i]; if (!t.def.HasThingIDNumber) continue; int x = t.thingIDNumber; if ((uint)x >= (uint)most) { bad = 1; return; } int bit = 1 << (x & 31); if ((Interlocked.Or(ref seen[x >> 5], bit) & bit) != 0) { bad = 1; return; } } }); return bad == 0;
+            int n = all.Count, most = Find.UniqueIDsManager.nextThingID + 1; if (most < 0) return false; if (most / 8L > 16 << 20 && most / 8L > n * 8L) return Few(all, most); var seen = new int[(most >> 5) + 1]; int bad = 0; WorkScheduler.For((n + Unit - 1) / Unit, 1, (a, b) => { for (int i = a * Unit; i < Math.Min(n, b * Unit); i++) { var t = all[i]; if (!t.def.HasThingIDNumber) continue; int x = t.thingIDNumber; if ((uint)x >= (uint)most) { bad = 1; return; } int bit = 1 << (x & 31); if ((Interlocked.Or(ref seen[x >> 5], bit) & bit) != 0) { bad = 1; return; } } }); return bad == 0;
         }
+        // (few things with very large numbers: the numbers themselves, sorted)
+        static bool Few(List<Thing> all, int most) { var l = new List<int>(all.Count); foreach (var t in all) if (t.def.HasThingIDNumber) { if ((uint)t.thingIDNumber >= (uint)most) return false; l.Add(t.thingIDNumber); } l.Sort(); for (int i = 1; i < l.Count; i++) if (l[i] == l[i - 1]) return false; return true; }
         // the benchmark: every plain thing written once more by the game, into nowhere, and compared
         static void Check(List<Thing> all, int a, int b)
         {

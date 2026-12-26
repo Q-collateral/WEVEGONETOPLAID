@@ -54,7 +54,8 @@ namespace GoneToPlaid
             }
             try { PlayWindow.End(); } catch { }
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); Step("clean-up"); GC.WaitForPendingFinalizers(); Step("after it");
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); Step("second clean-up");
+            // (on a big heap the second one stood still for 13.5 s and gave nothing back)
+            if (o.heapBefore < 4096) { GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true); Step("second clean-up"); }
             o.standstillMs = t.Elapsed.TotalMilliseconds; o.steps = sb.ToString(); (o.committedAfter, o.workingAfter, o.heapAfter) = Benchmark.PeakMemory.Now(); last = o; times++; freedAll += o.Freed; stoodAll += o.standstillMs; lastDone = Stopwatch.GetTimestamp(); lastAfter = o.committedAfter; return o;
         }
         [HarmonyPatch(typeof(Root), nameof(Root.Update))]

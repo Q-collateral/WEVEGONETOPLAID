@@ -17,7 +17,7 @@ namespace GoneToPlaid
     // all cores, and each of those places gets all of them in one go. What a plant is and where it is listed is the same as when the game does it.
     public static unsafe partial class PlantsFast
     {
-        static readonly AccessTools.FieldRef<ThingOwner<Thing>, List<Thing>> innerOf = AccessTools.FieldRefAccess<ThingOwner<Thing>, List<Thing>>("innerList"); static readonly AccessTools.FieldRef<MapEvents, Action<Thing>> cameOf = AccessTools.FieldRefAccess<MapEvents, Action<Thing>>("ThingSpawned"); static readonly AccessTools.FieldRef<MapEvents, Action<IntVec3>> costOf = AccessTools.FieldRefAccess<MapEvents, Action<IntVec3>>("PathCostRecalculate");
+        internal static List<Thing> InnerOf(ThingOwner<Thing> o) => innerOf(o); static readonly AccessTools.FieldRef<ThingOwner<Thing>, List<Thing>> innerOf = AccessTools.FieldRefAccess<ThingOwner<Thing>, List<Thing>>("innerList"); static readonly AccessTools.FieldRef<MapEvents, Action<Thing>> cameOf = AccessTools.FieldRefAccess<MapEvents, Action<Thing>>("ThingSpawned"); static readonly AccessTools.FieldRef<MapEvents, Action<IntVec3>> costOf = AccessTools.FieldRefAccess<MapEvents, Action<IntVec3>>("PathCostRecalculate");
         public static bool NoBulk; public static long bulk, single, downChecked, downWrong; static string noBulk = "", firstDown = ""; static bool lookedDown, othersDown;
         static bool OthersDown()
         {

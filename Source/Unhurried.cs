@@ -7,19 +7,22 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
+using RimWorld;
 using Verse;
 
 namespace GoneToPlaid
 {
     // At the highest speeds several ticks pass between two pictures, and some things are painted anew for every one of them though nobody can see the difference.
     //  - A square of the map where something was dropped, picked up or stained is made anew as a whole (every plant and wall in it). In a fight the same squares change in every picture.
-    //    At top speed a square is made anew at most five times a second.
+    //    At top speed a square is made anew at most five times a second, unless something was built or taken down in it.
     //  - The small picture of a person (seen from far away) is painted anew whenever a wound, a weapon or a piece of clothing changes. At top speed at most every 0.4 s for each.
     //  At normal speed and while paused both come at once, as in the game. Ticks don't know of any of this.
     public static class Unhurried
     {
         const int SquareMs = 200, PictureMs = 400; public static long squares, squaresLater, pictures, picturesLater; public static void Zero() => squares = squaresLater = pictures = picturesLater = 0;
         static readonly long perMs = Stopwatch.Frequency / 1000; static bool Fast { get { var t = Find.TickManager; return t != null && t.CurTimeSpeed >= TimeSpeed.Superfast && t.TicksThisFrame >= 2 && Current.ProgramState == ProgramState.Playing; } }
+        // something built, finished or torn down, a roof, a floor: seen at once
+        static ulong AtOnce => MapMeshFlagDefOf.Buildings | MapMeshFlagDefOf.Terrain | MapMeshFlagDefOf.Roofs;
         sealed class Stamp { public long at; } static readonly ConditionalWeakTable<Section, Stamp> made = new ConditionalWeakTable<Section, Stamp>();
         [HarmonyPatch(typeof(Section), nameof(Section.TryUpdate))]
         static class Patch_Square
@@ -27,7 +30,7 @@ namespace GoneToPlaid
             static bool Prepare() => PlaidMod.Settings.speedSquares;
             static bool Prefix(Section __instance, ref bool __result)
             {
-                if (__instance.dirtyFlags == 0 || !MapWork.Has(MapWork.Squares) || !Fast) return true; long now = Stopwatch.GetTimestamp(); if (made.TryGetValue(__instance, out var s)) { if (now - s.at < SquareMs * perMs) { squaresLater++; __result = false; return false; } s.at = now; } else made.Add(__instance, new Stamp { at = now });
+                if (__instance.dirtyFlags == 0 || !MapWork.Has(MapWork.Squares) || !Fast || (__instance.dirtyFlags & AtOnce) != 0) return true; long now = Stopwatch.GetTimestamp(); if (made.TryGetValue(__instance, out var s)) { if (now - s.at < SquareMs * perMs) { squaresLater++; __result = false; return false; } s.at = now; } else made.Add(__instance, new Stamp { at = now });
                 squares++; return true;
             }
         }

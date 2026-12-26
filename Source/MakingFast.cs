@@ -23,16 +23,16 @@ namespace GoneToPlaid
         internal static Map map; static int thread, firstId; public static bool Off;      // (for a comparison: these parts left out)
         internal static bool On => map != null && Environment.CurrentManagedThreadId == thread;
         public static long skippedThoughts, askedThoughts, roomsAsked, roomsAtOnce, roomsInOrder, bands, bandHits, bandTiles, singles, rockTypes, costs, areaTiles, areas; public static double bandMs, costMs, areaMs; public static bool Verify; public static long compared, wrong; public static string firstWrong = "";
-        public static void Zero() { GroupPlaces.Zero(); LightRoom.Zero(); LavaLight.Zero(); LightsFast.Zero(); NoiseWide.Zero(); RiverDepths.Zero(); RiverTiles.Zero(); PollutionWhole.Zero(); skippedThoughts = askedThoughts = roomsAsked = roomsAtOnce = roomsInOrder = bands = bandHits = bandTiles = singles = rockTypes = costs = areaTiles = areas = compared = wrong = 0; bandMs = costMs = areaMs = 0; firstWrong = ""; CavesFast.Zero(); HivesFast.Zero(); RoomsOnce.Zero(); }
+        public static void Zero() { PeopleCores.Zero(); Sleepers.Zero(); QuickPeople.Zero(); Wardrobe.Zero(); Styles.Zero(); NamesTaken.Zero(); RocksFast.Zero(); BigRooms.Zero(); GroupPlaces.Zero(); LightRoom.Zero(); LavaLight.Zero(); LightsFast.Zero(); NoiseWide.Zero(); RiverDepths.Zero(); RiverGrow.Zero(); PeopleKnown.Zero(); ReuseKnown.Zero(); ShrineTable.Zero(); HerdCount.Zero(); RiverTiles.Zero(); PollutionWhole.Zero(); skippedThoughts = askedThoughts = roomsAsked = roomsAtOnce = roomsInOrder = bands = bandHits = bandTiles = singles = rockTypes = costs = areaTiles = areas = compared = wrong = 0; bandMs = costMs = areaMs = 0; firstWrong = ""; CavesFast.Zero(); HivesFast.Zero(); RoomsOnce.Zero(); }
         internal static void Wrong(string s) { if (wrong++ == 0) { firstWrong = s; Log.Warning("[Gone to Plaid] Making a map: a result differs from the game's: " + s); } }
-        static bool Wanted => PlaidMod.Settings.speedLoadPieces;
+        static bool Wanted => PlaidMod.Settings.speedMaking;
         public static string Report() => $"making the map: numbers of noise worked out by all cores {bandTiles:N0} in {bands} bands ({bandMs:0} ms), used {bandHits:N0}, one at a time {singles:N0}; rooms asked for old temperatures {roomsAsked:N0} times, answered from the changed tiles alone {roomsAtOnce:N0}, in order {roomsInOrder:N0}; new people and animals nobody can mourn {skippedThoughts:N0} of {askedThoughts:N0}; path costs of changed tiles {costs:N0} times ({costMs:0} ms); open ground looked at {areas} times ({areaMs:0} ms); rock types known {rockTypes:N0}; compared {compared:N0}, wrong {wrong}{(firstWrong == "" ? "" : ": " + firstWrong)}" + "; " + CavesFast.Report() + "; " + HivesFast.Report() + "; " + RoomsOnce.Report();
 
         [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateContentsIntoMap))]
         static class Patch_Contents
         {
-            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NoiseBands.Forget(); RockTypes.Forget(); }
-            [HarmonyPriority(Priority.Last)] static void Finalizer() { map = null; NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
+            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); }
+            [HarmonyPriority(Priority.Last)] static void Finalizer() { map = null; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
         }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -48,7 +48,7 @@ namespace GoneToPlaid
             static class Patch_New { static void Prefix() => from = 0; }      // (numbers noted in a game before only mean that somebody is looked up who needn't be)
             internal static void Reset() { mourned.Clear(); from = int.MaxValue; }
             [HarmonyPatch(typeof(MemoryThoughtHandler), nameof(MemoryThoughtHandler.TryGainMemory), new[] { typeof(Thought_Memory), typeof(Pawn) })]
-            static class Patch_Memory { static void Prefix(Thought_Memory __0, Pawn __1) { if (__1 != null) mourned.Add(__1.thingIDNumber); if (__0?.otherPawn != null) mourned.Add(__0.otherPawn.thingIDNumber); } }
+            static class Patch_Memory { static void Prefix(Thought_Memory __0, Pawn __1) { if (PeopleCores.OnLane) { PeopleCores.Note(() => Prefix(__0, __1)); return; } if (__1 != null) mourned.Add(__1.thingIDNumber); if (__0?.otherPawn != null) mourned.Add(__0.otherPawn.thingIDNumber); } }
             [HarmonyPatch(typeof(PawnDiedOrDownedThoughtsUtility), nameof(PawnDiedOrDownedThoughtsUtility.RemoveDiedThoughts))]
             static class Patch_Forget
             {
@@ -56,7 +56,7 @@ namespace GoneToPlaid
                 static bool Prefix(Pawn __0)
                 {
                     askedThoughts++; if (Off || __0 == null || __0.thingIDNumber < from || mourned.Contains(__0.thingIDNumber)) return true;
-                    if (Verify || (askedThoughts & 255) == 0) { compared++; foreach (var p in PawnsFinder.AllMapsWorldAndTemporary_Alive) { var l = p.needs?.mood?.thoughts?.memories?.Memories; if (l != null && !ReferenceEquals(p, __0) && l.Any(m => ReferenceEquals(m.otherPawn, __0))) { Wrong(p + " remembers " + __0); mourned.Add(__0.thingIDNumber); return true; } } }
+                    if (Verify || (askedThoughts & 255) == 0 && SelfCheck.Mourning.May()) { compared++; bool timed = !Verify; try { foreach (var p in PawnsFinder.AllMapsWorldAndTemporary_Alive) { var l = p.needs?.mood?.thoughts?.memories?.Memories; if (l != null && !ReferenceEquals(p, __0) && l.Any(m => ReferenceEquals(m.otherPawn, __0))) { Wrong(p + " remembers " + __0); mourned.Add(__0.thingIDNumber); return true; } } } finally { if (timed) SelfCheck.Mourning.End(); } }
                     skippedThoughts++; return false;
                 }
             }

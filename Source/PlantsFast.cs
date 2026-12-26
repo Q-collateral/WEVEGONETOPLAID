@@ -180,7 +180,7 @@ namespace GoneToPlaid
         // A walk goes from region to region as the game does it, as long as they are near enough. For every region the ones around it (as far as any question goes)
         // are put side by side once: their boxes, who touches whom as bits, and in which order the game looks at them. For a tile the distances to all of them are
         // worked out in one go, and the walk itself is a few bit operations; the same regions come out in the same order, so the sums are the same to the last bit.
-        sealed class Walk { public float radius, wanted; public int n, total; public int[] ids = new int[64], low = new int[4]; }
+        sealed class Walk { public bool added; public ushort[] all = Array.Empty<ushort>(); public float radius, wanted; public int n, total; public int[] ids = new int[64], low = new int[4]; }
         static List<Walk> near; static int nearUsed, nearAt = -1; static float nearFactor, nearNum;
         sealed class Place { public float reach; public int n; public int[] ids; public float[] minX, maxX, minZ, maxZ, want, cells; public ulong[] touch; public byte[] order; public ushort[] from; }
         static Place[] places; static float reach; static int farAt = -1; static readonly float[] far = new float[72], wants = new float[72]; static BiomeDef one; public static long walksOld;
@@ -306,7 +306,7 @@ namespace GoneToPlaid
             var l = new List<ThingDef>(); if (cave) l.AddRange(WildPlantSpawner.allCavePlants); else { l.AddRange(b.AllWildPlants); l.AddRange(s.MutatorWildPlants); l.RemoveAll(d => d.IsDeadPlant); } int n = l.Count;
             k = new Kinds { biome = b, cave = cave, list = l.ToArray(), odd = new bool[n], lowest = new bool[n], radius = new float[n], words = (n + 63) >> 6 };
             // (one that changes the ground, or stands in the way, also asks about things around the tile)
-            for (int i = 0; i < n; i++) { var p = l[i].plant; k.odd[i] = p.terraformable != null || l[i].passability == Traversability.Impassable; k.lowest[i] = cave || Mathf.Approximately(p.wildOrder, b.LowestWildAndCavePlantOrder); k.radius[i] = p.GrowsInClusters ? Math.Max(7f, (float)p.wildClusterRadius * 1.5f) : 7f; }
+            for (int i = 0; i < n; i++) { var p = l[i].plant; k.odd[i] = p.terraformable || l[i].passability == Traversability.Impassable; k.lowest[i] = cave || Mathf.Approximately(p.wildOrder, b.LowestWildAndCavePlantOrder); k.radius[i] = p.GrowsInClusters ? Math.Max(7f, (float)p.wildClusterRadius * 1.5f) : 7f; }
             kinds.Add(k); return lastKinds = k;
         }
         static bool Grow(WildPlantSpawner s, IntVec3 c, List<ThingDef> to, bool cave, float factor)
@@ -339,7 +339,7 @@ namespace GoneToPlaid
         static void GridIn(ThingGrid __instance, Thing t) { if (map == null || !ReferenceEquals(__instance, grid)) return; seenGrid++; if (placing) { placed++; return; } if (t?.def != null && t.def.category != ThingCategory.Plant) foreach (var c in t.OccupiedRect()) GroundChanged(map, c); if (!Clumping(t)) return; placed++; foreach (var c in t.OccupiedRect()) { if (map == null) return; if ((uint)c.x < (uint)w && (uint)c.z < (uint)h) Bit(t.def, c.x, c.z, true); } }
         static void GridOut(ThingGrid __instance, Thing t, bool doEvenIfDespawned) { if (map == null || !ReferenceEquals(__instance, grid)) return; if (t?.def != null && (t.Spawned || doEvenIfDespawned)) foreach (var c in t.OccupiedRect()) GroundChanged(map, c); if (!Clumping(t) || !t.Spawned && !doEvenIfDespawned) return; foreach (var c in t.OccupiedRect()) { if (map == null) return; if ((uint)c.x < (uint)w && (uint)c.z < (uint)h) Bit(t.def, c.x, c.z, false); } }
 
-        // rings: for every distance that occurs the tiles up to that distance, as rows of bits
+        // rings: for every distance that occurs the tiles up to that distance, as rows of bits: 64 tiles wide, and when the clumps are larger (a swamp's reach 34 tiles to each side) the other 64 of every row in a second half of the list
         internal sealed class Rings { public int m, n; public float[] far; public int[] reach; public ulong[] rows; }
         static readonly Dictionary<int, Rings> rings = new Dictionary<int, Rings>(); static Rings lastRings; static int lastNum = -1;
         static Rings RingsFor(int num)
@@ -347,7 +347,7 @@ namespace GoneToPlaid
             if (num == lastNum) return lastRings; if (!rings.TryGetValue(num, out var x))
             {
                 x = new Rings(); var by = new SortedDictionary<int, List<IntVec3>>(); for (int i = 0; i < num; i++) { var o = GenRadial.RadialPattern[i]; x.m = Math.Max(x.m, Math.Max(Math.Abs(o.x), Math.Abs(o.z))); int d = o.x * o.x + o.z * o.z; if (!by.TryGetValue(d, out var l)) by[d] = l = new List<IntVec3>(); l.Add(o); }
-                x.n = by.Count; int side = 2 * x.m + 1; x.far = new float[x.n]; x.reach = new int[x.n]; x.rows = new ulong[x.n * side]; if (x.m <= 31) { int k = 0; foreach (var kv in by) { x.far[k] = kv.Key; if (k > 0) { Array.Copy(x.rows, (k - 1) * side, x.rows, k * side, side); x.reach[k] = x.reach[k - 1]; } foreach (var o in kv.Value) { x.rows[k * side + o.z + x.m] |= 1UL << (o.x + x.m); x.reach[k] = Math.Max(x.reach[k], Math.Abs(o.z)); } k++; } }
+                x.n = by.Count; int side = 2 * x.m + 1; x.far = new float[x.n]; x.reach = new int[x.n]; int half = x.n * side; x.rows = new ulong[x.m > 63 ? 0 : x.m > 31 ? half * 2 : half]; if (x.m <= 63) { int k = 0; foreach (var kv in by) { x.far[k] = kv.Key; if (k > 0) { Array.Copy(x.rows, (k - 1) * side, x.rows, k * side, side); if (x.m > 31) Array.Copy(x.rows, half + (k - 1) * side, x.rows, half + k * side, side); x.reach[k] = x.reach[k - 1]; } foreach (var o in kv.Value) { x.rows[(o.x + x.m > 63 ? half : 0) + k * side + o.z + x.m] |= 1UL << (o.x + x.m & 63); x.reach[k] = Math.Max(x.reach[k], Math.Abs(o.z)); } k++; } }
                 rings[num] = x;
             }
             lastNum = num; lastRings = x; return x;
@@ -357,7 +357,7 @@ namespace GoneToPlaid
         static IntVec3 askedAt; static Rings askedRings; static bool lazy;
         internal static bool Clusters(IntVec3 c)
         {
-            float radius = Biome(c).MaxWildAndCavePlantsClusterRadius * 2; var g = RingsFor(GenRadial.NumCellsInRadius(radius)); if (g.m > 31) return false; askedAt = c; askedRings = g; return true;
+            float radius = Biome(c).MaxWildAndCavePlantsClusterRadius * 2; var g = RingsFor(GenRadial.NumCellsInRadius(radius)); if (g.m > 63) return false; askedAt = c; askedRings = g; return true;
         }
         static bool Nearest_(Dictionary<ThingDef, float> known, ThingDef d, out float far2)
         {
@@ -369,6 +369,7 @@ namespace GoneToPlaid
         {
             far2 = 0f; int m = g.m, side = 2 * m + 1, z0 = Math.Max(0, c.z - m), z1 = Math.Min(h - 1, c.z + m), x0 = c.x - m, word = x0 >> 6, shift = x0 & 63, last = g.n - 1, wide = row + 7 >> 3; bool some = false;
             for (int bz = z0 >> 3, bf = Math.Max(0, x0) >> 3, be = Math.Min(w - 1, c.x + m) >> 3; bz <= z1 >> 3 && !some; bz++) for (int bx = bf; bx <= be; bx++) if ((p.coarse[bz * wide + (bx >> 6)] >> (bx & 63) & 1) != 0) { some = true; break; } if (!some) return false;
+            if (m > 31) { int f = MiddleWide(p, c.x, c.z, g, z0, z1, -1, last + 1); if (f < 0) return false; far2 = g.far[f]; return true; }
             ulong* win = stackalloc ulong[64]; int n = 0; fixed (ulong* all = g.rows, bits = p.bits)
             {
                 ulong* full = all + last * side + m - c.z; for (int z = z0; z <= z1; z++) { ulong* r = bits + z * row; ulong v = word < 0 ? r[0] << (64 - shift) : shift == 0 ? r[word] : (r[word] >> shift) | (word + 1 < row ? r[word + 1] << (64 - shift) : 0); v &= full[z]; win[z - c.z + m] = v; n += BitOperations.PopCount(v); }
@@ -377,6 +378,22 @@ namespace GoneToPlaid
                 far2 = g.far[lo]; return true;
             }
         }
+
+        // the same for clumps of more than 15 tiles, two numbers for each row. The ring of the middle one; nothing around: -1. Rings up to `same0` count as one, and so do those from `same1` on
+        [SkipLocalsInit]
+        static int MiddleWide(Clump p, int cx, int cz, Rings g, int z0, int z1, int same0, int same1)
+        {
+            int m = g.m, side = 2 * m + 1, x0 = cx - m, last = g.n - 1, half = g.n * side, n = 0; ulong* win = stackalloc ulong[256]; fixed (ulong* all = g.rows, bits = p.bits)
+            {
+                ulong* full = all + last * side + m - cz; for (int z = z0; z <= z1; z++) { ulong* r = bits + z * row; ulong a = Line(r, x0) & full[z], b = Line(r, x0 + 64) & full[half + z]; int i = z - cz + m; win[i] = a; win[128 + i] = b; n += BitOperations.PopCount(a) + BitOperations.PopCount(b); }
+                if (n == 0) return -1; int k = n / 2 + 1, from = z0 - cz, to = z1 - cz, lo = 0, hi = last;
+                if (same0 >= 0) { if (WithinWide(win, all, half, g, same0, m, side, from, to) >= k) return 0; if (same1 <= same0 || WithinWide(win, all, half, g, same1 - 1, m, side, from, to) < k) return last; lo = same0 + 1; hi = same1 - 1; }
+                while (lo < hi) { int mid = (lo + hi) >> 1; if (WithinWide(win, all, half, g, mid, m, side, from, to) >= k) hi = mid; else lo = mid + 1; } return lo;
+            }
+        }
+        static int WithinWide(ulong* win, ulong* all, int half, Rings g, int ring, int m, int side, int from, int to) { int s = 0, e = g.reach[ring]; ulong* rows = all + ring * side; for (int z = Math.Max(from, -e) + m, f = Math.Min(to, e) + m; z <= f; z++) s += BitOperations.PopCount(win[z] & rows[z]) + BitOperations.PopCount(win[128 + z] & rows[half + z]); return s; }
+        // 64 tiles of a row from x on, also where they begin or end outside the map
+        [MethodImpl(MethodImplOptions.AggressiveInlining)] static ulong Line(ulong* r, int x) { int q = x >> 6, s = x & 63; ulong v = (uint)q < (uint)row ? r[q] >> s : 0; if (s != 0 && (uint)(q + 1) < (uint)row) v |= r[q + 1] << 64 - s; return v; }
 
         // ---------------------------------------------------------------- where the game asks
         // now and then the game is asked as well (the benchmark: one question in `Compare`). Its lists are brought up to date first

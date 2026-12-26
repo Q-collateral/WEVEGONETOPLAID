@@ -16,6 +16,8 @@ namespace GoneToPlaid
             if (ReferenceEquals(g, lastFor)) return last; if (!of.TryGetValue(g, out var m)) { if (!make) return null; var map = g.map; m = new Marks { order = TileOrder.Of(map.cellsInRandomOrder), w = map.Size.x, area = map.Area }; m.b = new ulong[(m.area >> 6) + 1]; m.some = new ulong[(m.b.Length >> 6) + 1]; var d = g.gasDensity; for (int i = 0; i < d.Length; i++) if (d[i] != 0) Add(m, i); of.Add(g, m); } lastFor = g; last = m; return m;
         }
         static void Add(Marks m, int i) { int p = m.order.Number(i % m.w, i / m.w); m.b[p >> 6] |= 1UL << (p & 63); m.some[p >> 12] |= 1UL << (p >> 6 & 63); }
+        // the marks in the order of the turns, for others who go through the tiles in the same order
+        internal static ulong[] InTurns(GasGrid g, TileOrder.Order o) { if (!Usable(g)) return null; var m = Of(g, true); return m != null && ReferenceEquals(m.order, o) ? m.b : null; }
         static bool Usable(GasGrid g) => Templates.On && TileOrder.On && TileOrder.Fits(g.map) && g.map.cellsInRandomOrder.randomizedCells == null && g.gasDensity.Length == g.map.Area;
 
         // Only when gas comes to a tile that had none: a tile with gas has its bit already, and most writing only changes how much there is.

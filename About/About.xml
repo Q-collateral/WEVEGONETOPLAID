@@ -3,7 +3,7 @@
   <name>WE'VE GONE TO PLAID!!!</name>
   <author>WE'VE GONE TO PLAID!!!</author>
   <packageId>wevegone.toplaid</packageId>
-  <modVersion IgnoreIfNoMatchingField="True">0.9.1</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">0.9.3</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -25,7 +25,17 @@
     <li>ludeon.rimworld.odyssey</li>
     <li>madarauchiha.custommapsizes</li>
   </loadAfter>
-  <description>&lt;b&gt;CLOSED BETA. Please back up your saves before you try the mod.&lt;/b&gt;
+  <description>&lt;size=18&gt;&lt;b&gt;THIS MOD IS NO LONGER BEING WORKED ON&lt;/b&gt;&lt;/size&gt;
+
+There wasn't enough interest in it, so I have stopped. If interest does pick up, I will continue to work on it, but don't expect that to happen. Until then there won't be updates, fixes or support.
+
+You can still use it as it is, and the code is on GitHub for anybody who wants to use it or carry on with it:
+https://github.com/Q-collateral/WEVEGONETOPLAID
+
+&lt;b&gt;It never got past the beta. Back up your saves before you try it.&lt;/b&gt;
+
+
+&lt;size=18&gt;&lt;b&gt;WHAT IT DOES&lt;/b&gt;&lt;/size&gt;
 
 The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod only gets to the answers with less work.
 
@@ -33,15 +43,13 @@ The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing 
 &lt;size=18&gt;&lt;b&gt;WHAT YOU NEED&lt;/b&gt;&lt;/size&gt;
 
  -  &lt;b&gt;Required:&lt;/b&gt; Harmony
-
  -  &lt;b&gt;Optional:&lt;/b&gt; Better Map Sizes, only if you want maps larger than the game offers
-
- -  &lt;b&gt;Game version:&lt;/b&gt; RimWorld 1.7
+ -  &lt;b&gt;Game version:&lt;/b&gt; RimWorld 1.7. A later update of the game may break the mod.
 
 
 &lt;size=18&gt;&lt;b&gt;HOW MUCH FASTER&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;Measured on one fast PC&lt;/b&gt; (i9-14900KS, 64 GB of memory, RTX 4090). Your PC will give other numbers. Finding out which is a main reason for this beta.
+&lt;b&gt;Measured on one fast PC&lt;/b&gt; (i9-14900KS, 64 GB of memory, RTX 4090) with version 0.9.1. Your PC will give other numbers.
 
  -  &lt;b&gt;New map, 400 x 400:&lt;/b&gt; 11.5 s without, 4.5 s with the mod
  -  &lt;b&gt;New map, 1000 x 1000:&lt;/b&gt; 7 min 40 s without, 8 to 11 s with the mod
@@ -52,70 +60,70 @@ The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing 
  -  &lt;b&gt;Fight with 1,050 people, ticks per second:&lt;/b&gt; 20 without, 77 with the mod
  -  &lt;b&gt;Large fire on a 400 x 400 map, ticks per second:&lt;/b&gt; 70 without, 253 with the mod
 
-&lt;b&gt;Small colonies:&lt;/b&gt; they already run at full speed without the mod, so expect little difference there. The gain grows with the size of your colony, your fights and your map.
+&lt;b&gt;Small colonies:&lt;/b&gt; they gain too. With 50 colonists on a normal map, each tick takes about a third less time and a new map is ready in about half the time. On a fast PC the game already runs at its top speed there, so you will notice it less. The gain grows with the size of your colony, your fights and your map.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT IT SPEEDS UP&lt;/b&gt;&lt;/size&gt;
 
  -  &lt;b&gt;Making maps:&lt;/b&gt; plants, rock, ruins, rivers, lava, caves and rooms are worked out by all processor cores where possible, or without searching the whole map again for every piece.
-
  -  &lt;b&gt;Loading and saving:&lt;/b&gt; saves are read in pieces and written in the background.
-
  -  &lt;b&gt;Finding the way:&lt;/b&gt; the mod remembers what walking costs and which places are walled off.
-
  -  &lt;b&gt;Hauling, storage and bills:&lt;/b&gt; full or distant storage is passed over, and stock is counted once instead of again and again.
-
  -  &lt;b&gt;People and animals:&lt;/b&gt; checks that can't have a new answer yet are skipped.
-
+ -  &lt;b&gt;Making people:&lt;/b&gt; names, traits, genes, skills, clothes and weapons of raiders, visitors and others are picked from ready-made tables.
  -  &lt;b&gt;Fights and fires:&lt;/b&gt; choosing targets, light from fires and smoke cost much less.
-
  -  &lt;b&gt;Drawing:&lt;/b&gt; parts of the map that didn't change are not drawn up again, and what nobody sees is left alone.
-
  -  &lt;b&gt;Memory:&lt;/b&gt; fewer throwaway objects, and most of an old game is let go when you leave it.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT YOU WILL NOTICE&lt;/b&gt;&lt;/size&gt;
 
  -  &lt;b&gt;Seeds give other maps.&lt;/b&gt; With the mod, a seed gives the same map every time. It is not exactly the map you would get without it: plants, for example, stand in other places.
-
+ -  &lt;b&gt;New people are other people than without the mod.&lt;/b&gt; They are picked by the same rules and nearly the same chances. Their clothes are a little warmer and plainer.
+ -  &lt;b&gt;People in ancient caskets, only on maps over 500 x 500.&lt;/b&gt; They are made when their casket is opened, attacked or destroyed. See "Before you remove the mod".
  -  &lt;b&gt;The colonist bar changes from 30 colonists on.&lt;/b&gt; The row of portraits becomes one button for each group, such as squads, prisoners or people who need help. You can turn this off in the settings.
-
  -  &lt;b&gt;A new button on the main menu.&lt;/b&gt; "Performance benchmark" at the top left does nothing until you click it.
-
  -  &lt;b&gt;New settings.&lt;/b&gt; You can switch many parts of the mod off, and set how many plants, animals, stains and how much smoke you want. They all start at the game's own amounts.
 
 
-&lt;size=18&gt;&lt;b&gt;NOT TESTED YET&lt;/b&gt;&lt;/size&gt;
+&lt;size=18&gt;&lt;b&gt;BEFORE YOU REMOVE THE MOD&lt;/b&gt;&lt;/size&gt;
 
- -  &lt;b&gt;Other mods.&lt;/b&gt; So far the mod has only run with Harmony, all five expansions and Better Map Sizes. When it sees that another mod changes something it also changes, it is built to step aside for some parts, but not for all.
+&lt;b&gt;Only for maps over 500 x 500:&lt;/b&gt; open the mod's settings in your colony (Options, Mod settings) and click the button &lt;b&gt;"Fill the ... caskets whose people are still asleep now"&lt;/b&gt;. Wait for the message that the caskets were filled, then save. Without this step, those caskets will be empty. If there is no such button, there is nothing to do.
 
+
+&lt;size=18&gt;&lt;b&gt;NEVER TESTED&lt;/b&gt;&lt;/size&gt;
+
+ -  &lt;b&gt;Long play with version 0.9.3.&lt;/b&gt; It has many changes and hasn't been played for long.
+ -  &lt;b&gt;Other mods.&lt;/b&gt; Nearly all tests were made with only Harmony, all five expansions and Better Map Sizes. An earlier test version ran once, for a short time, with 156 other mods. When the mod sees that another mod changes something it also changes, it is built to step aside for some parts, but not for all.
  -  &lt;b&gt;Playing without some of the expansions.&lt;/b&gt;
-
  -  &lt;b&gt;Average and older PCs.&lt;/b&gt;
+ -  &lt;b&gt;Removing the mod from a running colony.&lt;/b&gt; Apart from the caskets above it adds nothing of its own to your save, but nobody has tried it in a real colony.
 
- -  &lt;b&gt;Removing the mod from a running colony.&lt;/b&gt; It adds nothing of its own to your save, but nobody has tried it yet.
+
+&lt;size=18&gt;&lt;b&gt;TRY IT ON YOUR PC&lt;/b&gt;&lt;/size&gt;
+
+The mod has a built-in test that compares the game with and without the mod. It uses its own test games.
+
+ 1.  Turn on only Harmony and this mod, and stay at the main menu.
+ 2.  Click &lt;b&gt;Performance benchmark&lt;/b&gt; at the top left.
+ 3.  Set &lt;b&gt;Map size&lt;/b&gt; to 250 and &lt;b&gt;Runs each way&lt;/b&gt; to 1.
+ 4.  Click &lt;b&gt;Colony stress test A/B&lt;/b&gt; or &lt;b&gt;Run the A/B benchmark&lt;/b&gt;. The button says about how long it takes.
+ 5.  Leave the PC alone until it says "Benchmark finished".
 
 
 &lt;size=18&gt;&lt;b&gt;IF SOMETHING GOES WRONG&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;Please send these three things:&lt;/b&gt;
-
- -  &lt;b&gt;Your mod list&lt;/b&gt;
-
- -  &lt;b&gt;What you were doing&lt;/b&gt; when it happened
-
- -  &lt;b&gt;The file Player.log&lt;/b&gt;, copied before you start the game again, because each start writes over it
-
-&lt;b&gt;You find Player.log here:&lt;/b&gt;
-%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs
-
-The log can contain the name of your Windows account. Replace it before you post the file in public.
+ -  &lt;b&gt;Switch parts off.&lt;/b&gt; Most parts of the mod have their own switch in the settings, so you can find out which one causes the problem.
+ -  &lt;b&gt;Take the mod out&lt;/b&gt; and go back to the save you made before.
+ -  &lt;b&gt;Fix it yourself.&lt;/b&gt; The code and the steps to build it are on GitHub.
 
 
 &lt;size=18&gt;&lt;b&gt;SOURCE CODE&lt;/b&gt;&lt;/size&gt;
 
 &lt;b&gt;The code is open&lt;/b&gt; under the Apache License 2.0:
 https://github.com/Q-collateral/WEVEGONETOPLAID
+
+You may use it, change it and share it, also in your own mods. Please keep the license and the NOTICE file with it, and credit Q-collateral.
 
 
 &lt;size=18&gt;&lt;b&gt;HOW IT WAS MADE&lt;/b&gt;&lt;/size&gt;

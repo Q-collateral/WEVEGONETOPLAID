@@ -96,7 +96,9 @@ namespace GoneToPlaid
             static void Prepare(MethodBase original) { if (original == null) SearchReady = false; } static void Cleanup(MethodBase original, Exception ex) { if (original == null) SearchReady = ex == null; }
             [HarmonyPriority(Priority.First)] static bool Prefix(ref PathFinderJob __instance) { if (__instance.providerCost.Length != Mark || gameWay) return true; var x = Of(NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(__instance.providerCost), Mark); if (x == null) return true; Run(ref __instance, x); return false; }
         }
-        internal static void Gone() { DoorsReady = SearchReady = false; }
+        internal static void Gone() { DoorsReady = SearchReady = false; Tidy(); }
+        // A map is gone or a game is over: every core's notes go back (on a map of 7000 x 7000 that were 179 MB for 32 cores). Whoever is in the middle of a search keeps his.
+        public static long Tidied; public static void Tidy() { lock (desks) for (int i = desks.Count - 1; i >= 0; i--) { var d = desks[i]; if (Interlocked.CompareExchange(ref d.busy, 2, 0) != 0) continue; try { Tidied += d.Bytes; d.Free(); d.listed = false; desks.RemoveAt(i); } finally { Volatile.Write(ref d.busy, 0); } } }
 
         // may a map be opened in this way? (asked once, when its path finder is made)
         static int layout; public static string Why = "";
@@ -114,6 +116,8 @@ namespace GoneToPlaid
         internal sealed class Desk
         {
             public readonly Sheet notes = new Sheet(); Item* q; int n, room; public long Bytes => notes.Bytes + room * 8L;
+            // 0: free, 1: a search is going on, 2: being given back. `listed`: a core that hasn't searched since the last tidying isn't in the list any more, so a thread that has ended leaves nothing behind.
+            public int busy; public bool listed; public void Free() { notes.Free(); if (q != null) NativeMemory.AlignedFree(q); q = null; n = room = 0; }
             // the game's queue: every entry has four below it; new ones move up, the last one moves down
             void Grow() { room = Math.Max(1024, room * 2); q = (Item*)NativeMemory.AlignedRealloc(q, (nuint)room * 8, 64); }
             [MethodImpl(MethodImplOptions.AggressiveInlining)] void Put(int xz, float f) { if (n == room) Grow(); int i = n++; var q = this.q; while (i > 0) { int u = i - 1 >> 2; if (!(f < q[u].f)) break; q[i] = q[u]; i = u; } q[i].xz = xz; q[i].f = f; }
@@ -170,9 +174,9 @@ namespace GoneToPlaid
 
         static void Run(ref PathFinderJob j, Extra x)
         {
-            j.path.Clear(); j.result.Value = default; var d = desk; if (d == null) { d = desk = new Desk(); lock (desks) desks.Add(d); } int cost; long turn = Interlocked.Increment(ref searches);
+            j.path.Clear(); j.result.Value = default; var d = desk ??= new Desk(); while (Interlocked.CompareExchange(ref d.busy, 1, 0) != 0) Thread.Yield(); if (!d.listed) lock (desks) { d.listed = true; desks.Add(d); } int cost; long turn = Interlocked.Increment(ref searches);
             try { cost = d.Search(ref j, x, out int s); Interlocked.Add(ref steps, s); }
-            catch (Exception e) { Interlocked.Increment(ref failed); MapWork.Fail("a path search", e); cost = -1; }
+            catch (Exception e) { Interlocked.Increment(ref failed); MapWork.Fail("a path search", e); cost = -1; } finally { Volatile.Write(ref d.busy, 0); }
             if (cost < 0) { if (failed == 0) Interlocked.Increment(ref tooLarge); j.path.Clear(); Game(ref j, x, j.path, j.result); return; }
             j.result.Value = new PathFinderJob.ResultData { pathCost = cost };
             if (Compare > 0 && turn % Compare == 0)

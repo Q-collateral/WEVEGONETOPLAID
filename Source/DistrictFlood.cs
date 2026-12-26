@@ -34,7 +34,7 @@ namespace GoneToPlaid
                 || Optimizations.OthersPatch(AccessTools.PropertySetter(typeof(Region), nameof(Region.District)));
             return others;
         }
-        static bool On { get { try { return PlaidMod.Settings.speedDistricts && !OthersPatchIt(); } catch { return false; } } }
+        internal static bool On { get { try { return PlaidMod.Settings.speedDistricts && !OthersPatchIt(); } catch { return false; } } }
 
         static bool Prefix(Region root, Map map, District existingRoom, ref District __result)
         {
@@ -62,6 +62,7 @@ namespace GoneToPlaid
         // the lists of the districts put right after these areas were given to another one
         static void Moved(List<Region> met, List<District> from, District into)
         {
+            for (int i = 0; i < met.Count; i++) BigRooms.Touch(met[i]);
             // the districts they came from, in the order in which each lost its last region
             var last = new Dictionary<District, int>(ReferenceEqualityComparer.Instance as IEqualityComparer<District>);
             for (int i = 0; i < met.Count; i++) if (from[i] != null) last[from[i]] = i;
@@ -70,6 +71,7 @@ namespace GoneToPlaid
             foreach (var kv in order)
             {
                 var old = kv.Key; var final = met[kv.Value]; int edges = 0;
+                if (met.Count <= 12 && regionsOf(old).Count > 2000) { for (int i = 0; i < met.Count; i++) if (ReferenceEquals(from[i], old)) old.RemoveRegion(met[i]); continue; }
                 regionsOf(old).RemoveAll(r =>
                 {
                     // a region of this list that has the new district is one of those moved (nothing else changed any)
@@ -103,6 +105,7 @@ namespace GoneToPlaid
             {
                 int many = 0; for (int g = 0; g < n; g++) { var r = byGroup[start[g]]; if (r.type.AllowsMultipleRegionsPerDistrict()) { many++; continue; } if (start[g + 1] - start[g] != 1) Log.Error("Region type doesn't allow multiple regions per room but there are >1 regions in this group."); var d = District.MakeNew(u.map); r.District = d; u.newDistricts.Add(d); }
                 if (many == 0) return; if (many > 1) Together(u, n);
+                if (Halves(u, n)) return;
                 for (int g = 0; g < n; g++) { var r = byGroup[start[g]]; if (districtOf(r) == null) Whole(u, r); }
             }
             finally { Array.Clear(byGroup, 0, count); }
@@ -110,10 +113,50 @@ namespace GoneToPlaid
         // everything that hangs together with this area: the largest district in it that no other part has taken keeps its name
         static void Whole(RegionAndRoomUpdater u, Region root)
         {
-            var met = new List<Region>(); RegionTraverser.BreadthFirstTraverse(root, (a, b) => b.type == root.type, r => { met.Add(r); return false; }, 9999999, (RegionType)15); walks++; walked += met.Count;
-            District into = null, last = null; int most = -1; foreach (var r in met) { var d = districtOf(r); if (d == null || ReferenceEquals(d, last)) continue; last = d; if (ReferenceEquals(d, into) || u.reusedOldDistricts.Contains(d)) continue; int c = regionsOf(d).Count; if (c > most) { most = c; into = d; } }
+            var met = new List<Region>(); RegionTraverser.BreadthFirstTraverse(root, (a, b) => b.type == root.type, r => { met.Add(r); return false; }, 9999999, (RegionType)15); walks++; walked += met.Count; Give(u, root, met, null);
+        }
+        static void Give(RegionAndRoomUpdater u, Region root, List<Region> met, District not)
+        {
+            District into = null, last = null; int most = -1; foreach (var r in met) { var d = districtOf(r); if (d == null || ReferenceEquals(d, last)) continue; last = d; if (ReferenceEquals(d, into) || ReferenceEquals(d, not) || u.reusedOldDistricts.Contains(d)) continue; int c = regionsOf(d).Count; if (c > most) { most = c; into = d; } }
             if (into == null) { into = District.MakeNew(u.map); u.newDistricts.Add(into); root.District = into; } else u.reusedOldDistricts.Add(into);
             int k = 0; var from = new List<District>(); for (int i = 0; i < met.Count; i++) { ref var d = ref districtOf(met[i]); if (ReferenceEquals(d, into)) continue; from.Add(d); d = into; met[k++] = met[i]; } met.RemoveRange(k, met.Count - k); if (k > 0) Moved(met, from, into);
+        }
+        // Which groups hang together, found out by walking from all of them in turns. A part that is done is a district; the last part that isn't is everything else: the largest district beside it keeps its name and takes what is left of the others.
+        // (After a change every part of a district lies beside a new area: all areas around a changed tile are made anew.)
+        static bool Halves(RegionAndRoomUpdater u, int n)
+        {
+            if (BigRooms.Off || n > 512) return false; int alive = 0; var top = new int[n]; var q = new Queue<Region>[n]; var met = new List<Region>[n]; var of = new Dictionary<Region, int>(ReferenceEqualityComparer.Instance as IEqualityComparer<Region>); int Top(int g) { while (top[g] != g) g = top[g] = top[top[g]]; return g; }
+            for (int g = 0; g < n; g++) { top[g] = g; var r = byGroup[start[g]]; if (districtOf(r) != null || !r.type.AllowsMultipleRegionsPerDistrict()) continue; alive++; q[g] = new Queue<Region>(); met[g] = new List<Region>(); for (int k = start[g]; k < start[g + 1]; k++) { r = byGroup[k]; of[r] = g; q[g].Enqueue(r); met[g].Add(r); } }
+            if (alive == 0) return true; long steps = 0; bool moving = alive > 1; while (moving && alive > 1)
+            {
+                moving = false; for (int g = 0; g < n && alive > 1; g++)
+                {
+                    if (q[g] == null || top[g] != g) continue; moving = true; for (int k = 0; k < 64 && q[g].Count > 0; k++)
+                    {
+                        var r = q[g].Dequeue(); steps++; var links = r.links; for (int l = 0; l < links.Count; l++) for (int j = 0; j < 2; j++)
+                        {
+                            var o = links[l].regions[j]; if (o == null || ReferenceEquals(o, r) || !o.valid || o.type != r.type) continue; if (!of.TryGetValue(o, out int h)) { of[o] = g; q[g].Enqueue(o); met[g].Add(o); continue; }
+                            h = Top(h); int me = Top(g); if (h == me) continue; if (q[h] == null) return false; top[h] = me; foreach (var x in q[h]) q[me].Enqueue(x); met[me].AddRange(met[h]); q[h] = null; met[h] = null; alive--;
+                        }
+                    }
+                    if (q[g].Count == 0) { q[g] = null; alive--; }        // this part is done
+                }
+            }
+            // the part that is left (none, if the last two were done together)
+            int rest = -1; for (int g = 0; g < n; g++) if (top[g] == g && q[g] != null) rest = g; District into = null; List<District> beside = null;
+            if (rest >= 0)
+            {
+                beside = new List<District>(); for (int g = 0; g < n; g++) { if (Top(g) != rest) continue; for (int k = start[g]; k < start[g + 1]; k++) foreach (var l in byGroup[k].links) for (int j = 0; j < 2; j++) { var o = l.regions[j]; if (o == null || !o.valid || o.type != byGroup[k].type) continue; var d = districtOf(o); if (d != null && !beside.Contains(d)) beside.Add(d); } }
+                int most = -1; foreach (var d in beside) if (!u.reusedOldDistricts.Contains(d) && regionsOf(d).Count > most) { most = regionsOf(d).Count; into = d; }
+                if (into == null) { int left = q[rest].Count; q[rest] = null; Whole(u, byGroup[start[rest]]); rest = -1; }
+            }
+            for (int g = 0; g < n; g++) if (g != rest && top[g] == g && met[g] != null && districtOf(byGroup[start[g]]) == null) Give(u, byGroup[start[g]], met[g], into);
+            if (rest >= 0)
+            {
+                u.reusedOldDistricts.Add(into); BigRooms.wholeSaved += regionsOf(into).Count; for (int g = 0; g < n; g++) if (Top(g) == rest && q[rest] != null) for (int k = start[g]; k < start[g + 1]; k++) byGroup[k].District = into;
+                foreach (var d in beside) { if (ReferenceEquals(d, into)) continue; var move = new List<Region>(); foreach (var r in regionsOf(d)) if (!of.TryGetValue(r, out int h) || Top(h) == rest) move.Add(r); var from = new List<District>(move.Count); for (int i = 0; i < move.Count; i++) from.Add(d); for (int i = 0; i < move.Count; i++) districtOf(move[i]) = into; if (move.Count > 0) Moved(move, from, into); }
+            }
+            BigRooms.halves++; BigRooms.halfSteps += steps; return true;
         }
         // all groups beside one and the same area: do they find each other nearby?
         static bool Together(RegionAndRoomUpdater u, int n)
@@ -134,6 +177,13 @@ namespace GoneToPlaid
             for (int g = 0; g < n; g++) if (touch[g]) for (int k = start[g]; k < start[g + 1]; k++) byGroup[k].District = d; u.reusedOldDistricts.Add(d); together++; return true;
         }
 
+        // one more: the game looks through the whole list first to see whether it is there already (it only complains then)
+        [HarmonyPatch(typeof(District), nameof(District.AddRegion))]
+        static class Patch_Add
+        {
+            static bool Prefix(District __instance, Region r) { BigRooms.Touch(r); var l = regionsOf(__instance); if (r == null || l.Count < 64 || !On) return true; l.Add(r); if (r.touchesMapEdge) edgesOf(__instance)++; return false; }
+        }
+
         // one region taken out (a cell of it changed, or every region of the map is made again): found by reference from
         // where the last one was, instead of two walks that open every region
         [HarmonyPatch(typeof(District), nameof(District.RemoveRegion))]
@@ -141,10 +191,12 @@ namespace GoneToPlaid
         {
             static bool Prefix(District __instance, Region r)
             {
-                var l = regionsOf(__instance);
+                BigRooms.TouchAround(r); var l = regionsOf(__instance);
                 if (r == null || l.Count < 64 || !On) return true;
                 int i;
-                try { i = MapGenBulkDespawn.FindRef(l, r); } catch { return true; }
+                // (somebody builds where he built before: the areas there are the newest and lie at the end)
+                i = -1; for (int k = l.Count - 1, stop = Math.Max(0, l.Count - 2048); k >= stop; k--) if (ReferenceEquals(l[k], r)) { i = k; break; }
+                if (i < 0) try { i = MapGenBulkDespawn.FindRef(l, r); } catch { return true; }
                 if (i < 0) return true;      // the game's own complaint
                 l.RemoveAt(i);
                 if (r.touchesMapEdge) edgesOf(__instance)--;

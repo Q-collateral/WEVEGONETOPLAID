@@ -19,6 +19,22 @@ namespace GoneToPlaid
     {
         public static string ReportPath => Path.Combine(Benchmark.Bench.Folder, "CompatReport.txt");
         public static readonly List<string> steppedAside = new List<string>();
+        public static readonly Dictionary<string, (string method, string mods)> why = new Dictionary<string, (string, string)>();     // fix -> the game's method, and the other mods that change it
+
+        // For the list of mods that work together with this one: each mod with the pieces of game code that both change, and the fixes of this mod that it switches off
+        public static string Table()
+        {
+            var by = new Dictionary<string, (HashSet<string> pieces, HashSet<string> off)>(); (HashSet<string> pieces, HashSet<string> off) Of(string mod) { if (!by.TryGetValue(mod, out var x)) by[mod] = x = (new HashSet<string>(), new HashSet<string>()); return x; }
+            foreach (var m in Harmony.GetAllPatchedMethods().ToList())
+            {
+                var info = Harmony.GetPatchInfo(m); if (info == null || !info.Owners.Any(Optimizations.IsMine)) continue;
+                foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)) if (!Optimizations.IsMine(p.owner)) Of(ModOf(p.PatchMethod)).pieces.Add((m.DeclaringType?.Name ?? "?") + "." + m.Name);
+            }
+            foreach (var kv in why) foreach (var mod in kv.Value.mods.Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries)) Of(mod).off.Add(kv.Key + " (" + kv.Value.method + ")");
+            var sb = new StringBuilder("mod\tid\tshared pieces\tfixes switched off\twhich fixes\twhich pieces\n");
+            foreach (var mod in LoadedModManager.RunningModsListForReading) { by.TryGetValue(mod.Name, out var x); by.Remove(mod.Name); sb.AppendLine($"{mod.Name}\t{mod.PackageIdPlayerFacing}\t{x.pieces?.Count ?? 0}\t{x.off?.Count ?? 0}\t{(x.off == null ? "" : string.Join("; ", x.off.OrderBy(q => q)))}\t{(x.pieces == null ? "" : string.Join("; ", x.pieces.OrderBy(q => q)))}"); }
+            foreach (var kv in by) sb.AppendLine($"{kv.Key}\t?\t{kv.Value.pieces.Count}\t{kv.Value.off.Count}\t{string.Join("; ", kv.Value.off)}\t{string.Join("; ", kv.Value.pieces)}"); return sb.ToString();
+        }
         public static int overlaps;
 
         static string ModOf(MethodInfo m)
@@ -71,7 +87,8 @@ namespace GoneToPlaid
                     string what = "";
                     if (theirsMatter && ourStandIns.Count > 0)
                     {
-                        foreach (var p in ourStandIns) { var fix = Outer(p.PatchMethod); if (fix != null && !stepAside.ContainsKey(fix)) stepAside[fix] = name; }
+                        string who = string.Join("; ", info.Prefixes.Where(p => p.PatchMethod.ReturnType == typeof(bool)).Concat(info.Transpilers).Where(p => !Optimizations.IsMine(p.owner)).Select(p => ModOf(p.PatchMethod)).Distinct());
+                        foreach (var p in ourStandIns) { var fix = Outer(p.PatchMethod); if (fix == null) continue; if (!stepAside.ContainsKey(fix)) stepAside[fix] = name; if (!why.TryGetValue(fix.Name, out var w)) why[fix.Name] = ((m.DeclaringType?.Name ?? "?") + "." + m.Name, who); else why[fix.Name] = (w.method, string.Join("; ", (w.mods + "; " + who).Split(new[] { "; " }, StringSplitOptions.RemoveEmptyEntries).Distinct())); }
                         what = " -> " + string.Join(", ", ourStandIns.Select(p => Outer(p.PatchMethod)?.Name ?? "?").Distinct()) + " steps aside";
                     }
                     lines.Add("  " + name + ": " + string.Join(", ", theirs.Distinct()) + what);
@@ -84,18 +101,19 @@ namespace GoneToPlaid
                         var info = Harmony.GetPatchInfo(m);
                         if (info == null) continue;
                         foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers).Where(p => p.owner == mine.Id).ToList())
-                            if (stepAside.ContainsKey(Outer(p.PatchMethod) ?? typeof(object))) { try { mine.Unpatch(m, p.PatchMethod); } catch { } }
+                            if (stepAside.ContainsKey(Outer(p.PatchMethod) ?? typeof(object))) { try { mine.Unpatch(m, p.PatchMethod); } catch (Exception e) { Together.Stuck.Add($"{m.DeclaringType?.Name}.{m.Name}: {(e.InnerException ?? e).Message}"); } }
                     }
                     foreach (var kv in stepAside)
                         if (!steppedAside.Contains(kv.Key.Name))
                         {
                             steppedAside.Add(kv.Key.Name);
-                            Log.Message("[Gone to Plaid] Another mod also changes " + kv.Value + "; this mod's " + kv.Key.Name + " steps aside (see CompatReport.txt).");
+                            Log.Message("[Gone to Plaid] Another mod (" + (why.TryGetValue(kv.Key.Name, out var w) ? w.mods : "?") + ") also changes " + kv.Value + "; this mod's " + kv.Key.Name + " steps aside (see CompatReport.txt).");
                         }
                 }
+                Together.Look(mine);
                 sb.AppendLine("==================== " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " (" + when + "), " + LoadedModManager.RunningModsListForReading.Count + " mods");
                 sb.AppendLine($"  This mod changes {methods} game methods; {overlaps} of them are also changed by other mods" + (steppedAside.Count > 0 ? "; stepped aside: " + string.Join(", ", steppedAside) : "") + ".");
-                foreach (var l in lines) sb.AppendLine(l);
+                sb.Append(Together.Report()); foreach (var l in lines) sb.AppendLine(l);
                 if (lines.Count == 0) sb.AppendLine("  No other mod changes the methods this mod changes.");
                 Directory.CreateDirectory(Benchmark.Bench.Folder);
                 File.WriteAllText(ReportPath, sb.ToString());

@@ -9,8 +9,8 @@ using Verse;
 
 namespace GoneToPlaid
 {
-    // Fewer objects thrown away. Every clean-up of the game's memory stops everything for 15 to 25 ms, and one comes every 18 MB of new objects. The recording of
-    // 24 Dec shows who makes them while the big colony plays: two little helpers alone made 40% of what a tick leaves behind. They are only there to walk over a
+    // Fewer objects thrown away. Every clean-up of the game's memory stops everything for 15 to 25 ms, and one comes every 18 MB of new objects. A recording
+    // shows who makes them while the big colony plays: two little helpers alone made 40% of what a tick leaves behind. They are only there to walk over a
     // rectangle's tiles and over a region's neighbours; here both walks are done without them. The same tiles and neighbours, in the same order.
     public static class LessRubbish
     {
@@ -40,7 +40,7 @@ namespace GoneToPlaid
             [HarmonyPriority(Priority.Last)]
             static bool Prefix(District __instance, ref List<District> __result, bool __runOriginal)
             {
-                if (!__runOriginal || !Wanted || Changed()) return true; var set = __instance.uniqueNeighborsSet; var list = __instance.uniqueNeighbors; var regions = __instance.regions; set.Clear(); list.Clear(); neighbours++; District last = null;
+                if (!__runOriginal || !Wanted || Changed()) return true; if (__instance.regions.Count >= BigRooms.Big && DistrictFlood.On && BigRooms.Neighbours(__instance, out var kept)) { __result = kept; return false; } var set = __instance.uniqueNeighborsSet; var list = __instance.uniqueNeighbors; var regions = __instance.regions; set.Clear(); list.Clear(); neighbours++; District last = null;
                 for (int i = 0; i < regions.Count; i++)
                 {
                     var r = regions[i]; var links = r.links; for (int k = 0; k < links.Count; k++)

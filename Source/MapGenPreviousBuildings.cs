@@ -14,7 +14,7 @@ namespace GoneToPlaid
     // first copy every Building on the map into a List, build the settlement, then keep the buildings that are not in
     // that list:  listerThings.GetThingsOfType<Building>().Where(b => !previous.Contains(b))
     // Rock walls are Buildings, so on a 1000x1000 map the list holds ~500,000 entries, and List.Contains walks it for
-    // every building on the map: ~10^11 comparisons. A dotnet-trace of your generation (19 Dec, 17 min into the
+    // every building on the map: ~10^11 comparisons. A dotnet-trace of making a map (17 min into the
     // abandoned colony) spent 100% of a minute in that one lambda.
     // Here the same question is answered from a HashSet made once from the same list, with the same equality the list
     // uses (Thing.Equals / GetHashCode), so the result is identical.

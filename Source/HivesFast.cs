@@ -17,7 +17,7 @@ namespace GoneToPlaid
     [HarmonyPatch]
     public static class PathNotesLater
     {
-        public static long left; static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
+        public static long left; static bool Prepare() => PlaidMod.Settings.speedMaking;
         static IEnumerable<MethodBase> TargetMethods() => AccessTools.GetDeclaredMethods(typeof(PathFinderMapData)).Where(m => m.Name == nameof(PathFinderMapData.Notify_CellDelta));
         static bool Useless(PathFinderMapData d) { if (d.lastGatherTick >= 0 || Making.Off) return false; left++; return true; }
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, ILGenerator il)
@@ -44,7 +44,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(GenStep_CaveHives), nameof(GenStep_CaveHives.Generate))]
         static class Patch_All
         {
-            static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
+            static bool Prepare() => PlaidMod.Settings.speedMaking;
             static bool Prefix(GenStep_CaveHives __instance, Map __0)
             {
                 var m = __0; if (Making.Off || m.Size.y != 1) return true; if (!Find.Storyteller.difficulty.allowCaveHives || Faction.OfInsects == null) return false; var sw = Stopwatch.StartNew();
@@ -69,7 +69,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(GenStep_CaveHives), nameof(GenStep_CaveHives.TryFindHiveSpawnCell))]
         static class Patch_Find
         {
-            static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
+            static bool Prepare() => PlaidMod.Settings.speedMaking;
             static bool Prefix(GenStep_CaveHives __instance, ref IntVec3 __1, ref bool __result)
             {
                 if (!fast) return true; if (changed.Count > 0) { foreach (int c in changed) if (number.TryGetValue(c, out int i)) Set(i, Good(at[i])); changed.Clear(); }

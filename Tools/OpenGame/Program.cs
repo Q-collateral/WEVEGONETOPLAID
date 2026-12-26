@@ -22,6 +22,8 @@ foreach (var h in md.TypeDefinitions)
     foreach (var f in t.GetFields()) { string n = name + "::" + md.GetString(md.GetFieldDefinition(f).Name); if (wanted.Contains(n)) { found.Add(n); Or(At(TableIndex.Field, f), 7, 6); } }
     foreach (var m in t.GetMethods()) { string n = name + "::" + md.GetString(md.GetMethodDefinition(m).Name); if (wanted.Contains(n)) { found.Add(n); Or(At(TableIndex.MethodDef, m) + 6, 7, 6); } }
 }
-File.WriteAllBytes(args[1], bytes); Console.WriteLine($"{found.Count} of {wanted.Count} names opened, written to {args[1]}");
+Console.WriteLine($"{found.Count} of {wanted.Count} names opened");
 foreach (var n in wanted.Where(x => !found.Contains(x)).OrderBy(x => x)) Console.WriteLine("not found in this version of the game: " + n);
-return found.Count == wanted.Count ? 0 : 2;
+// only a complete copy is put in place; an old one goes away, so that nothing is built with it by mistake
+string to = Path.GetFullPath(args[1]), half = to + ".part"; if (found.Count != wanted.Count) { if (File.Exists(to)) File.Delete(to); Console.WriteLine("STOPPED: nothing was written, because this version of the game is a different one. The mod can't be built for it."); return 2; }
+Directory.CreateDirectory(Path.GetDirectoryName(to)); File.WriteAllBytes(half, bytes); File.Move(half, to, true); Console.WriteLine("written to " + args[1]); return 0;

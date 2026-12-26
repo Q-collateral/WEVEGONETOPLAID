@@ -28,6 +28,8 @@ namespace GoneToPlaid
             public int version = int.MinValue;
             public bool valid, disabled;
             public int opsSinceRebuild, strikes;
+            public HashSet<int> twice;   // numbers that are in the list more than once (or aren't numbers at all): for these few the list is searched as the game does
+            public bool Odd(int id) => id < 0 || twice != null && twice.Contains(id);
         }
 
         static readonly ConditionalWeakTable<List<Thing>, Idx> table = new ConditionalWeakTable<List<Thing>, Idx>();
@@ -36,12 +38,13 @@ namespace GoneToPlaid
         static readonly ConditionalWeakTable<ListerThings, Set> byLister = new ConditionalWeakTable<ListerThings, Set>();
         static readonly AccessTools.FieldRef<List<Thing>, int> versionOf = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         [ThreadStatic] static ListerThings currentLister;
-        public static long removed, misses, rebuilds, appends, disabledLists;
+        public static long removed, misses, rebuilds, appends, disabledLists, oddOnes; static string givenUp = "";
+        static void GiveUp(List<Thing> l, Idx x, string why) { x.disabled = true; x.pos = null; x.valid = false; x.twice = null; disabledLists++; if (givenUp.Length < 600) givenUp += $"; {l.Count:N0} things, the last {(l.Count > 0 ? l[l.Count - 1]?.def?.defName : "")}: {why}"; }
 
         static bool On => PlaidMod.Settings?.speedListIndex ?? true;
 
         public static string Summary() => removed == 0 && rebuilds == 0 ? "not used yet"
-            : $"{removed:N0} removals went straight to the thing, {rebuilds:N0} index builds, {appends:N0} adds followed" + (disabledLists > 0 ? $", {disabledLists} lists left to the search" : "");
+            : $"{removed:N0} removals went straight to the thing, {rebuilds:N0} index builds, {appends:N0} adds followed" + (disabledLists > 0 ? $", {disabledLists} lists left to the search ({givenUp.TrimStart(';', ' ')})" : "") + (oddOnes > 0 ? $", {oddOnes:N0} searched for because they are there twice" : "");
 
         // what the indexes hold now (for the benchmark's memory report)
         public static (int lists, long entries, long bytes) Memory()
@@ -63,14 +66,14 @@ namespace GoneToPlaid
             {
                 if (idx.valid && idx.opsSinceRebuild < 8 && ++idx.strikes > 20)
                 {
-                    idx.disabled = true; idx.pos = null; disabledLists++;
+                    GiveUp(list, idx, "changed by others all the time");
                     return false;
                 }
                 if (!Rebuild(list, idx)) return false;
                 Register(list, idx);
             }
             int id = t.thingIDNumber;
-            if (id < 0) return false;
+            if (idx.Odd(id)) { var sp = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list); int at = -1; for (int k = 0; k < sp.Length && at < 0; k++) if (ReferenceEquals(sp[k], t)) at = k; oddOnes++; if (at < 0) return true; int end = list.Count - 1; var last0 = list[end]; list[at] = last0; list.RemoveAt(end); if (at != end && !idx.Odd(last0.thingIDNumber)) idx.pos.Set(last0.thingIDNumber, at); idx.version = versionOf(list); idx.opsSinceRebuild++; return true; }
             if (!idx.pos.TryGet(id, out int i)) { misses++; idx.opsSinceRebuild++; return true; }   // nothing with its ID: not in the list
             if (i >= list.Count || !ReferenceEquals(list[i], t))
             {
@@ -83,7 +86,7 @@ namespace GoneToPlaid
             list[i] = moved;          // the game's swap-remove
             list.RemoveAt(last);
             idx.pos.Remove(id);
-            if (i != last) idx.pos.Set(moved.thingIDNumber, i);
+            if (i != last && !idx.Odd(moved.thingIDNumber)) idx.pos.Set(moved.thingIDNumber, i);
             idx.version = versionOf(list);
             idx.opsSinceRebuild++;
             removed++;
@@ -95,7 +98,7 @@ namespace GoneToPlaid
         public static long together;
         internal static bool TryRemoveAll(List<Thing> list, HashSet<Thing> gone)
         {
-            if (!On || list.Count < MinSize || gone.Count > list.Count / 16) return false; foreach (var t in gone) if (t.Spawned || t.thingIDNumber < 0) return false; var idx = table.GetValue(list, _ => new Idx()); if (idx.disabled) return false;
+            if (!On || list.Count < MinSize || gone.Count > list.Count / 16) return false; foreach (var t in gone) if (t.Spawned) return false; var idx = table.GetValue(list, _ => new Idx()); if (idx.disabled) return false;
             if (!idx.valid || idx.version != versionOf(list)) { if (!Rebuild(list, idx)) return false; } foreach (var t in gone) if (!TryRemoveSwap(list, t)) return false; together += gone.Count; return true;
         }
 
@@ -104,20 +107,44 @@ namespace GoneToPlaid
         // after a map was made: lists given up while it was made get another chance
         internal static void Again() { foreach (var kv in table) { var x = kv.Value; if (x.disabled) { x.disabled = false; x.valid = false; } x.strikes = 0; } }
 
+        // Long lists are gone through by all cores. The numbers of the things lie in the things themselves, all over the memory, so the next ones are asked for ahead. False: something odd is in the list, the slow way finds out what.
+        const int Long = 1 << 18; static readonly AccessTools.FieldRef<List<Thing>, Thing[]> itemsOf = AccessTools.FieldRefAccess<List<Thing>, Thing[]>("_items"); public static long together2; public static double msTogether;
+        internal static unsafe bool Fill(List<Thing> list, ref IntPosMap d)
+        {
+            int n = list.Count; if (n < Long || Benchmark.PawnStates.Every && false) return false; var a = itemsOf(list); long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); int highest = 0; var gate = new object();
+            // the highest number there can be is known from the game (what the next thing gets); only without a game it is looked for
+            int next = Current.Game?.uniqueIDsManager?.nextThingID ?? 0; if (d != null && d.Direct && d.Fits(next)) highest = next; else if (next >= n) highest = next; else WorkScheduler.For(n, 1 << 15, (from, to) => { int h = 0; for (int i = from; i < to; i++) { if (i + 24 < to) Near(a[i + 24]); var x = a[i]; if (x != null && x.thingIDNumber > h) h = x.thingIDNumber; } lock (gate) if (h > highest) highest = h; });
+            if (d == null || d.Capacity < n || d.Direct && !d.Fits(highest)) d = new IntPosMap(n + n / 4, highest); else d.Clear(); var m = d; int odd = 0;
+            WorkScheduler.For(n, 1 << 15, (from, to) => { int bad = 0; for (int i = from; i < to; i++) { if (i + 24 < to) Near(a[i + 24]); var x = a[i]; if (x == null || x.thingIDNumber < 0 || !m.Put(x.thingIDNumber, i)) bad++; } if (bad > 0) System.Threading.Interlocked.Add(ref odd, bad); });
+            if (odd > 0 || d.Direct && d.Taken() != n) { d.Clear(); return false; } d.Counted(n); together2++; msTogether += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; return true;
+        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)] static unsafe void Near(Thing t) { if (t != null && System.Runtime.Intrinsics.X86.Sse.IsSupported) System.Runtime.Intrinsics.X86.Sse.Prefetch0((byte*)*(void**)Unsafe.AsPointer(ref t) + 32); }
+
+        // When a map is ready its long lists are written down at once. It used to happen in the first tick, when the first thing went: about 20 lists with up to 28 million things each, on one core, and the 2.3 GB for them often set off a clean-up of the whole memory in the middle of it.
+        const int Ahead = 1 << 19; static string ready = ""; public static string Ready() => ready;
+        public static void Prepare(ListerThings lister)
+        {
+            if (!On || lister == null) return; long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); int n = 0; long things = 0; var before = currentLister; currentLister = lister;
+            try { foreach (var l in lister.listsByDef.Values) One(l); if (lister.listsByGroup != null) foreach (var l in lister.listsByGroup) One(l); } finally { currentLister = before; }
+            void One(List<Thing> l) { if (l == null || l.Count < Ahead) return; var x = table.GetValue(l, _ => new Idx()); if (x.disabled || x.valid && x.version == versionOf(l)) { if (x.valid) Register(l, x); return; } if (Rebuild(l, x)) { Register(l, x); n++; things += l.Count; } }
+            if (n > 0) { ready = $"long lists written down before the first tick: {n} with {things:N0} things in {(System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0} ms, all indexes {Memory().bytes >> 20:N0} MB"; Log.Message("[Gone to Plaid] " + ready + "."); }
+        }
+        [HarmonyPatch(typeof(Map), nameof(Map.FinalizeInit))]
+        static class Patch_MapReady { static bool Prepare() => PlaidMod.Settings.speedListIndex; [HarmonyPriority(Priority.Last)] static void Postfix(Map __instance) { try { ListIndex.Prepare(__instance.listerThings); OneMove.Prepare(__instance); } catch (Exception e) { Log.Warning("[Gone to Plaid] The long lists couldn't be written down ahead: " + e.Message); } } }
+
         static bool Rebuild(List<Thing> list, Idx idx)
         {
+            if (Fill(list, ref idx.pos)) { idx.twice = null; idx.version = versionOf(list); idx.valid = true; idx.opsSinceRebuild = 0; rebuilds++; return true; }
             var d = idx.pos;
-            if (d == null || d.Capacity < list.Count) idx.pos = d = new IntPosMap(list.Count + list.Count / 4);
+            if (d == null || d.Capacity < list.Count) { int highest = 0; for (int i = 0; i < list.Count; i++) { var x = list[i]; if (x != null && x.thingIDNumber > highest) highest = x.thingIDNumber; } idx.pos = d = new IntPosMap(list.Count + list.Count / 4, highest); }
             else d.Clear();
+            idx.twice = null;
             for (int i = 0; i < list.Count; i++)
             {
                 var x = list[i];
-                if (x == null || x.thingIDNumber < 0 || !d.TryAdd(x.thingIDNumber, i))
-                {
-                    // the same thing (or ID) twice, a null or a thing without an ID: IndexOf's "first one" can't be kept by a map of positions
-                    idx.disabled = true; idx.pos = null; idx.valid = false; disabledLists++;
-                    return false;
-                }
+                if (x == null) { GiveUp(list, idx, "holds nothing in one place"); return false; }
+                if (x.thingIDNumber >= 0 && d.TryAdd(x.thingIDNumber, i)) continue;
+                (idx.twice ??= new HashSet<int>()).Add(x.thingIDNumber); if (idx.twice.Count > 4096) { GiveUp(list, idx, "too many are there twice"); return false; }
             }
             idx.version = versionOf(list);
             idx.valid = true;
@@ -156,7 +183,7 @@ namespace GoneToPlaid
                 if (v == idx.version + 1 && n > 0 && ReferenceEquals(list[n - 1], t))
                 {
                     if (t.thingIDNumber >= 0 && idx.pos.TryAdd(t.thingIDNumber, n - 1)) { idx.version = v; appends++; }
-                    else { idx.disabled = true; idx.pos = null; idx.valid = false; disabledLists++; }
+                    else { (idx.twice ??= new HashSet<int>()).Add(t.thingIDNumber); if (idx.twice.Count > 4096) GiveUp(list, idx, "too many are there twice"); else { idx.version = v; appends++; } }
                 }
                 else idx.valid = false;                             // changed some other way: rebuild when next needed
             }
@@ -177,19 +204,32 @@ namespace GoneToPlaid
         }
     }
 
-    // A small map from thing IDs (0 and up) to positions: two int arrays with linear probing, about a third of the
-    // memory of a Dictionary<Thing, int> for the same things.
+    // A small map from thing IDs (0 and up) to positions. The game counts its things up, so on a map just made nearly every number up to the highest is taken: then one array with a place for each number is enough, 4 bytes for each
+    // (112 MB instead of 268 or 537 for one list of a 7000 x 7000 map, and nothing to search). Where the numbers lie far apart: two int arrays with linear probing, about a third of the memory of a Dictionary<Thing, int>.
     internal sealed class IntPosMap
     {
-        int[] keys, vals; int count, mask;
+        int[] keys, vals; int count, mask; int[] direct;      // direct: position + 1, 0 = not there
         public int Count => count;
-        public int Capacity => (int)((mask + 1) * 0.7);
-        public long Bytes => (keys.Length + vals.Length) * 4L;
+        public int Capacity => direct != null ? int.MaxValue : (int)((mask + 1) * 0.7);
+        public long Bytes => direct != null ? direct.Length * 4L : (keys.Length + vals.Length) * 4L;
+        public bool Direct => direct != null;
+        public bool Fits(int highest) => direct != null && highest < direct.Length;
+        // from several cores at once, each number once; afterwards how many there are (Counted). False: the number is there already
+        public bool Put(int k, int v)
+        {
+            if (direct != null) { if ((uint)k >= (uint)direct.Length) return false; direct[k] = v + 1; return true; }      // (whether a number was there twice is seen afterwards: then fewer places are taken than things were put in)
+            for (int i = Home(k, mask); ; i = (i + 1) & mask) { int was = keys[i]; if (was == -1) was = System.Threading.Interlocked.CompareExchange(ref keys[i], k, -1); if (was == -1) { vals[i] = v; return true; } if (was == k) return false; }
+        }
+        public void Counted(int n) => count = n;
+        public long Taken() { long all = 0; var d = direct; WorkScheduler.For(d.Length, 1 << 18, (from, to) => { long n = 0; int i = from; if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated) { ref int r = ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(d); for (; i + 8 <= to; i += 8) n += 8 - System.Numerics.BitOperations.PopCount(System.Runtime.Intrinsics.Vector256.ExtractMostSignificantBits(System.Runtime.Intrinsics.Vector256.Equals(System.Runtime.Intrinsics.Vector256.LoadUnsafe(ref r, (nuint)i), System.Runtime.Intrinsics.Vector256<int>.Zero))); } for (; i < to; i++) if (d[i] != 0) n++; System.Threading.Interlocked.Add(ref all, n); }); return all; }
         public IntPosMap(int expected) { Init(expected); }
+        // highest: the highest number there is now
+        public IntPosMap(int expected, int highest) { if (expected >= 4096 && highest < 2147000000 && Worth(highest, Size(expected))) { direct = new int[highest + highest / 16 + 1024]; keys = vals = Array.Empty<int>(); } else Init(expected); }
+        static bool Worth(long highest, long size) => highest <= size * 3 / 2;
+        static long Size(int expected) { long size = 16; while (size * 0.7 < expected + 1) size <<= 1; return size; }
         void Init(int expected)
         {
-            int size = 16;
-            while (size * 0.7 < expected + 1) size <<= 1;
+            int size = (int)Size(expected);
             keys = new int[size]; vals = new int[size]; mask = size - 1; count = 0;
             Array.Fill(keys, -1);
         }
@@ -201,6 +241,7 @@ namespace GoneToPlaid
         }
         public bool TryGet(int k, out int v)
         {
+            if (direct != null) { v = (uint)k < (uint)direct.Length ? direct[k] - 1 : -1; if (v >= 0) return true; v = 0; return false; }
             int i = Slot(k);
             if (keys[i] == k) { v = vals[i]; return true; }
             v = 0; return false;
@@ -208,6 +249,7 @@ namespace GoneToPlaid
         public bool TryAdd(int k, int v)
         {
             if (k < 0) return false;
+            if (direct != null) { if (k >= direct.Length && !Longer(k)) return TryAdd(k, v); if (direct[k] != 0) return false; direct[k] = v + 1; count++; return true; }
             int i = Slot(k);
             if (keys[i] == k) return false;
             if (count + 1 > (mask + 1) * 0.7) { Grow(); i = Slot(k); }
@@ -217,6 +259,7 @@ namespace GoneToPlaid
         public void Set(int k, int v)
         {
             if (k < 0) return;
+            if (direct != null) { if (k >= direct.Length && !Longer(k)) { Set(k, v); return; } if (direct[k] == 0) count++; direct[k] = v + 1; return; }
             int i = Slot(k);
             if (keys[i] == k) { vals[i] = v; return; }
             if (count + 1 > (mask + 1) * 0.7) { Grow(); i = Slot(k); }
@@ -225,6 +268,7 @@ namespace GoneToPlaid
         public bool Remove(int k)
         {
             if (k < 0) return false;
+            if (direct != null) { if (k >= direct.Length || direct[k] == 0) return false; direct[k] = 0; count--; return true; }
             int i = Slot(k);
             if (keys[i] != k) return false;
             // backward-shift deletion: no tombstones, probes stay short
@@ -241,7 +285,13 @@ namespace GoneToPlaid
             keys[i] = -1; count--;
             return true;
         }
-        public void Clear() { Array.Fill(keys, -1); count = 0; }
+        public void Clear() { if (direct != null) Array.Clear(direct); else Array.Fill(keys, -1); count = 0; }
+        // a number beyond the end: a longer array, or, when they lie too far apart by now, the other kind. False: the other kind
+        bool Longer(int k)
+        {
+            if (Worth(k, Size(count + count / 4 + 4096))) { long n = Math.Min(k + (long)k / 16 + 1024, 2147000000); Array.Resize(ref direct, (int)n); return true; }
+            var d = direct; direct = null; Init(count + count / 4 + 16); for (int i = 0; i < d.Length; i++) if (d[i] != 0) TryAdd(i, d[i] - 1); return false;
+        }
         void Grow()
         {
             var ok = keys; var ov = vals;

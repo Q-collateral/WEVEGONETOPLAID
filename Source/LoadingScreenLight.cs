@@ -12,7 +12,7 @@ namespace GoneToPlaid
     /// 18 GB of garbage in 19 minutes (13 GB of it text), and the generation thread has to stop for every collection of
     /// it. The screen also leaked: every frame adds the mouse-over areas of that list to the game's mouse-over sound list,
     /// which is only emptied by the normal frame update the game skips during loading (it grew to a 512 MB array).
-    /// While a map is being generated behind the loading screen, the screen is drawn at most 30 times a second (the game draws it as fast as your monitor refreshes) and the
+    /// While a map is being generated behind the loading screen, the screen is drawn at most 30 times a second (the game draws it as fast as the monitor refreshes) and the
     /// mouse-over list is emptied each frame. Everything goes back to normal when the loading screen goes away.
     /// </summary>
     internal static class LoadingScreenLight

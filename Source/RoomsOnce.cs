@@ -19,7 +19,7 @@ namespace GoneToPlaid
     {
         static Map map; static bool ready; static readonly List<CompSpawnerHives> hives = new List<CompSpawnerHives>(); static readonly List<Building_Bed> beds = new List<Building_Bed>(); static int upTo = -1;
         public static long whole, changes, hivesLater, bedsLater, compared, wrong; public static double wholeMs, changesMs, laterMs; public static string firstWrong = "";
-        static bool Wanted => PlaidMod.Settings.speedLoadPieces; static bool Now(Map m) => map != null && !ready && ReferenceEquals(m, map);
+        static bool Wanted => (PlaidMod.Settings.speedLoadPieces || PlaidMod.Settings.speedMaking); static bool Now(Map m) => map != null && !ready && ReferenceEquals(m, map);
         public static void Zero() { whole = changes = hivesLater = bedsLater = compared = wrong = 0; wholeMs = changesMs = laterMs = 0; firstWrong = ""; }
         internal static void Begin(Map m) { Clear(); if (!Making.Off) map = m; } internal static void Clear() { map = null; ready = false; hives.Clear(); beds.Clear(); upTo = -1; }
         public static string Report() => $"areas and rooms: worked out for the whole map {whole} times ({wholeMs:0} ms), only what changed {changes} times ({changesMs:0} ms); told when the map was ready: {hivesLater} hives, {bedsLater} beds ({laterMs:0} ms){(compared == 0 ? "" : $"; compared with the whole map worked out again: {compared:N0} tiles, wrong {wrong}{firstWrong}")}";

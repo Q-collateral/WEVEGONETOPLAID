@@ -39,8 +39,10 @@ namespace GoneToPlaid
         static readonly Dictionary<Type, MethodInfo> clearOf = new Dictionary<Type, MethodInfo>();
         const BindingFlags SF = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+        static readonly FieldInfo siege = AccessTools.Field(typeof(SiegeBlueprintPlacer), "faction");
         static readonly (string type, string field)[] Known =
         {
+            ("Verse.GizmoGridDrawer", "objList"),      // the buttons of who was selected last
                         ("Verse.AI.WanderUtility", "candidateBuildingsInRandomOrder"),      // (emptied by the game itself before each use; kept a whole 7000 x 7000 map, and two of 16 in round 50)
 ("RimWorld.MeditationFocusTypeAvailabilityCache", "pawnCanUseMeditationTypeCached"),
             ("RimWorld.GravshipUtility", "tmpMapToGravship"),
@@ -155,8 +157,8 @@ namespace GoneToPlaid
         // and once more when the main menu has been there for a moment: the last pictures of the old game (portraits, lists under the mouse) are taken after it ended
         static int again; internal static void AtMenu() { if (again > 0 && Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting && --again == 0 && !keep) try { ForgetGame(); ForgetOldGames.ForgetAll(); } catch { } }
         public static void ForgetGame()
-        {
-            PeopleList.Forget(); MapChanges.Forget(); OpenRoofNumbers.Forget(); FireMarks.Forget(); RegionItems.Forget(); StyleTiles.Forget(); RestingParts.Forget(); PawnTick.Forget(); SaveThings.Forget(); LessRubbish.Forget(); RegionDanger.Forget(); CarriedThings.Forget(); FleeFrom.End(); Wealth.Forget(); PlayWindow.End(); IngredientKinds.Forget(); DoorGraph.Forget(); StorageBits.Forget(); KeptLookups.Forget(); Mine(); LoaderRoom();
+        { MapPieces.Forget(); FarSounds.Forget(); BodiesCarried.Forget(); WhoRemembers.Forget(); LeaveInTurns.Forget(); PeopleKnown.Forget(); ReuseKnown.Forget(); PawnsListed.Forget();
+            PeopleList.Forget(); MapChanges.Forget(); OpenRoofNumbers.Forget(); FireMarks.Forget(); RegionItems.Forget(); StyleTiles.Forget(); RestingParts.Forget(); PawnTick.Forget(); Ahead.Forget(); Pockets.Forget(); SaveThings.Forget(); LessRubbish.Forget(); RegionDanger.Forget(); CarriedThings.Forget(); FleeFrom.End(); Wealth.Forget(); PlayWindow.End(); IngredientKinds.Forget(); DoorGraph.Forget(); StorageBits.Forget(); KeptLookups.Forget(); Mine(); LoaderRoom();
             Resolve();
             games++;
             foreach (var f in fields) { try { Empty(f.GetValue(null)); } catch { } }
@@ -178,6 +180,8 @@ namespace GoneToPlaid
             try { ForgetQuestNodes(); } catch { }
             // the planet layer under the mouse, kept for the next frame's lookup: the old world's whole surface (260 MB)
             try { if (worldLayer?.GetValue(null) != null) { worldLayer.SetValue(null, null); entries++; } } catch { }
+            // who laid siege last (set anew before every siege): its leader stood on the old map, and 10.8 GB of a 7000 x 7000 map stayed at the main menu after a raid (night run of 26 December)
+            try { if (siege?.GetValue(null) != null) { siege.SetValue(null, null); entries++; } } catch { }
             // the portraits, with the people they show
             try { PortraitsCache.Clear(); } catch { }
             // what is still held anywhere else

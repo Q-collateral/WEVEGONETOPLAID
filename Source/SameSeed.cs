@@ -49,4 +49,17 @@ namespace GoneToPlaid
             static Exception Finalizer(Exception __exception) { var g = gone; var l = from; gone = null; from = null; if (l != null) { arms += l.Count; taken += g.Count; l.RemoveAll(g.Contains); } return __exception; }
         }
     }
+
+    // Somebody without a nickname is shown by his first or his last name. Which one it is comes from the same function of .NET, so after every start of the game half of these people were called by their other name, and as names mustn't come up twice, new people got other names too.
+    // Here it is decided by the letters of the name alone.
+    [HarmonyPatch(typeof(NameTriple), nameof(NameTriple.Nick), MethodType.Getter)]
+    static class SameName
+    {
+        static readonly AccessTools.FieldRef<NameTriple, string> nick = AccessTools.FieldRefAccess<NameTriple, string>("nickInt");
+        static bool Prefix(NameTriple __instance, ref string __result)
+        {
+            string n = nick(__instance); if (!string.IsNullOrEmpty(n)) { __result = n; return false; } string f = __instance.First, l = __instance.Last; if (l == "") { __result = f; return false; } if (f == "") { __result = l; return false; }
+            uint h = 2166136261; foreach (char c in f) h = (h ^ c) * 16777619; h = (h ^ 32) * 16777619; foreach (char c in l) h = (h ^ c) * 16777619; h ^= h >> 15; __result = (h & 1) != 0 ? f : l; return false;
+        }
+    }
 }

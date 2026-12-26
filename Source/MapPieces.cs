@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -33,7 +34,7 @@ namespace GoneToPlaid
         public static int Near = 750, Keep = 900, Settled = 5000, Unseen = 30000; const double AheadMs = 1.5;
         static readonly AccessTools.FieldRef<MapDrawer, Section[,]> Sections = AccessTools.FieldRefAccess<MapDrawer, Section[,]>("sections");
         static readonly AccessTools.FieldRef<MapDrawer, Map> MapOf = AccessTools.FieldRefAccess<MapDrawer, Map>("map");
-        static readonly AccessTools.FieldRef<Section, List<SectionLayer>> Layers = AccessTools.FieldRefAccess<Section, List<SectionLayer>>("layers");
+        static readonly AccessTools.FieldRef<Section, List<SectionLayer>> LayersIn = AccessTools.FieldRefAccess<Section, List<SectionLayer>>("layers"); static readonly AccessTools.FieldRef<Section, List<SectionLayer_Dynamic>> MovingIn = AccessTools.FieldRefAccess<Section, List<SectionLayer_Dynamic>>("dynamic");
         static readonly AccessTools.FieldRef<Section, bool> AnyDirty = AccessTools.FieldRefAccess<Section, bool>("anyLayerDirty");
         static readonly AccessTools.FieldRef<Section, CellRect> Bounds = AccessTools.FieldRefAccess<Section, CellRect>("bounds"); static readonly AccessTools.FieldRef<SectionLayer_Things, CellRect> Reaches = AccessTools.FieldRefAccess<SectionLayer_Things, CellRect>("bounds"); const int Over = 4;      // tiles a thing of a square not made yet may hang over its edge
         static readonly Func<MapDrawer, CellRect> View = AccessTools.MethodDelegate<Func<MapDrawer, CellRect>>(AccessTools.PropertyGetter(typeof(MapDrawer), "ViewRect"));
@@ -51,7 +52,7 @@ namespace GoneToPlaid
         static readonly ConditionalWeakTable<MapDrawer, Of> all = new ConditionalWeakTable<MapDrawer, Of>(); static readonly HashSet<Type> shared = new HashSet<Type>(); static bool looked;
         public static bool OnDemand => MapWork.Has(MapWork.Pieces) && PlaidMod.Settings.speedMapPieces; public static bool LetGo => MapWork.Has(MapWork.PieceMemory) && PlaidMod.Settings.speedMapPieceMemory;
         public static bool Check; public static long compared, wrong; public static long later, now, ahead, past, again, dropped, small, jumps, notReady; public static double nowMs, worstMs, aheadMs, smallMs; public static int worstOf, most; static string problem = "";
-        public static void Zero() { later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
+        public static void Zero() { unneeded = asked = stays = empty = filled = asksSaved = missed = later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
         static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1e3 / Stopwatch.Frequency;
 
         static Of Get(MapDrawer d)
@@ -62,17 +63,106 @@ namespace GoneToPlaid
             all.Add(d, o); looked = false; return o;
         }
 
+        // ---------------- a square far from any view has no layers yet ----------------
+        // The game gives every square its (up to 24) layers when the map is ready, each by asking the runtime for one by its type: 2.4 GB of new objects on a 7000 x 7000 map with its 170,000 squares, and 24 s of clean-ups. Here a square is only its place
+        // until it comes near the view (or somebody asks for one of its layers); then the game's own constructor is run on it. A square let go of keeps its layers without pictures (one of them owns a material of the engine, and a new one each time would pile up).
+        static readonly List<SectionLayer> None = new List<SectionLayer>(0); static readonly List<SectionLayer_Dynamic> NoneMoving = new List<SectionLayer_Dynamic>(0); public static long empty, filled, asksSaved, missed; static Action<Section, IntVec3, Map> build;
+        static readonly AccessTools.FieldRef<Section, Map> MapIn = AccessTools.FieldRefAccess<Section, Map>("map");
+        public static bool Bare(Section s) => ReferenceEquals(LayersIn(s), None);
+        internal static Section New(IntVec3 at, Map map)
+        {
+            if (!OnDemand) return new Section(at, map); if (build == null) { var m = new System.Reflection.Emit.DynamicMethod("plaid_section_again", typeof(void), new[] { typeof(Section), typeof(IntVec3), typeof(Map) }, typeof(MapPieces).Module, true); var g = m.GetILGenerator(); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_0); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_1); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_2); g.Emit(System.Reflection.Emit.OpCodes.Call, AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) })); g.Emit(System.Reflection.Emit.OpCodes.Ret); build = (Action<Section, IntVec3, Map>)m.CreateDelegate(typeof(Action<Section, IntVec3, Map>)); }
+            var s = (Section)RuntimeHelpers.GetUninitializedObject(typeof(Section)); s.botLeft = at * Section.Size; MapIn(s) = map; Empty(s); empty++; return s;
+        }
+        static void Empty(Section s) { LayersIn(s) = None; MovingIn(s) = NoneMoving; Bounds(s) = s.CellRect; AnyDirty(s) = true; }
+        static void Fill(Section s)
+        {
+            ulong f = s.dirtyFlags; build(s, new IntVec3(s.botLeft.x / Section.Size, 0, s.botLeft.z / Section.Size), s.map); s.dirtyFlags = f; filled++; Marked(s);
+        }
+        static void Marked(Section s) { Bounds(s) = s.CellRect; bool any = false; foreach (var l in LayersIn(s)) { if (l is SectionLayer_Things t && Reaches(t) == default(CellRect)) Reaches(t) = s.CellRect; if (l.Visible) { l.Dirty = true; any = true; } } if (any) AnyDirty(s) = true; }
+        public static List<SectionLayer> Layers(Section s) { var l = LayersIn(s); if (!ReferenceEquals(l, None)) return l; Fill(s); return LayersIn(s); }
+        [HarmonyPatch]
+        static class Patch_Layers
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static IEnumerable<MethodBase> TargetMethods() { foreach (var n in new[] { nameof(Section.DrawSection), nameof(Section.GetLayer), nameof(Section.RegenerateAllLayers), "RegenerateDirtyLayers", nameof(Section.TryUpdate) }) yield return AccessTools.Method(typeof(Section), n); }
+            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) { var f = AccessTools.Field(typeof(Section), "layers"); var m = AccessTools.Method(typeof(MapPieces), nameof(Layers)); foreach (var c in code) { if (c.opcode == System.Reflection.Emit.OpCodes.Ldfld && Equals(c.operand, f)) { c.opcode = System.Reflection.Emit.OpCodes.Call; c.operand = m; } yield return c; } }
+        }
+
+        // ---------------- only the squares where something changed ----------------
+        // Each picture the game asks every square of the map (twice) whether something changed in it: 314,000 questions a picture on a 7000 x 7000 map, 7.6 ms, because each square is an object of its own somewhere in memory.
+        // Here "something changed" is one bit for each square, and the place of the bit is the place of the square: 21 KB for all 169,744 of them. Whoever marks a square sets its bit; each picture the whole map is gone through, 256 squares
+        // at a time, and only the squares with a bit are asked, in the game's order. A bit goes out when its square is asked, and comes on again if it wasn't made anew after all (Unhurried), so none can be forgotten.
+        sealed class Changes { public MapDrawer d; public int w, h; public ulong[] bits; }
+        static readonly ConditionalWeakTable<MapDrawer, Changes> changedOf = new ConditionalWeakTable<MapDrawer, Changes>(); static Changes last;
+        public static void Forget() { last = null; }
+        static Changes ChangesOf(MapDrawer d)
+        {
+            var c = last; if (c != null && ReferenceEquals(c.d, d)) return c; var all = Sections(d); if (all == null) return null; c = changedOf.GetValue(d, x => { int w = all.GetLength(0), h = all.GetLength(1); return new Changes { d = x, w = w, h = h, bits = new ulong[((w * h + 63) >> 6) + Vector<ulong>.Count] }; });
+            return last = c;
+        }
+        static void On(Changes c, Section s) { int i = s.botLeft.x / Section.Size * c.h + s.botLeft.z / Section.Size; ulong b = 1UL << (i & 63); ref ulong at = ref c.bits[i >> 6]; if ((System.Threading.Volatile.Read(ref at) & b) == 0) System.Threading.Interlocked.Or(ref at, b); }
+        // (the mark first, then the bit: whoever goes through the bits puts the bit out first and then looks at the mark, so a change from another thread is seen now or in the next picture)
+        // (a square without layers is made as a whole when it comes into view: nothing has to be remembered for it. In a blizzard that is nearly every mark: thousands of far squares in every picture)
+        internal static void Flag(Section s, ulong f) { if (Bare(s)) { s.dirtyFlags = 0; unneeded++; return; } s.dirtyFlags = f; if (f != 0 && s.map?.mapDrawer is MapDrawer d && ChangesOf(d) is Changes c) On(c, s); }
+        [HarmonyPatch]
+        static class Patch_Flags
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static IEnumerable<MethodBase> TargetMethods() { yield return AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.MapMeshDirty), new[] { typeof(IntVec3), typeof(ulong), typeof(bool), typeof(bool) }); yield return AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.WholeMapChanged)); }
+            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) { var f = AccessTools.Field(typeof(Section), nameof(Section.dirtyFlags)); int n = 0; foreach (var c in code) { if (c.opcode == System.Reflection.Emit.OpCodes.Stfld && Equals(c.operand, f)) { c.opcode = System.Reflection.Emit.OpCodes.Call; c.operand = AccessTools.Method(typeof(MapPieces), nameof(Flag)); n++; } yield return c; } if (n == 0) flagged = false; }
+        }
+        static bool flagged = true;
+        internal static bool OnlyChanged(MapDrawer d)
+        {
+            if (!OnDemand || problem != "" || !flagged) return false; var all = Sections(d); if (all == null) return true; var c = ChangesOf(d); if (c == null) return false; var view = View(d); int h = c.h; var bits = c.bits;
+            // The game itself marks squares in two places only, both set the bit. For code of another mod that writes the mark by itself the squares in view are asked directly as well: a few dozen, and only what is seen matters
+            int x0 = Math.Max(0, view.minX) / Section.Size, x1 = Math.Min(c.w - 1, view.maxX / Section.Size), z0 = Math.Max(0, view.minZ) / Section.Size, z1 = Math.Min(h - 1, view.maxZ / Section.Size);
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) { var s = all[x, z]; if (s != null && s.dirtyFlags != 0 && (bits[(x * h + z) >> 6] >> ((x * h + z) & 63) & 1) == 0) { On(c, s); missed++; } }
+            int n = bits.Length - Vector<ulong>.Count; asksSaved += c.w * (long)h * 2;
+            for (int w = Next(bits, 0, n); w < n; w = Next(bits, w + 1, n))
+            {
+                ulong left = System.Threading.Interlocked.And(ref bits[w], 0UL);
+                for (; left != 0; left &= left - 1)
+                {
+                    int i = w << 6 | BitOperations.TrailingZeroCount(left); var s = all[i / h, i % h]; asked++; if (s == null || s.dirtyFlags == 0) continue; if (Bare(s) && !s.CellRect.Overlaps(view)) { s.dirtyFlags = 0; continue; } s.TryUpdate(view);
+                    // Not made anew after all (left for a later picture at top speed, see Unhurried): it is asked again in the next one. Until 26 December such a square fell off the list, and a wall that had just been finished couldn't be seen for up to 1,200 pictures
+                    if (s.dirtyFlags != 0) { stays++; On(c, s); }
+                }
+            }
+            return true;
+        }
+        // the next 64 squares with a change among them, 256 (or as many as the processor takes) at a time; there is room for one more step behind the last ones
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        static int Next(ulong[] bits, int from, int n) { int k = from, step = Vector<ulong>.Count; for (; k < n && Vector.EqualsAll(new Vector<ulong>(bits, k), Vector<ulong>.Zero); k += step) ; for (; k < n && bits[k] == 0; k++) ; return Math.Min(k, n); }
+        public static long stays, asked, unneeded;
+        [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.MapMeshDrawerUpdate_First))]
+        static class Patch_Scan
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, System.Reflection.Emit.ILGenerator g)
+            {
+                var c = code.ToList(); var view = AccessTools.PropertyGetter(typeof(MapDrawer), "ViewRect"); int k = c.FindIndex(x => x.Calls(view)); if (k < 1 || c[k - 1].opcode != System.Reflection.Emit.OpCodes.Ldarg_0) { Log.Warning("[Gone to Plaid] the walk over the map's squares looks different; left as it is."); return c; }
+                var on = g.DefineLabel(); var first = new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0); first.labels.AddRange(c[k - 1].labels); c[k - 1].labels.Clear(); c[k - 1].labels.Add(on);
+                c.InsertRange(k - 1, new[] { first, CodeInstruction.Call(typeof(MapPieces), nameof(OnlyChanged)), new CodeInstruction(System.Reflection.Emit.OpCodes.Brfalse, on), new CodeInstruction(System.Reflection.Emit.OpCodes.Ret) }); return c;
+            }
+        }
+
         // ---------------- loading: every square is only marked ----------------
         internal static void Later(Section s)
         {
             if (!OnDemand) { s.RegenerateAllLayers(); return; }
-            Bounds(s) = s.CellRect; bool any = false; foreach (var l in Layers(s)) { if (l is SectionLayer_Things t && Reaches(t) == default(CellRect)) Reaches(t) = s.CellRect; if (l.Visible) { l.Dirty = true; any = true; } } if (any) AnyDirty(s) = true; later++; KeptDraws.Changed(s);
+            if (!Bare(s)) Marked(s); later++; KeptDraws.Changed(s);
         }
         [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.RegenerateEverythingNow))]
         static class Patch_Load
         {
             static bool Prepare() => PlaidMod.Settings.speedMapPieces;
-            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Crowd.Replace(code, "drawing up the map", (AccessTools.Method(typeof(Section), nameof(Section.RegenerateAllLayers)), new[] { CodeInstruction.Call(typeof(MapPieces), nameof(Later)) }));
+            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+            {
+                var c = Crowd.Replace(code, "drawing up the map", (AccessTools.Method(typeof(Section), nameof(Section.RegenerateAllLayers)), new[] { CodeInstruction.Call(typeof(MapPieces), nameof(Later)) })); var made = AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) });
+                foreach (var x in c) { if (x.opcode == System.Reflection.Emit.OpCodes.Newobj && Equals(x.operand, made)) { x.opcode = System.Reflection.Emit.OpCodes.Call; x.operand = AccessTools.Method(typeof(MapPieces), nameof(New)); } yield return x; }
+            }
             static void Finalizer(MapDrawer __instance) { if (all.TryGetValue(__instance, out _)) all.Remove(__instance); }
         }
 
@@ -296,7 +386,7 @@ namespace GoneToPlaid
         public static string Report()
         {
             var sb = new System.Text.StringBuilder("map squares: "); if (problem != "") sb.Append("PROBLEM " + problem + "; "); if (!OnDemand && !LetGo) return sb.Append("the game's way").ToString();
-            return sb.Append($"{later:N0} only marked while loading; {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms, {past:N0} by the game itself; at most {most:N0} there at once, {dropped:N0} let go again; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
+            return sb.Append($"{later:N0} only marked while loading ({empty:N0} without layers, {filled:N0} given theirs later); {asksSaved:N0} questions whether something changed not asked ({asked:N0} squares asked, {missed:N0} of them marked without a word, {stays:N0} kept for the next picture, {unneeded:N0} marks not needed for squares without layers);  {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms, {past:N0} by the game itself; at most {most:N0} there at once, {dropped:N0} let go again; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
         }
     }
 }

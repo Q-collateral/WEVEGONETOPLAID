@@ -12,8 +12,8 @@ namespace GoneToPlaid
     // Map generation, Odyssey's "ancient quarry" map feature. It digs 10-15 quarries; for each one it picks random
     // rock-face cells and, to test each candidate, flood-fills the whole rock mass touching it and counts the cells,
     // only to check that the count is at least 1,000 (twice the biggest quarry). The fill has no limit, so on a
-    // 1000x1000 map every candidate walked the entire mountain, often hundreds of thousands of cells. The recording of
-    // one recorded new colony spent 2 min 53 s of the 4 min 08 s generation there.
+    // 1000x1000 map every candidate walked the entire mountain, often hundreds of thousands of cells. A recording of
+    // a new 1000x1000 colony spent 2 min 53 s of the 4 min 08 s generation there.
     // Here the fill stops once it has counted that many cells. The test only asks "at least that many", so every
     // candidate gets the same yes or no, the same cells are chosen (the fill uses no random numbers) and the map
     // comes out the same; it just stops counting early.

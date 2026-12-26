@@ -44,7 +44,7 @@ namespace GoneToPlaid
                     try { if (error == null) { if (b.grid != null) { var p = b.grid.GetAwaiter().GetResult(); packMs += p.ms; w.Start(); file.Write(p.text, 0, p.text.Length); w.Stop(); bytes += p.text.Length; } else { w.Start(); file.Write(new ReadOnlySpan<byte>(b.at, b.n)); w.Stop(); bytes += b.n; } } } catch (Exception e) { lock (gate) { error = e; Monitor.PulseAll(gate); } }
                     if (b.text != null) b.text.Done(); else if (b.at != null) lock (gate) { spare.Push((IntPtr)b.at); Monitor.PulseAll(gate); }
                 }
-                try { file.Flush(); file.Dispose(); } catch (Exception e) { error ??= e; } writeMs = w.Elapsed.TotalMilliseconds;
+                try { file.Flush(); } catch (Exception e) { error ??= e; } finally { try { file.Dispose(); } catch (Exception e) { error ??= e; } } writeMs = w.Elapsed.TotalMilliseconds;
             }
 
             public override void Write(byte[] buffer, int offset, int count) => Write(new ReadOnlySpan<byte>(buffer, offset, count));

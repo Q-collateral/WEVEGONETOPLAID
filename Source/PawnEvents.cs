@@ -71,7 +71,7 @@ namespace GoneToPlaid.Benchmark
             yield return (4400, "many are put under and wake up", () => Each(Mine(p => true, 20), p => { p.health.AddHediff(HediffDefOf.Anesthetic); made.Add(p); }));
             yield return (4700, "a mechanoid raid", () => Incident(IncidentDefOf.RaidEnemy, p => { p.faction = Faction.OfMechanoids; p.points = 1500; }));
             yield return (5200, "a pawn copied by another mod (number and all)", () => { var p = Mine(x => true, 1)[0]; var c = (Pawn)HarmonyLib.AccessTools.Method(typeof(object), "MemberwiseClone").Invoke(p, null); PawnStates.OtherTouched(c); return "the copy left the table alone: " + (PawnStates.Right(p) ? "yes" : "NO"); });
-            yield return (6000, "the game is saved", () => { GameDataSaveLoader.SaveGame(SaveName); return "yes"; });
+            yield return (6000, "the game is saved", () => { TestSaves.MakeRoom(SaveName); GameDataSaveLoader.SaveGame(SaveName); TestSaves.Wrote(SaveName); return "yes"; });
         }
 
         public static void EachTick(int now)
