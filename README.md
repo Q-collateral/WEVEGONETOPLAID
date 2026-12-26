@@ -100,6 +100,10 @@ You find the log here. Copy it before you start the game again, because each sta
 
 **The log can contain the name of your Windows account.** Replace it before you post the file.
 
+## Support my modding
+
+I make free mods for games. If you like them, you can [support my modding on Ko-fi](https://ko-fi.com/q10137). It's entirely up to you, and everything stays free either way.
+
 ## License and credit
 
 The mod is shared under the [Apache License 2.0](LICENSE). You may use it, change it and share it, also in your own mods. When you do, keep the license and the [NOTICE](NOTICE) file with it, and say which files you changed.
