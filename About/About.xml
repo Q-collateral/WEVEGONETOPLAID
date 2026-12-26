@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>WE'VE GONE TO PLAID!!!</name>
+  <author>WE'VE GONE TO PLAID!!!</author>
+  <packageId>wevegone.toplaid</packageId>
+  <modVersion IgnoreIfNoMatchingField="True">0.9.1</modVersion>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+    <li>ludeon.rimworld</li>
+    <li>ludeon.rimworld.royalty</li>
+    <li>ludeon.rimworld.ideology</li>
+    <li>ludeon.rimworld.biotech</li>
+    <li>ludeon.rimworld.anomaly</li>
+    <li>ludeon.rimworld.odyssey</li>
+    <li>madarauchiha.custommapsizes</li>
+  </loadAfter>
+  <description>&lt;b&gt;CLOSED BETA. Please back up your saves before you try the mod.&lt;/b&gt;
+
+The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod only gets to the answers with less work.
+
+
+&lt;size=18&gt;&lt;b&gt;WHAT YOU NEED&lt;/b&gt;&lt;/size&gt;
+
+ -  &lt;b&gt;Required:&lt;/b&gt; Harmony
+
+ -  &lt;b&gt;Optional:&lt;/b&gt; Better Map Sizes, only if you want maps larger than the game offers
+
+ -  &lt;b&gt;Game version:&lt;/b&gt; RimWorld 1.7
+
+
+&lt;size=18&gt;&lt;b&gt;HOW MUCH FASTER&lt;/b&gt;&lt;/size&gt;
+
+&lt;b&gt;Measured on one fast PC&lt;/b&gt; (i9-14900KS, 64 GB of memory, RTX 4090). Your PC will give other numbers. Finding out which is a main reason for this beta.
+
+ -  &lt;b&gt;New map, 400 x 400:&lt;/b&gt; 11.5 s without, 4.5 s with the mod
+ -  &lt;b&gt;New map, 1000 x 1000:&lt;/b&gt; 7 min 40 s without, 8 to 11 s with the mod
+ -  &lt;b&gt;Loading a very large save:&lt;/b&gt; 84 to 91 s without, 3 to 4 s with the mod
+ -  &lt;b&gt;Saving it:&lt;/b&gt; 1.9 s without, 0.5 s with the mod
+ -  &lt;b&gt;350 colonists, ticks per second:&lt;/b&gt; 50 without, 243 with the mod
+ -  &lt;b&gt;Slowest single tick in that colony:&lt;/b&gt; 1.1 to 1.6 s without, 0.03 s with the mod
+ -  &lt;b&gt;Fight with 1,050 people, ticks per second:&lt;/b&gt; 20 without, 77 with the mod
+ -  &lt;b&gt;Large fire on a 400 x 400 map, ticks per second:&lt;/b&gt; 70 without, 253 with the mod
+
+&lt;b&gt;Small colonies:&lt;/b&gt; they already run at full speed without the mod, so expect little difference there. The gain grows with the size of your colony, your fights and your map.
+
+
+&lt;size=18&gt;&lt;b&gt;WHAT IT SPEEDS UP&lt;/b&gt;&lt;/size&gt;
+
+ -  &lt;b&gt;Making maps:&lt;/b&gt; plants, rock, ruins, rivers, lava, caves and rooms are worked out by all processor cores where possible, or without searching the whole map again for every piece.
+
+ -  &lt;b&gt;Loading and saving:&lt;/b&gt; saves are read in pieces and written in the background.
+
+ -  &lt;b&gt;Finding the way:&lt;/b&gt; the mod remembers what walking costs and which places are walled off.
+
+ -  &lt;b&gt;Hauling, storage and bills:&lt;/b&gt; full or distant storage is passed over, and stock is counted once instead of again and again.
+
+ -  &lt;b&gt;People and animals:&lt;/b&gt; checks that can't have a new answer yet are skipped.
+
+ -  &lt;b&gt;Fights and fires:&lt;/b&gt; choosing targets, light from fires and smoke cost much less.
+
+ -  &lt;b&gt;Drawing:&lt;/b&gt; parts of the map that didn't change are not drawn up again, and what nobody sees is left alone.
+
+ -  &lt;b&gt;Memory:&lt;/b&gt; fewer throwaway objects, and most of an old game is let go when you leave it.
+
+
+&lt;size=18&gt;&lt;b&gt;WHAT YOU WILL NOTICE&lt;/b&gt;&lt;/size&gt;
+
+ -  &lt;b&gt;Seeds give other maps.&lt;/b&gt; With the mod, a seed gives the same map every time. It is not exactly the map you would get without it: plants, for example, stand in other places.
+
+ -  &lt;b&gt;The colonist bar changes from 30 colonists on.&lt;/b&gt; The row of portraits becomes one button for each group, such as squads, prisoners or people who need help. You can turn this off in the settings.
+
+ -  &lt;b&gt;A new button on the main menu.&lt;/b&gt; "Performance benchmark" at the top left does nothing until you click it.
+
+ -  &lt;b&gt;New settings.&lt;/b&gt; You can switch many parts of the mod off, and set how many plants, animals, stains and how much smoke you want. They all start at the game's own amounts.
+
+
+&lt;size=18&gt;&lt;b&gt;NOT TESTED YET&lt;/b&gt;&lt;/size&gt;
+
+ -  &lt;b&gt;Other mods.&lt;/b&gt; So far the mod has only run with Harmony, all five expansions and Better Map Sizes. When it sees that another mod changes something it also changes, it is built to step aside for some parts, but not for all.
+
+ -  &lt;b&gt;Playing without some of the expansions.&lt;/b&gt;
+
+ -  &lt;b&gt;Average and older PCs.&lt;/b&gt;
+
+ -  &lt;b&gt;Removing the mod from a running colony.&lt;/b&gt; It adds nothing of its own to your save, but nobody has tried it yet.
+
+
+&lt;size=18&gt;&lt;b&gt;IF SOMETHING GOES WRONG&lt;/b&gt;&lt;/size&gt;
+
+&lt;b&gt;Please send these three things:&lt;/b&gt;
+
+ -  &lt;b&gt;Your mod list&lt;/b&gt;
+
+ -  &lt;b&gt;What you were doing&lt;/b&gt; when it happened
+
+ -  &lt;b&gt;The file Player.log&lt;/b&gt;, copied before you start the game again, because each start writes over it
+
+&lt;b&gt;You find Player.log here:&lt;/b&gt;
+%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs
+
+The log can contain the name of your Windows account. Replace it before you post the file in public.
+
+
+&lt;size=18&gt;&lt;b&gt;SOURCE CODE&lt;/b&gt;&lt;/size&gt;
+
+&lt;b&gt;The code is open&lt;/b&gt; under the Apache License 2.0:
+https://github.com/Q-collateral/WEVEGONETOPLAID
+
+
+&lt;size=18&gt;&lt;b&gt;HOW IT WAS MADE&lt;/b&gt;&lt;/size&gt;
+
+&lt;b&gt;The mod is AI generated and human directed.&lt;/b&gt; The code, this text and the pictures were made with AI (Claude). A human decided what to build and tested it in the game.</description>
+</ModMetaData>

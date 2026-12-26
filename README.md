@@ -1,0 +1,118 @@
+# WE'VE GONE TO PLAID!!!
+
+**A performance mod for RimWorld 1.7.** It speeds up making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod gets to the answers with less work.
+
+> **Status: beta.** Back up your saves before you try it.
+
+> **AI generated, human directed.** The code, text and pictures were made with AI (Claude). A human decided what to build and tested it in the game.
+
+## Requirements
+
+| | |
+|---|---|
+| **RimWorld** | 1.7 |
+| **Required** | [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) |
+| **Optional** | [Better Map Sizes](https://steamcommunity.com/sharedfiles/filedetails/?id=2099101052), only for maps larger than the game offers |
+
+## Results
+
+Measured on one fast PC: i9-14900KS, 64 GB of memory, RTX 4090. Other PCs will give other numbers.
+
+| Test | Without | With the mod |
+|---|---:|---:|
+| New map, 400 x 400 | 11.5 s | 4.5 s |
+| New map, 1000 x 1000 | 7 min 40 s | 8 to 11 s |
+| Loading a very large save | 84 to 91 s | 3 to 4 s |
+| Saving it | 1.9 s | 0.5 s |
+| 350 colonists, ticks per second | 50 | 243 |
+| Slowest single tick in that colony | 1.1 to 1.6 s | 0.03 s |
+| Fight with 1,050 people, ticks per second | 20 | 77 |
+| Large fire on a 400 x 400 map, ticks per second | 70 | 253 |
+
+The very large save is a 1000 x 1000 map with 350 colonists and about 545,000 things on it. Small colonies already run at full speed without the mod, so expect little difference there.
+
+## What it speeds up
+
+- **Making maps:** plants, rock, ruins, rivers, lava, caves and rooms
+- **Loading and saving:** saves are read in pieces and written in the background
+- **Finding the way:** walking costs and walled-off places are remembered
+- **Hauling, storage and bills:** full or distant storage is passed over, and stock is counted once
+- **People and animals:** checks that can't have a new answer yet are skipped
+- **Fights and fires:** targets, light from fires, and smoke
+- **Drawing:** parts of the map that didn't change are not drawn up again
+- **Memory:** fewer throwaway objects, and most of an old game is let go when you leave it
+
+## How it works
+
+The mod uses Harmony to change about 470 functions of the game. The main ideas:
+
+- **Bitmaps instead of searches.** Questions such as "can anything grow here?" are stored as one bit per tile, so 64 tiles are answered with one look.
+- **Work only where something changed.** Light, weather, walking costs and pictures are brought up to date from a list of changes, not by going over the whole map.
+- **All processor cores where it is safe.** Large jobs, above all map making, are divided so that no two cores write to the same place.
+- **Several numbers at a time.** Noise, distances and smoke use the processor's vector instructions (AVX2), with a slower way for processors that don't have them.
+- **The same seed, the same map.** The random numbers for map making don't depend on how many cores the PC has.
+- **Checked against the game.** Many of the faster answers can be compared with the game's own while it runs.
+
+## What you will notice
+
+- **Seeds give other maps.** With the mod, a seed gives the same map every time, but not exactly the map you would get without it.
+- **The colonist bar changes from 30 colonists on.** Portraits become one button for each group. You can turn this off in the settings.
+- **A "Performance benchmark" button on the main menu.** It does nothing until you click it.
+- **Many settings.** Most parts of the mod can be switched off one by one.
+
+## Not tested yet
+
+- Other mods, apart from Harmony and Better Map Sizes
+- Playing without some of the expansions
+- Average and older PCs
+- Removing the mod from a running colony
+
+## Installing from GitHub
+
+1. Click **Code**, then **Download ZIP**, and unpack it.
+2. Rename the unpacked folder to `WeveGoneToPlaid` and put it in RimWorld's `Mods` folder.
+3. Install Harmony, then turn on Harmony and this mod in the game's mod list. Harmony goes first.
+
+The mod itself is `1.7/Assemblies/WeveGoneToPlaid.dll`. It is built from the code in `Source`.
+
+## Building it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), RimWorld 1.7 and the Harmony mod. Run these from the top folder, with the paths of your own PC:
+
+```
+mkdir refs
+dotnet run --project Tools/OpenGame -- "C:\Program Files (x86)\Steam\steamapps\common\RimWorld\Assembly-CSharp.dll" refs\Assembly-CSharp.dll Tools\OpenGame\members.txt
+dotnet build Source -c Release -p:RimWorldDir="C:\Program Files (x86)\Steam\steamapps\common\RimWorld" -p:HarmonyDll="path\to\0Harmony.dll"
+```
+
+The first tool makes a copy of the game's main file in which the private parts the mod reads are visible to the compiler. **Never share that copy or anything else in `refs`:** it is RimWorld's own code. The `.gitignore` file keeps it out of the repository.
+
+## Reporting a problem
+
+Please open an issue with:
+
+1. Your mod list
+2. What you were doing when it happened
+3. `Player.log`, copied before you start the game again
+
+You find the log here:
+
+```
+%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs
+```
+
+The log can contain the name of your Windows account. Replace it before you post the file.
+
+## License and credit
+
+The mod is shared under the [Apache License 2.0](LICENSE). You may use it, change it and share it, also in your own mods. When you do, keep the license and the [NOTICE](NOTICE) file with it, and say which files you changed.
+
+**Please also credit Q-collateral** on your mod's page and link back here.
+
+The code is AI generated, and no copyright is claimed on the parts that can't have one.
+
+This covers the mod's own code only, not RimWorld or Harmony.
+
+## About RimWorld
+
+RimWorld belongs to Ludeon Studios. This is an unofficial mod, and it isn't made or supported by them. You need your own copy of the game.

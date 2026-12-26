@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using RimWorld;
+using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine;
+using Verse;
+
+namespace GoneToPlaid
+{
+    // The map's pictures. The game cuts the map into squares of 17 x 17 tiles and draws up every one of them while loading (3,481 on a
+    // 1000 x 1000 map), then keeps each in up to four copies for as long as the map is there: its own lists, the engine's readable arrays, the
+    // engine's packed ones and those on the graphics card.
+    //  - On demand: a square is drawn up when it comes into view (and those whose shadows reach into the view), by the same code in the same
+    //    order. While nothing new comes into view, the squares around it are made ahead, a little each frame, nearest first, until Near of
+    //    them are there: a map of up to 450 x 450 tiles is soon there as a whole, as in the base game. On a bigger one those far away and long
+    //    out of view go again once there are more than Keep.
+    //  - Shared between cores: ground, water, fog and wall shadows of the squares coming into view are worked out by all cores, and so is the
+    //    packing for the engine. What prints things or asks for new materials stays on the main thread.
+    //  - Memory: once a square hasn't changed for a few seconds, the game's lists and the engine's readable arrays let go of their room. The
+    //    game empties those lists before it fills them again, and the engine reads its arrays back from the packed ones when they are asked for.
+    // A square that is wanted anywhere else is made by the game itself, because it is only marked as changed.
+    // How far a square reaches (things hang over its edge) is known once its things have been printed. Until then the game takes the reach of
+    // its things from a field never filled, the map's corner at (0, 0): as soon as something changed in a square not made yet, it reached from
+    // there to its place, and a look at that corner made hundreds of them in one picture. So a marked square starts with its own tiles.
+    public static class MapPieces
+    {
+        public static int Near = 750, Keep = 900, Settled = 5000, Unseen = 30000; const double AheadMs = 1.5;
+        static readonly AccessTools.FieldRef<MapDrawer, Section[,]> Sections = AccessTools.FieldRefAccess<MapDrawer, Section[,]>("sections");
+        static readonly AccessTools.FieldRef<MapDrawer, Map> MapOf = AccessTools.FieldRefAccess<MapDrawer, Map>("map");
+        static readonly AccessTools.FieldRef<Section, List<SectionLayer>> Layers = AccessTools.FieldRefAccess<Section, List<SectionLayer>>("layers");
+        static readonly AccessTools.FieldRef<Section, bool> AnyDirty = AccessTools.FieldRefAccess<Section, bool>("anyLayerDirty");
+        static readonly AccessTools.FieldRef<Section, CellRect> Bounds = AccessTools.FieldRefAccess<Section, CellRect>("bounds"); static readonly AccessTools.FieldRef<SectionLayer_Things, CellRect> Reaches = AccessTools.FieldRefAccess<SectionLayer_Things, CellRect>("bounds"); const int Over = 4;      // tiles a thing of a square not made yet may hang over its edge
+        static readonly Func<MapDrawer, CellRect> View = AccessTools.MethodDelegate<Func<MapDrawer, CellRect>>(AccessTools.PropertyGetter(typeof(MapDrawer), "ViewRect"));
+        static readonly AccessTools.FieldRef<int> SunFrame = AccessTools.StaticFieldRefAccess<int>(AccessTools.Field(Kind("SunShadows"), "frame"));
+        static readonly Func<Map, CellRect, CellRect> SunView = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(Kind("SunShadows"), "GetSunShadowsViewRect"));
+        static Type Kind(string n) => Named.Type("Verse.SectionLayer_" + n);
+        static readonly AccessTools.FieldRef<Mesh, bool> Dirty = AccessTools.FieldRefAccess<Mesh, bool>("_compatDirty"), Loaded = AccessTools.FieldRefAccess<Mesh, bool>("_compatCacheLoaded");
+        static readonly Action<Mesh> Discard = AccessTools.MethodDelegate<Action<Mesh>>(AccessTools.Method(typeof(Mesh), "DiscardCompatCache")), Flush = AccessTools.MethodDelegate<Action<Mesh>>(AccessTools.Method(typeof(Mesh), "FlushCompat"));
+
+        sealed class Of
+        {
+            public Section[,] s; public int nx, nz; public byte[] made; public int[] seen, loadedAt; public readonly List<int> list = new List<int>(); public int sweep, drop; public CellRect around; public int ring, reach; public bool whole;
+            public int At(int x, int z) => z * nx + x; public Section this[int i] => s[i % nx, i / nx];
+        }
+        static readonly ConditionalWeakTable<MapDrawer, Of> all = new ConditionalWeakTable<MapDrawer, Of>(); static readonly HashSet<Type> shared = new HashSet<Type>(); static bool looked;
+        public static bool OnDemand => MapWork.Has(MapWork.Pieces) && PlaidMod.Settings.speedMapPieces; public static bool LetGo => MapWork.Has(MapWork.PieceMemory) && PlaidMod.Settings.speedMapPieceMemory;
+        public static bool Check; public static long compared, wrong; public static long later, now, ahead, past, again, dropped, small, jumps, notReady; public static double nowMs, worstMs, aheadMs, smallMs; public static int worstOf, most; static string problem = "";
+        public static void Zero() { later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
+        static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1e3 / Stopwatch.Frequency;
+
+        static Of Get(MapDrawer d)
+        {
+            var s = Sections(d); if (s == null) return null; if (all.TryGetValue(d, out var o) && o.s == s) return o; if (o != null) all.Remove(d);
+            int nx = s.GetLength(0), nz = s.GetLength(1); o = new Of { s = s, nx = nx, nz = nz, made = new byte[nx * nz], seen = new int[nx * nz], loadedAt = new int[nx * nz], around = new CellRect(-99, -99, 0, 0) };
+            for (int i = 0; i < o.made.Length; i++) { var p = o[i]; if (p == null) return null; if (!AnyDirty(p)) { o.made[i] = 1; o.seen[i] = Environment.TickCount; o.list.Add(i); } }
+            all.Add(d, o); looked = false; return o;
+        }
+
+        // ---------------- loading: every square is only marked ----------------
+        internal static void Later(Section s)
+        {
+            if (!OnDemand) { s.RegenerateAllLayers(); return; }
+            Bounds(s) = s.CellRect; bool any = false; foreach (var l in Layers(s)) { if (l is SectionLayer_Things t && Reaches(t) == default(CellRect)) Reaches(t) = s.CellRect; if (l.Visible) { l.Dirty = true; any = true; } } if (any) AnyDirty(s) = true; later++; KeptDraws.Changed(s);
+        }
+        [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.RegenerateEverythingNow))]
+        static class Patch_Load
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) => Crowd.Replace(code, "drawing up the map", (AccessTools.Method(typeof(Section), nameof(Section.RegenerateAllLayers)), new[] { CodeInstruction.Call(typeof(MapPieces), nameof(Later)) }));
+            static void Finalizer(MapDrawer __instance) { if (all.TryGetValue(__instance, out _)) all.Remove(__instance); }
+        }
+
+        // ---------------- each frame, before the game looks for changed squares ----------------
+        [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.MapMeshDrawerUpdate_First))]
+        static class Patch_Frame
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces || PlaidMod.Settings.speedMapPieceMemory;
+            static void Prefix(MapDrawer __instance) { if (problem != "") return; try { Frame(__instance); } catch (Exception e) { problem = e.Message; MapWork.Fail("the map's pictures", e); } }
+        }
+        static readonly List<int> need = new List<int>(), few = new List<int>();
+        static void Frame(MapDrawer d)
+        {
+            bool demand = OnDemand, letGo = LetGo; if (!demand && !letGo) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
+            var view = View(d); var sun = SunView(map, view); SunFrame() = -1;      // the game asks again when it draws, perhaps for a wider view
+            int x0 = Math.Max(0, Math.Min(view.minX - Over, sun.minX)) / Section.Size, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + Over, sun.maxX) / Section.Size), z0 = Math.Max(0, Math.Min(view.minZ - Over, sun.minZ)) / Section.Size, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + Over, sun.maxZ) / Section.Size);
+            need.Clear(); for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) { int i = o.At(x, z); o.seen[i] = time; if (AnyDirty(o.s[x, z])) { need.Add(i); if (o.made[i] != 0) again++; } else if (o.made[i] == 0) { Made(o, i); past++; } }
+            if (demand)
+            {
+                if (need.Count > 0)
+                {
+                    long t = Stopwatch.GetTimestamp(); Make(o, map, need, need.Count >= 3); double ms = Ms(t); now += need.Count; nowMs += ms; if (need.Count > 20) jumps++; if (ms > worstMs) { worstMs = ms; worstOf = need.Count; }
+                }
+                else Ahead(o, map, x0, x1, z0, z1, time);
+                if (o.list.Count > Keep) Drop(o, x0, x1, z0, z1, time);
+            }
+            else if (need.Count > 0) foreach (int i in need) Made(o, i);
+            if (letGo) Sweep(o, time);
+        }
+        static void Made(Of o, int i) { o.loadedAt[i] = 0; if (o.made[i] != 0) return; o.made[i] = 1; o.list.Add(i); if (o.list.Count > most) most = o.list.Count; }
+
+        // how many rings around the view fit into Near squares (or reach the ends of the map)
+        static int Reach(Of o, int x0, int x1, int z0, int z1)
+        {
+            for (int r = 1; ; r++)
+            {
+                int w = Math.Min(o.nx - 1, x1 + r) - Math.Max(0, x0 - r) + 1, h = Math.Min(o.nz - 1, z1 + r) - Math.Max(0, z0 - r) + 1; if (w * h > Near) return Math.Max(1, r - 1); if (w == o.nx && h == o.nz) return r;
+            }
+        }
+        // the squares around the view, ring by ring
+        static void Ahead(Of o, Map map, int x0, int x1, int z0, int z1, int time)
+        {
+            var around = CellRect.FromLimits(x0, z0, x1, z1); if (around != o.around) { o.around = around; o.ring = 1; o.whole = false; o.reach = Reach(o, x0, x1, z0, z1); } if (o.whole) return;
+            long t = Stopwatch.GetTimestamp(); few.Clear(); int want = 1;
+            while (true)
+            {
+                int r = o.ring; if (r > o.reach) { o.whole = true; return; }
+                for (int z = z0 - r; z <= z1 + r; z++)
+                {
+                    if (z < 0 || z >= o.nz) continue; bool edge = z == z0 - r || z == z1 + r;
+                    for (int x = x0 - r; x <= x1 + r; x += edge || r == 0 ? 1 : x1 - x0 + 2 * r)
+                    {
+                        if (x < 0 || x >= o.nx) continue; int i = o.At(x, z); if (o.made[i] != 0) continue; if (!AnyDirty(o.s[x, z])) { Made(o, i); past++; continue; }
+                        few.Add(i); if (few.Count < want) continue; Make(o, map, few, false); foreach (int k in few) o.seen[k] = time; ahead += few.Count; few.Clear(); double ms = Ms(t); if (ms >= AheadMs) { aheadMs += ms; return; }
+                    }
+                }
+                o.ring++;
+            }
+        }
+
+        // ---------------- making squares ----------------
+        sealed class NotReady : Exception { }
+        [ThreadStatic] static bool worker; static bool sharing;
+        // somebody else's code in there (also this mod's own timers) isn't made for several cores
+        internal static readonly HashSet<string> Known = new HashSet<string> { Optimizations.Id };
+        static bool Touched(MethodBase m) { var i = m == null ? null : Harmony.GetPatchInfo(m); return i != null && i.Owners.Any(o => !Known.Contains(o)); }
+        static void Look()
+        {
+            looked = true; shared.Clear(); foreach (var t in new[] { "Terrain", "Watergen", "EdgeShadows", "SunShadows", "FogOfWar" }.Select(Kind)) if (!Touched(AccessTools.DeclaredMethod(t, "Regenerate")) && !Touched(AccessTools.PropertyGetter(t, "Visible"))) shared.Add(t);
+            var used = new MethodBase[] { AccessTools.Method(typeof(MapDrawLayer), nameof(MapDrawLayer.GetSubMesh)), AccessTools.Method(typeof(LayerSubMesh), nameof(LayerSubMesh.FinalizeMesh)), AccessTools.Method(typeof(LayerSubMesh), nameof(LayerSubMesh.Clear)), AccessTools.Method(typeof(MapDrawLayer), "FinalizeMesh"), AccessTools.Method(typeof(MapDrawLayer), "ClearSubMeshes"), AccessTools.Method(typeof(SectionLayer_Terrain), "GetMaterialFor"), AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.GetMaterial)), AccessTools.Method(typeof(SectionLayerGeometryMaker_Solid), nameof(SectionLayerGeometryMaker_Solid.MakeBaseGeometry)) };
+            if (used.Any(Touched)) shared.Clear();
+        }
+        // a ground picture that isn't known yet is made on the main thread
+        [HarmonyPatch(typeof(TerrainGrid), nameof(TerrainGrid.GetMaterial))]
+        static class Patch_Ground
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static bool Prefix(Dictionary<ValueTuple<TerrainDef, bool, ColorDef>, Material> ___terrainMatCache, TerrainDef def, bool polluted, ColorDef color, ref Material __result)
+            {
+                if (!sharing || !worker) return true; if (___terrainMatCache.TryGetValue((def, polluted, color), out var m)) { __result = m; return false; } throw new NotReady();
+            }
+        }
+        static readonly Func<SectionLayer_Terrain, CellTerrain, Material> GroundOf = AccessTools.MethodDelegate<Func<SectionLayer_Terrain, CellTerrain, Material>>(AccessTools.DeclaredMethod(typeof(SectionLayer_Terrain), "GetMaterialFor"));
+        static void Grounds(SectionLayer_Terrain l, Map map, CellRect r)
+        {
+            var g = map.terrainGrid; r = r.ExpandedBy(1).ClipInsideMap(map); TerrainDef d0 = null; ColorDef c0 = null;
+            for (int z = r.minZ; z <= r.maxZ; z++) for (int x = r.minX; x <= r.maxX; x++)
+                {
+                    var c = new IntVec3(x, 0, z); var d = g.TerrainAt(c); if (d == null) continue; var col = g.ColorAt(c); bool pol = c.IsPolluted(map); if (d == d0 && col == c0 && !pol) continue; d0 = pol ? null : d; c0 = col;
+                    if (!d.dontRender) GroundOf(l, new CellTerrain(d, pol, map.snowGrid.GetDepth(c), c.GetSandDepth(map), col));
+                }
+        }
+        static void Do(SectionLayer l)
+        {
+            try { l.Regenerate(); }
+            catch (Exception e) { Log.Error($"Could not regenerate layer {l.ToStringSafe()}: {e}"); }
+            l.Dirty = false;
+        }
+        static void Pack(SectionLayer l) { foreach (var m in l.subMeshes) if (m?.mesh != null) Flush(m.mesh); }
+        // (benchmark) what the other cores made against the same made here; layers that didn't change this time are left out, their lists may be let go
+        static readonly HashSet<SectionLayer> thisTime = new HashSet<SectionLayer>();
+        static void Compare(Of o, List<int> which)
+        {
+            foreach (int i in which) foreach (var l in Layers(o[i]))
+                {
+                    if (l.Dirty || !thisTime.Contains(l)) continue; var was = l.subMeshes.Select(m => (m.material, v: m.verts.ToArray(), t: m.tris.ToArray(), c: m.colors.ToArray(), u: m.uvs.ToArray(), m.disabled, m.finalized)).ToList(); l.Regenerate(); compared++;
+                    bool same = was.Count == l.subMeshes.Count; for (int k = 0; same && k < was.Count; k++) { var a = was[k]; var b = l.subMeshes[k]; same = ReferenceEquals(a.material, b.material) && a.disabled == b.disabled && a.finalized == b.finalized && a.v.AsSpan().SequenceEqual(b.verts.ToArray()) && a.t.AsSpan().SequenceEqual(b.tris.ToArray()) && a.u.AsSpan().SequenceEqual(b.uvs.ToArray()) && a.c.Length == b.colors.Count && a.c.Zip(b.colors, (x, y) => x.r == y.r && x.g == y.g && x.b == y.b && x.a == y.a).All(x => x); }
+                    if (!same && wrong++ < 3) Log.Warning("[Gone to Plaid] a square's " + l.GetType().Name + " made by another core is different"); Pack(l);
+                }
+        }
+        // as the game does it for a square in view: every layer marked or touched by a change, then their bounds for the engine
+        // (with dice of its own: when somebody looks at a place must not change what happens in the game)
+        static void Make(Of o, Map map, List<int> which, bool share) { Rand.PushState(); try { MakeThem(o, map, which, share); } finally { Rand.PopState(); } }
+        static void MakeThem(Of o, Map map, List<int> which, bool share)
+        {
+            if (!looked) Look(); int n = which.Count;
+            foreach (int i in which) { var s = o[i]; ulong f = s.dirtyFlags; if (f != 0) { foreach (var l in Layers(s)) if ((f & l.relevantChangeTypes) != 0) l.Dirty = true; s.dirtyFlags = 0; } Bounds(s) = s.CellRect; }
+            if (share && shared.Count > 0)
+            {
+                if (Check) { thisTime.Clear(); foreach (int i in which) foreach (var l in Layers(o[i])) if (l.Dirty && l.Visible && shared.Contains(l.GetType())) thisTime.Add(l); }
+                foreach (int i in which) foreach (var l in Layers(o[i])) if (l.Dirty && l.Visible && l.GetType() == typeof(SectionLayer_Terrain) && shared.Contains(typeof(SectionLayer_Terrain))) Grounds((SectionLayer_Terrain)l, map, o[i].CellRect);
+                sharing = true; try
+                {
+                    WorkScheduler.For(n, 1, (a, b) =>
+                    {
+                        worker = true; try
+                        {
+                            for (int k = a; k < b; k++) foreach (var l in Layers(o[which[k]])) if (l.Dirty && l.Visible && shared.Contains(l.GetType())) { try { l.Regenerate(); Pack(l); l.Dirty = false; } catch (Exception) { System.Threading.Interlocked.Increment(ref notReady); } }      // left marked: the main thread makes it, and says what is wrong if it still is
+                        }
+                        finally { worker = false; }
+                    });
+                }
+                finally { sharing = false; }
+            }
+            if (Check && share && shared.Count > 0) Compare(o, which);
+            foreach (int i in which) foreach (var l in Layers(o[i])) if (l.Dirty) Do(l);
+            if (share) WorkScheduler.For(n, 1, (a, b) => { for (int k = a; k < b; k++) foreach (var l in Layers(o[which[k]])) Pack(l); });
+            foreach (int i in which)
+            {
+                var s = o[i]; var ls = Layers(s); foreach (var l in ls) if (!(l is SectionLayer_Dynamic)) Bounds(s) = Bounds(s).Encapsulate(l.GetBoundaryRect());
+                foreach (var l in ls) l.RefreshSubMeshBounds(); AnyDirty(s) = false; Made(o, i); KeptDraws.Changed(s);
+            }
+        }
+
+        // ---------------- letting go ----------------
+        static readonly Dictionary<Type, bool> ownDispose = new Dictionary<Type, bool>();
+        static bool Plain(SectionLayer l) { var t = l.GetType(); if (!ownDispose.TryGetValue(t, out bool b)) ownDispose[t] = b = AccessTools.Method(t, nameof(MapDrawLayer.Dispose), Type.EmptyTypes)?.DeclaringType == typeof(MapDrawLayer); return b; }
+        // squares long out of view are only marked again, their pictures given back
+        static void Drop(Of o, int x0, int x1, int z0, int z1, int time)
+        {
+            for (int k = 0, done = 0; k < 64 && done < 8 && o.list.Count > Keep; k++)
+            {
+                if (o.drop >= o.list.Count) o.drop = 0; int at = o.drop, i = o.list[at], x = i % o.nx, z = i / o.nx; if (time - o.seen[i] < Unseen || x >= x0 - o.reach && x <= x1 + o.reach && z >= z0 - o.reach && z <= z1 + o.reach) { o.drop++; continue; }
+                var s = o[i]; foreach (var l in Layers(s)) if (l.Visible && Plain(l)) { l.Dispose(); l.Dirty = true; AnyDirty(s) = true; }
+                o.made[i] = 0; o.list[at] = o.list[o.list.Count - 1]; o.list.RemoveAt(o.list.Count - 1); dropped++; done++;
+            }
+        }
+        // everything out of view, now; made again when it comes into view
+        internal static int LetGoNow(MapDrawer d, bool shown)
+        {
+            if (!OnDemand) return 0; var o = Get(d); if (o == null) return 0; int x0 = 1 << 20, x1 = -(1 << 20), z0 = x0, z1 = x1; if (shown) { var v = View(d); x0 = (v.minX - Over) / Section.Size; x1 = (v.maxX + Over) / Section.Size; z0 = (v.minZ - Over) / Section.Size; z1 = (v.maxZ + Over) / Section.Size; }
+            int keep = Keep, unseen = Unseen, had = o.list.Count; Keep = 0; Unseen = int.MinValue; try { for (int left = o.list.Count; left > 0;) { int n = o.list.Count; o.drop = 0; for (int k = 0; k < 1 + n / 8; k++) Drop(o, x0, x1, z0, z1, Environment.TickCount); if (o.list.Count == n) break; left = o.list.Count; } } finally { Keep = keep; Unseen = unseen; }
+            return had - o.list.Count;
+        }
+        static void Sweep(Of o, int time)
+        {
+            long t = Stopwatch.GetTimestamp(); int n = Math.Min(16, o.list.Count), did = 0;
+            for (int k = 0; k < n && did < 4; k++)
+            {
+                if (o.sweep >= o.list.Count) o.sweep = 0; int i = o.list[o.sweep++]; var s = o[i]; bool loaded = false;
+                foreach (var l in Layers(s)) { if (l.GetType().Assembly != typeof(Section).Assembly) continue; foreach (var m in l.subMeshes) if (m.mesh != null && Loaded(m.mesh)) { loaded = true; break; } if (loaded) break; }
+                if (!loaded) { o.loadedAt[i] = 0; continue; } if (o.loadedAt[i] == 0) { o.loadedAt[i] = time | 1; continue; } if (time - o.loadedAt[i] < Settled || AnyDirty(s)) continue;
+                Shrink(s); o.loadedAt[i] = 0; small++; did++;
+            }
+            smallMs += Ms(t);
+        }
+        static void Free<T>(List<T> l) { if (l != null && l.Capacity > 0) { l.Clear(); l.Capacity = 0; } }
+        internal static void Shrink(Section s)
+        {
+            foreach (var l in Layers(s))
+            {
+                if (l.GetType().Assembly != typeof(Section).Assembly) continue; bool light = l is SectionLayer_LightingOverlay;      // the light layer knows by its points that its base is there
+                foreach (var m in l.subMeshes)
+                {
+                    if (m.mesh == null || Dirty(m.mesh)) continue;
+                    if (!light) Free(m.verts); Free(m.tris); Free(m.colors); Free(m.uvs); Free(m.uvsChannelTwo); Free(m.normals); if (Loaded(m.mesh) && m.mesh.isReadable) Discard(m.mesh);
+                }
+            }
+        }
+
+        // ---------------- nothing there: no snow, no sand, no fog on or beside a square ----------------
+        static readonly AccessTools.FieldRef<SectionLayer, Section> SectionOf = AccessTools.FieldRefAccess<SectionLayer, Section>("section");
+        static bool Nothing(MapDrawLayer l, Material m) { var s = l.GetSubMesh(m); if (s == null) return true; s.disabled = true; return false; }
+        static unsafe bool Empty(Unity.Collections.NativeArray<float> depth, Map map, CellRect r)
+        {
+            r = r.ExpandedBy(1).ClipInsideMap(map); int w = map.Size.x; if (!depth.IsCreated) return false; var all = new ReadOnlySpan<float>(depth.GetUnsafeReadOnlyPtr(), depth.Length); for (int z = r.minZ; z <= r.maxZ; z++) if (all.Slice(z * w + r.minX, r.Width).IndexOfAnyExcept(0f) >= 0) return false; return true;
+        }
+        [HarmonyPatch(typeof(SectionLayer_Snow), nameof(SectionLayer_Snow.Regenerate))]
+        static class Patch_Snow
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static bool Prefix(SectionLayer_Snow __instance) { if (!OnDemand) return true; var s = SectionOf(__instance); return !Empty(s.map.snowGrid.DepthGrid_Unsafe, s.map, s.CellRect) || Nothing(__instance, MatBases.Snow); }
+        }
+        [HarmonyPatch(typeof(SectionLayer_Sand), nameof(SectionLayer_Sand.Regenerate))]
+        static class Patch_Sand
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static bool Prefix(SectionLayer_Sand __instance) { if (!OnDemand) return true; var s = SectionOf(__instance); return ModsConfig.OdysseyActive && !Empty(s.map.sandGrid.DepthGrid_Unsafe, s.map, s.CellRect) || Nothing(__instance, MatBases.Sand); }
+        }
+        [HarmonyPatch(typeof(SectionLayer_FogOfWar), nameof(SectionLayer_FogOfWar.Regenerate))]
+        static class Patch_Fog
+        {
+            static bool Prepare() => PlaidMod.Settings.speedMapPieces;
+            static bool Prefix(SectionLayer_FogOfWar __instance)
+            {
+                if (!OnDemand) return true; var s = SectionOf(__instance); var r = s.CellRect.ExpandedBy(1).ClipInsideMap(s.map); int w = s.map.Size.x; var fog = s.map.fogGrid.FogGrid_Unsafe;
+                for (int z = r.minZ; z <= r.maxZ; z++) for (int i = z * w + r.minX, e = i + r.Width; i < e; i++) if (fog.IsSet(i)) return true; return Nothing(__instance, MatBases.FogOfWar);
+            }
+        }
+
+        public static string Report()
+        {
+            var sb = new System.Text.StringBuilder("map squares: "); if (problem != "") sb.Append("PROBLEM " + problem + "; "); if (!OnDemand && !LetGo) return sb.Append("the game's way").ToString();
+            return sb.Append($"{later:N0} only marked while loading; {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms, {past:N0} by the game itself; at most {most:N0} there at once, {dropped:N0} let go again; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
+        }
+    }
+}
