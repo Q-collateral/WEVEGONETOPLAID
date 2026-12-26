@@ -18,26 +18,26 @@ namespace GoneToPlaid
     // For each kind of person, with his beliefs and his species, the weapons he may have in all materials, sorted by price with the chances added up. What he can pay is a place in that list, and one die picks.
     static class QuickWeapons
     {
-        sealed class Part { public int from, n; public bool ranged; public float allow = 1f; public int hash; } sealed class Row { public Part[] part; public float[] price, sum; public int[] pair; }
-        static readonly ConcurrentDictionary<(PawnKindDef, Ideo, XenotypeDef), Row> rows = new ConcurrentDictionary<(PawnKindDef, Ideo, XenotypeDef), Row>(); static readonly AccessTools.FieldRef<List<ThingStuffPair>> allPairs = AccessTools.StaticFieldRefAccess<List<ThingStuffPair>>(AccessTools.Field(typeof(PawnWeaponGenerator), "allWeaponPairs"));
+        sealed class Part { public int from, n; public bool ranged; public float allow = 1f; public int hash; } sealed class Row { public Part[] part; public float[] price, sum; public ThingStuffPair[] pair; }      // (the weapons themselves: other mods put the game's list in another order)
+        static readonly ConcurrentDictionary<(PawnKindDef, Ideo, XenotypeDef, ThingDef), Row> rows = new ConcurrentDictionary<(PawnKindDef, Ideo, XenotypeDef, ThingDef), Row>(); static readonly AccessTools.FieldRef<List<ThingStuffPair>> allPairs = AccessTools.StaticFieldRefAccess<List<ThingStuffPair>>(AccessTools.Field(typeof(PawnWeaponGenerator), "allWeaponPairs"));
         static readonly Func<Pawn, ThingStuffPair, float> odds = AccessTools.MethodDelegate<Func<Pawn, ThingStuffPair, float>>(AccessTools.Method(typeof(PawnWeaponGenerator), "GetCommonality")); internal static readonly Action<Thing, Pawn> finish = AccessTools.MethodDelegate<Action<Thing, Pawn>>(AccessTools.Method(typeof(PawnGenerator), "PostProcessGeneratedGear")); public static void Forget() => rows.Clear();
         static Row Make(Pawn p)
         {
-            var all = allPairs(); var k = p.kindDef; var by = new Dictionary<(bool, ThingDef), List<int>>(); for (int i = 0; i < all.Count; i++) { var w = all[i]; if (!k.weaponTags.Any(t => w.thing.weaponTags.Contains(t)) || k.weaponStuffOverride != null && w.stuff != k.weaponStuffOverride || w.stuff != null && !w.stuff.stuffProps.allowedInStuffGeneration || odds(p, w) <= 0f) continue; var key = (w.thing.IsRangedWeapon, w.thing.generateAllowChance < 1f ? w.thing : null); if (!by.TryGetValue(key, out var l)) by[key] = l = new List<int>(); l.Add(i); }
+            var all = allPairs(); var k = p.kindDef; var by = new Dictionary<(bool, ThingDef), List<int>>(); for (int i = 0; i < all.Count; i++) { var w = all[i]; if (!k.weaponTags.Any(t => w.thing.weaponTags.Contains(t)) || k.weaponStuffOverride != null && w.stuff != k.weaponStuffOverride || w.stuff != null && !w.stuff.stuffProps.allowedInStuffGeneration || odds(p, w) <= 0f || !ModCompat.MayHold(w.thing, p.def)) continue; var key = (w.thing.IsRangedWeapon, w.thing.generateAllowChance < 1f ? w.thing : null); if (!by.TryGetValue(key, out var l)) by[key] = l = new List<int>(); l.Add(i); }
             var P = new List<float>(); var S = new List<float>(); var I = new List<int>(); var parts = new List<Part>(); foreach (var b in by) { var q = new Part { from = P.Count, ranged = b.Key.Item1 }; if (b.Key.Item2 != null) { q.allow = b.Key.Item2.generateAllowChance; q.hash = b.Key.Item2.shortHash; } float s = 0f; foreach (int i in b.Value.OrderBy(i => all[i].Price)) { P.Add(all[i].Price); S.Add(s += odds(p, all[i])); I.Add(i); } q.n = P.Count - q.from; parts.Add(q); }
-            return new Row { part = parts.ToArray(), price = P.ToArray(), sum = S.ToArray(), pair = I.ToArray() };
+            return new Row { part = parts.ToArray(), price = P.ToArray(), sum = S.ToArray(), pair = I.Select(i => all[i]).ToArray() };
         }
-        static int Pick(Pawn p, uint number)
+        static bool Pick(Pawn p, uint number, out ThingStuffPair w)
         {
-            var k = p.kindDef; if (k.weaponTags == null || k.weaponTags.Count == 0 || !p.RaceProps.ToolUser || !p.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)) return -1; var off = p.CombinedDisabledWorkTags; if ((off & WorkTags.Violent) != 0) return -1; var r = QuickPeople.Table(rows, (k, p.Ideo, p.genes?.Xenotype), () => Make(p));
+            w = default; var k = p.kindDef; if (k.weaponTags == null || k.weaponTags.Count == 0 || !p.RaceProps.ToolUser || !p.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)) return false; var off = p.CombinedDisabledWorkTags; if ((off & WorkTags.Violent) != 0) return false; var r = QuickPeople.Table(rows, (k, p.Ideo, p.genes?.Xenotype, p.def), () => Make(p));
             float money = k.weaponMoney.min + (k.weaponMoney.max - k.weaponMoney.min) * QuickPeople.F(QuickPeople.Mix(number, 0)); bool shoot = (off & WorkTags.Shooting) == 0; float sum = 0f; int m = r.part.Length; Span<float> to = m <= 64 ? stackalloc float[m] : new float[m]; Span<int> cnt = m <= 64 ? stackalloc int[m] : new int[m];
-            for (int i = 0; i < m; i++) { var q = r.part[i]; to[i] = sum; if (q.ranged && !shoot || q.allow < 1f && !Rand.ChanceSeeded(q.allow, p.thingIDNumber ^ q.hash ^ 28554824)) continue; int c = cnt[i] = QuickPeople.Upto(r.price, q.from, q.n, money); if (c > 0) sum += r.sum[q.from + c - 1]; to[i] = sum; } if (sum <= 0f) return -1;
-            float x = QuickPeople.F(QuickPeople.Mix(number, 1)) * sum; int last = -1; for (int i = 0; i < m; i++) if (cnt[i] > 0) { last = i; if (x < to[i]) break; } { if (last > 0) x -= to[last - 1]; var q = r.part[last]; return r.pair[q.from + Math.Min(QuickPeople.Upto(r.sum, q.from, q.n, x), cnt[last] - 1)]; }
+            for (int i = 0; i < m; i++) { var q = r.part[i]; to[i] = sum; if (q.ranged && !shoot || q.allow < 1f && !Rand.ChanceSeeded(q.allow, p.thingIDNumber ^ q.hash ^ 28554824)) continue; int c = cnt[i] = QuickPeople.Upto(r.price, q.from, q.n, money); if (c > 0) sum += r.sum[q.from + c - 1]; to[i] = sum; } if (sum <= 0f) return false;
+            float x = QuickPeople.F(QuickPeople.Mix(number, 1)) * sum; int last = -1; for (int i = 0; i < m; i++) if (cnt[i] > 0) { last = i; if (x < to[i]) break; } { if (last > 0) x -= to[last - 1]; var q = r.part[last]; w = r.pair[q.from + Math.Min(QuickPeople.Upto(r.sum, q.from, q.n, x), cnt[last] - 1)]; return true; }
         }
         // (as PawnWeaponGenerator.TryGenerateWeaponFor)
         public static void Give(Pawn p, ref PawnGenerationRequest q, uint number)
         {
-            int i = Pick(p, number); if (i < 0) return; p.equipment.DestroyAllEquipment(); var w = allPairs()[i]; var t = (ThingWithComps)ThingMaker.MakeThing(w.thing, w.stuff); finish(t, p); var e = t.TryGetComp<CompEquippable>(); if (e != null) { if (p.kindDef.weaponStyleDef != null) e.parent.StyleDef = p.kindDef.weaponStyleDef; else if (p.Ideo != null) e.parent.StyleDef = p.Ideo.GetStyleFor(t.def); }
+            if (!Pick(p, number, out var w)) return; p.equipment.DestroyAllEquipment(); var t = (ThingWithComps)ThingMaker.MakeThing(w.thing, w.stuff); finish(t, p); var e = t.TryGetComp<CompEquippable>(); if (e != null) { if (p.kindDef.weaponStyleDef != null) e.parent.StyleDef = p.kindDef.weaponStyleDef; else if (p.Ideo != null) e.parent.StyleDef = p.Ideo.GetStyleFor(t.def); }
             float code = q.BiocodeWeaponChance > 0f ? q.BiocodeWeaponChance : p.kindDef.biocodeWeaponChance; if (Rand.Value < code) t.TryGetComp<CompBiocodable>()?.CodeFor(p); p.equipment.AddEquipment(t);
         }
     }
@@ -82,8 +82,8 @@ namespace GoneToPlaid
         }
         static void Install(Pawn p, ThingDef d, uint number)
         {
-            var o = Ops(p, d); if (o.Length == 0) { game(p, d); return; } var x = o[QuickPeople.Of(QuickPeople.Mix(number, 0), o.Length)]; if (!x.r.targetsBodyPart) { x.r.Worker.ApplyOnPawn(p, null, null, nothing, null); return; }
-            BodyPartRecord part = null; if (x.way == 0) { var l = x.r.Worker.GetPartsToApplyOn(p, x.r).ToList(); if (l.Count > 0) part = l[QuickPeople.Of(QuickPeople.Mix(number, 1), l.Count)]; } else { ulong m = Where(p, x.r, x.on, x.way); int n = BitOperations.PopCount(m); if (n > 0) part = BodyOf(p.RaceProps.body).part[QuickPeople.Nth(m, QuickPeople.Of(QuickPeople.Mix(number, 1), n))]; }
+            var o = Ops(p, d); if (o.Length == 0 || ModCompat.Module(d)) { game(p, d); return; } var x = o[QuickPeople.Of(QuickPeople.Mix(number, 0), o.Length)]; if (!x.r.targetsBodyPart) { x.r.Worker.ApplyOnPawn(p, null, null, nothing, null); return; }
+            BodyPartRecord part = null; if (x.way == 0 || ModCompat.AskAboutParts(p)) { var l = x.r.Worker.GetPartsToApplyOn(p, x.r).ToList(); if (l.Count > 0) part = l[QuickPeople.Of(QuickPeople.Mix(number, 1), l.Count)]; } else { ulong m = Where(p, x.r, x.on, x.way); int n = BitOperations.PopCount(m); if (n > 0) part = BodyOf(p.RaceProps.body).part[QuickPeople.Nth(m, QuickPeople.Of(QuickPeople.Mix(number, 1), n))]; }
             if (part != null) x.r.Worker.ApplyOnPawn(p, part, null, nothing, null); else if (d.GetCompProperties<CompProperties_UseEffectInstallImplant>() != null) game(p, d);
         }
     }
@@ -191,7 +191,7 @@ namespace GoneToPlaid
         // (as PawnApparelGenerator.GenerateStartingApparelFor)
         public static bool Give(Pawn p, ref PawnGenerationRequest q)
         {
-            var k = p.kindDef; if (!Vector256.IsHardwareAccelerated || k == null || p.apparel == null || !p.RaceProps.ToolUser || !p.RaceProps.IsFlesh || p.RaceProps.IsAnomalyEntity || k.nakedChance > 0f || q.ForceAddFreeWarmLayerIfNeeded || p.IsMutant || space(p, q) || poison(p, q) > 0f) return false; var t = Garments(); if (t == null) return false;
+            var k = p.kindDef; if (!Vector256.IsHardwareAccelerated || k == null || p.apparel == null || !p.RaceProps.ToolUser || !p.RaceProps.IsFlesh || p.RaceProps.IsAnomalyEntity || k.nakedChance > 0f || q.ForceAddFreeWarmLayerIfNeeded || p.IsMutant || ModCompat.OwnClothes(p) || space(p, q) || poison(p, q) > 0f) return false; var t = Garments(); if (t == null) return false;
             var r = QuickPeople.Table(rows, (k, p.Faction?.def, p.gender, p.DevelopmentalStage, p.def), () => Make(t, p)); if (r.leave) return false;
             // his beliefs come first: somebody who goes naked only gets what he has to wear. The player's own people are left out of that, as in the game
             bool naked = p.Ideo != null && IdeoUtility.IdeoPrefersNudityForGender(p.Ideo, p.gender) && (p.Faction == null || !p.Faction.IsPlayer) || !p.IsColonist && p.story?.traits != null && p.story.traits.HasTrait(TraitDefOf.Nudist);

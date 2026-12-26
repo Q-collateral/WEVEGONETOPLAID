@@ -29,7 +29,7 @@ namespace GoneToPlaid
             var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; if (m == null) return null; if (states.TryGetValue(m, out s)) return last = s;
             if (m.cellIndices.NumGridCells == 0) return null; s = new State { map = m, w = m.Size.x, h = m.Size.z, walks = new EnemiesNear.Walk[(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(m.cellIndices.NumGridCells / 1500, 4096, 1 << 16))] }; s.bw = (s.w + 7) >> 3; s.bh = (s.h + 7) >> 3; for (int k = 0; k < Kinds; k++) s.at[k] = new int[s.bw * s.bh]; states.Add(m, s); return last = s;
         }
-        static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && states.TryGetValue(m, out s) ? s : null; }
+        static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && !ModCompat.Preview && states.TryGetValue(m, out s) ? s : null; }
         public static void Forget() { last = null; states.Clear(); BeautyTiles.Forget(); }
         internal static void CameAll(Map m, int[] tile, int n) { if (Known(m) == null) return; int w = m.Size.x; for (int q = 0; q < n; q++) Tile(m, Looks, new IntVec3(tile[q] % w, 0, tile[q] / w)); }
         public static void Tile(Map m, int kind, IntVec3 c) { var s = Known(m); if (s == null || (uint)c.x >= (uint)s.w || (uint)c.z >= (uint)s.h) return; told++; s.at[kind][(c.z >> 3) * s.bw + (c.x >> 3)] = Next(); }

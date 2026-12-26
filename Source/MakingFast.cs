@@ -20,19 +20,19 @@ namespace GoneToPlaid
     // Making a map, for the steps that grow with the size of the map or with its square (recorded on 3000 x 3000, 24 December). The map that comes out is the game's, tile for tile and thing for thing.
     public static class Making
     {
-        internal static Map map; static int thread, firstId; public static bool Off;      // (for a comparison: these parts left out)
+        internal static Map map; static int thread, firstId; static bool off; public static bool Off { get => off || ModCompat.Preview; set => off = value; }      // (for a comparison: these parts left out; and while Map Preview draws, on its thread)
         internal static bool On => map != null && Environment.CurrentManagedThreadId == thread;
         public static long skippedThoughts, askedThoughts, roomsAsked, roomsAtOnce, roomsInOrder, bands, bandHits, bandTiles, singles, rockTypes, costs, areaTiles, areas; public static double bandMs, costMs, areaMs; public static bool Verify; public static long compared, wrong; public static string firstWrong = "";
-        public static void Zero() { PeopleCores.Zero(); Sleepers.Zero(); QuickPeople.Zero(); Wardrobe.Zero(); Styles.Zero(); NamesTaken.Zero(); RocksFast.Zero(); BigRooms.Zero(); GroupPlaces.Zero(); LightRoom.Zero(); LavaLight.Zero(); LightsFast.Zero(); NoiseWide.Zero(); RiverDepths.Zero(); RiverGrow.Zero(); PeopleKnown.Zero(); ReuseKnown.Zero(); ShrineTable.Zero(); HerdCount.Zero(); RiverTiles.Zero(); PollutionWhole.Zero(); skippedThoughts = askedThoughts = roomsAsked = roomsAtOnce = roomsInOrder = bands = bandHits = bandTiles = singles = rockTypes = costs = areaTiles = areas = compared = wrong = 0; bandMs = costMs = areaMs = 0; firstWrong = ""; CavesFast.Zero(); HivesFast.Zero(); RoomsOnce.Zero(); }
+        public static void Zero() { PeopleCores.Zero(); Sleepers.Zero(); QuickPeople.Zero(); Wardrobe.Zero(); Styles.Zero(); NamesTaken.Zero(); RocksFast.Zero(); BigRooms.Zero(); GroupPlaces.Zero(); LightRoom.Zero(); LavaLight.Zero(); LightsFast.Zero(); NoiseWide.Zero(); RiverDepths.Zero(); RiverGrow.Zero(); PeopleKnown.Zero(); ReuseKnown.Zero(); ShrineTable.Zero(); HerdCount.Zero(); RiverTiles.Zero(); PollutionWhole.Zero(); skippedThoughts = askedThoughts = roomsAsked = roomsAtOnce = roomsInOrder = bands = bandHits = bandTiles = singles = rockTypes = costs = areaTiles = areas = compared = wrong = 0; bandMs = costMs = areaMs = 0; firstWrong = ""; CavesFast.Zero(); HivesFast.Zero(); LandformsFast.Zero(); IslandsFast.Zero(); RoomsOnce.Zero(); }
         internal static void Wrong(string s) { if (wrong++ == 0) { firstWrong = s; Log.Warning("[Gone to Plaid] Making a map: a result differs from the game's: " + s); } }
         static bool Wanted => PlaidMod.Settings.speedMaking;
-        public static string Report() => $"making the map: numbers of noise worked out by all cores {bandTiles:N0} in {bands} bands ({bandMs:0} ms), used {bandHits:N0}, one at a time {singles:N0}; rooms asked for old temperatures {roomsAsked:N0} times, answered from the changed tiles alone {roomsAtOnce:N0}, in order {roomsInOrder:N0}; new people and animals nobody can mourn {skippedThoughts:N0} of {askedThoughts:N0}; path costs of changed tiles {costs:N0} times ({costMs:0} ms); open ground looked at {areas} times ({areaMs:0} ms); rock types known {rockTypes:N0}; compared {compared:N0}, wrong {wrong}{(firstWrong == "" ? "" : ": " + firstWrong)}" + "; " + CavesFast.Report() + "; " + HivesFast.Report() + "; " + RoomsOnce.Report();
+        public static string Report() => $"making the map: numbers of noise worked out by all cores {bandTiles:N0} in {bands} bands ({bandMs:0} ms), used {bandHits:N0}, one at a time {singles:N0}; rooms asked for old temperatures {roomsAsked:N0} times, answered from the changed tiles alone {roomsAtOnce:N0}, in order {roomsInOrder:N0}; new people and animals nobody can mourn {skippedThoughts:N0} of {askedThoughts:N0}; path costs of changed tiles {costs:N0} times ({costMs:0} ms); open ground looked at {areas} times ({areaMs:0} ms); rock types known {rockTypes:N0}; compared {compared:N0}, wrong {wrong}{(firstWrong == "" ? "" : ": " + firstWrong)}" + "; " + CavesFast.Report() + "; " + HivesFast.Report() + LandformsFast.Report() + IslandsFast.Report() + "; " + RoomsOnce.Report();
 
         [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateContentsIntoMap))]
         static class Patch_Contents
         {
-            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); }
-            [HarmonyPriority(Priority.Last)] static void Finalizer() { map = null; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
+            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { if (ModCompat.Preview) return; RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); }
+            [HarmonyPriority(Priority.Last)] static void Finalizer() { if (ModCompat.Preview) return; map = null; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
         }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -123,7 +123,8 @@ namespace GoneToPlaid
             // these work with nothing but their numbers (a cache, a function from outside or the planet aren't among them)
             static readonly HashSet<Type> pure = new HashSet<Type>(new[] { "Abs", "Add", "AxisAsValueX", "AxisAsValueZ", "Blend", "Clamp", "Const", "CurveSimple", "CutOff", "Displace", "DistFromAxis", "DistFromAxis_Directional", "DistFromCone", "DistFromPoint", "DistFromPointAxes", "Exponent", "InverseLerp", "Invert", "Max", "Min", "Multiply", "OneMinus", "Perlin", "Power", "PowerKeepSign", "RidgedMultifractal", "Rotate", "Scale", "ScaleBias", "Select", "SmoothMin", "Subtract", "Translate", "Turbulence", "Voronoi2D" }.Select(n => typeof(ModuleBase).Assembly.GetType("Verse.Noise." + n)).Where(t => t != null));
             static readonly Dictionary<Type, bool> changed = new Dictionary<Type, bool>(); static bool Changed(Type t) { if (!changed.TryGetValue(t, out bool b)) changed[t] = b = Optimizations.OthersPatch(AccessTools.Method(t, "GetValue", new[] { typeof(double), typeof(double), typeof(double) })); return b; }
-            static bool Plain(ModuleBase m, int depth) { if (m == null || depth > 24 || m.IsDisposed || !pure.Contains(m.GetType()) || Changed(m.GetType())) return false; if (m.modules != null) foreach (var x in m.modules) if (x == null || !Plain(x, depth + 1)) return false; return true; }
+            internal static bool Pure(Type t) => pure.Contains(t) && !Changed(t);
+            internal static bool Plain(ModuleBase m, int depth) { if (m == null || depth > 24 || m.IsDisposed || !pure.Contains(m.GetType()) || Changed(m.GetType())) return false; if (m.modules != null) foreach (var x in m.modules) if (x == null || !Plain(x, depth + 1)) return false; return true; }
             internal static void Forget() { Array.Clear(bandsOf); count = next = 0; last = null; }
             [HarmonyPatch(typeof(ModuleBase), nameof(ModuleBase.GetValue), new[] { typeof(IntVec3) })]
             static class Patch
@@ -151,11 +152,13 @@ namespace GoneToPlaid
         // The rock types of the place are drawn by lot from the same numbers every time somebody asks: for every group of rock chunks.
         public static class RockTypes
         {
-            static PlanetTile tile; static List<ThingDef> types; internal static void Forget() => types = null;
+            static PlanetTile tile; static List<ThingDef> types; internal static void Forget() => types = null; static bool looked, others;
+            // (Geological Landforms remembers them itself, and may choose others)
+            static bool Others() { if (!looked) { looked = true; others = Optimizations.OthersPatch(AccessTools.Method(typeof(World), nameof(World.NaturalRockTypesIn))); } return others; }
             [HarmonyPatch(typeof(World), nameof(World.NaturalRockTypesIn))]
             static class Patch
             {
-                static bool Prepare() => Wanted; static bool Prefix(PlanetTile __0, ref IEnumerable<ThingDef> __result, out bool __state) { __state = false; if (!On) return true; if (types != null && __0 == tile) { rockTypes++; __result = types; return false; } __state = true; return true; }
+                static bool Prepare() => Wanted; static bool Prefix(PlanetTile __0, ref IEnumerable<ThingDef> __result, out bool __state) { __state = false; if (!On || Others()) return true; if (types != null && __0 == tile) { rockTypes++; __result = types; return false; } __state = true; return true; }
                 static void Postfix(PlanetTile __0, ref IEnumerable<ThingDef> __result, bool __state) { if (!__state || __result == null) return; types = __result.ToList(); tile = __0; __result = types; }
             }
         }
@@ -169,7 +172,7 @@ namespace GoneToPlaid
             static bool Prefix(PathGrid __instance)
             {
                 var p = __instance; if (!On || !p.dirty.IsCreated || !ReferenceEquals(p.map, map) || map.Size.y != 1) return true; int w = map.Size.x, h = map.Size.z; if (w * h < 40000) return true;
-                if (!looked) { looked = true; var t = typeof(PathGrid); others = Optimizations.OthersPatch(AccessTools.Method(t, "RecalcuateCellDirect")) || Optimizations.OthersPatch(AccessTools.Method(t, "CalculatedCostAt")) || Optimizations.OthersPatch(AccessTools.Method(t, "NotifyCellDirtied")); } if (others) return true;
+                if (!looked) { looked = true; var t = typeof(PathGrid); others = Optimizations.OthersPatch(AccessTools.Method(t, "RecalcuateCellDirect"), ModCompat.For.Costs) || Optimizations.OthersPatch(AccessTools.Method(t, "CalculatedCostAt"), ModCompat.For.Costs) || Optimizations.OthersPatch(AccessTools.Method(t, "NotifyCellDirtied"), ModCompat.For.Costs); } if (others) return true;
                 var sw = Stopwatch.StartNew(); var bad = 0; WorkScheduler.For(h, 8, (a, b) => { for (int z = a; z < b; z++) for (int x = 0, i = z * w; x < w; x++, i++) if (p.dirty.IsSet(i)) p.pathGrid[i] = p.CalculatedCostAt(new IntVec3(x, 0, z), true, IntVec3.Invalid, null); });
                 // each of them is told as the game does; before there are regions one is enough (see above)
                 bool ready = AccessTools.FieldRefAccess<RegionAndRoomUpdater, bool>(map.regionAndRoomUpdater, "initialized"); for (int i = 0, n = w * h; i < n; i++) { if (!p.dirty.IsSet(i)) continue; p.NotifyCellDirtied(new IntVec3(i % w, 0, i / w)); if (!ready && map.regionDirtyer.dirtyCells.Count > 0) break; }

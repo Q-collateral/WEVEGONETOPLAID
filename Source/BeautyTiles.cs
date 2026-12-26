@@ -48,16 +48,16 @@ namespace GoneToPlaid
             int f = Time.frameCount;
             if (othersChecked >= 0 && f - othersChecked < 600) return others;
             othersChecked = f;
-            others = Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.CellBeauty)))
-                || Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.FillBeautyRelevantCells)))
-                || Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)));
+            others = Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.CellBeauty)), ModCompat.For.Beauty)
+                || Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.FillBeautyRelevantCells)), ModCompat.For.Beauty)
+                || Optimizations.OthersPatch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)), ModCompat.For.Beauty);
             return others;
         }
 
         [HarmonyPriority(Priority.Last)]
         static bool Prefix(IntVec3 root, Map map, ref float __result, bool __runOriginal)
         {
-            if (!__runOriginal || bypass || off || !PlaidMod.Settings.speedBeauty || map == null || !UnityData.IsInMainThread || OthersPatchIt()) return true;
+            if (!__runOriginal || bypass || off || !PlaidMod.Settings.speedBeauty || map == null || !UnityData.IsInMainThread || OthersPatchIt() || ModCompat.OwnBeauty(map)) return true;
             if (!root.IsValid || !root.InBounds(map)) return true;
             float r = Look(root, map);
             looks++; everLooks++;
@@ -146,7 +146,7 @@ namespace GoneToPlaid
                 if (biotech && c.IsPolluted(m)) f |= Polluted;
                 var sg = storage.SlotGroupAt(c);
                 if (sg != null && sg.parent.IgnoreStoredThingsBeauty) f |= Hides;
-                var list = lists[i]; int version = versionOf(list); ushort floor = terrain.TerrainAt(i).index;
+                var list = lists[i]; int version = versionOf(list); ushort floor = terrain.TerrainAt(i).shortHash;      // (its number can be that of another floor, if a mod brings its own sort of floors)
                 if (block == null) { block = blocks[b] = new Cell[Side * Side]; blocksMade++; }
                 ref Cell e = ref block[((z & (Side - 1)) << Shift) | (x & (Side - 1))];
                 if ((e.flags & ~(Special | Content)) != f || e.version != version || e.terrain != floor || (ushort)(now - e.when) > MaxAge)

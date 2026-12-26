@@ -41,7 +41,7 @@ namespace GoneToPlaid
             var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; if (states.TryGetValue(m, out s)) return last = s;
             int n = m.cellIndices.NumGridCells; s = new State { map = m, cells = n, width = m.Size.x, bits = new uint[(n >> 3) + 1] }; states.Add(m, s); return last = s;
         }
-        static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && states.TryGetValue(m, out s) ? s : null; }
+        static State Known(Map m) { var s = last; if (s != null && ReferenceEquals(s.map, m)) return s; return m != null && !ModCompat.Preview && states.TryGetValue(m, out s) ? s : null; }
         internal static void CameAll(Map m, int[] tile, int n) { if (states == null || Known(m) == null) return; int w = m.Size.x; for (int q = 0; q < n; q++) Forget(m, new IntVec3(tile[q] % w, 0, tile[q] / w)); }
         static void Forget(Map m, IntVec3 c) { var s = Known(m); if (s == null || (uint)c.x >= (uint)s.width) return; int i = c.z * s.width + c.x; if ((uint)i < (uint)s.cells) { s.bits[i >> 3] &= ~((CalmBit | Where) << ((i & 7) << 2)); Again(s, c.x, c.z); } }
 
@@ -104,7 +104,7 @@ namespace GoneToPlaid
         static bool Others()
         {
             int t = GenTicks.TicksGame / 5000; if (othersAt == t) return others; othersAt = t; bool o = false;
-            foreach (var (c, n) in new[] { (typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), (typeof(SteadyEnvironmentEffects), "TryDoDeteriorate"), (typeof(TempTerrainManager), "DoCellSteadyEffects"), (typeof(FreezeManager), "DoCellSteadyEffects"), (typeof(FreezeManager), "DoWaterFreezing"), (typeof(FreezeManager), "DoIceMelting"), (typeof(GasUtility), "DoSteadyEffects"), (typeof(GameConditionManager), "DoSteadyEffects") }) o |= Optimizations.OthersPatch(AccessTools.Method(c, n));
+            foreach (var (c, n) in new[] { (typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), (typeof(SteadyEnvironmentEffects), "TryDoDeteriorate"), (typeof(TempTerrainManager), "DoCellSteadyEffects"), (typeof(FreezeManager), "DoCellSteadyEffects"), (typeof(FreezeManager), "DoWaterFreezing"), (typeof(FreezeManager), "DoIceMelting"), (typeof(GasUtility), "DoSteadyEffects"), (typeof(GameConditionManager), "DoSteadyEffects") }) o |= Optimizations.OthersPatch(AccessTools.Method(c, n), ModCompat.For.Weather);
             others = o; return o;
         }
         static bool Effects(GameConditionManager g)
@@ -118,7 +118,7 @@ namespace GoneToPlaid
             gas = m.gasGrid != null && m.gasGrid.anyGasEverAdded && ModsConfig.AnomalyActive; int n = DefDatabase<ThingDef>.DefCount; if (kindsFor != n) { kindsFor = n; kinds = new byte[n + 1]; }
         }
 
-        static byte Kind(Thing t) { byte k = kinds[t.def.index]; if (k != 0) return k; k = t is Filth ? (byte)2 : t is Corpse || t.def.CanEverDeteriorate ? (byte)3 : (byte)1; return kinds[t.def.index] = k; }
+        static byte Kind(Thing t) { byte k = kinds[t.def.index]; if (k != 0) return k; k = t is Filth ? (byte)2 : t is Corpse || t.def.CanEverDeteriorate || ModCompat.Weathers(t.def) ? (byte)3 : (byte)1; return kinds[t.def.index] = k; }
         // can the ground or a thing here do something by itself?
         static bool Calm(State s, Map m, int i)
         {
@@ -159,18 +159,18 @@ namespace GoneToPlaid
         static void Steady(SteadyEnvironmentEffects e, IntVec3 c)
         {
             var m = e.map; if (tick != GenTicks.TicksGame || !ReferenceEquals(now, m)) NewTick(m); if (!usable) { e.DoCellSteadyEffects(c); return; }
-            var s = last; steady++; if (steadyFirst != tick) { steadyFirst = tick; conditions = Effects(m.gameConditionManager); storm = e.snowRate > 0.001f || ModsConfig.OdysseyActive && e.sandRate > 0.001f; room = null; Ahead(m, s, e.cycleIndex, true); }
+            var s = last; steady++; if (steadyFirst != tick) { steadyFirst = tick; conditions = Effects(m.gameConditionManager); storm = e.snowRate > 0.001f || ModsConfig.OdysseyActive && e.sandRate > 0.001f; room = null; glitters = ModCompat.Glitters(m, out glitter); Ahead(m, s, e.cycleIndex, true); }
             int i = c.z * s.width + c.x; bool plain = false;
             if (!m.regionDirtyer.AnyDirty && Calm(s, m, i) && NoSnow(s, m, i))
             {
                 int at = Place(s, i); if (at != 0 && MapWork.Has(MapWork.Outside)) { atOnce++; plain = !storm || m.roofGrid.Roofed(i); if (Check && atOnce % 31 == 0) SamePlace(m, s, i, at); }
                 else { var r = RoomOf(m, i); if (r == null) { plain = !storm || m.roofGrid.Roofed(i); Put(s, i, NoRoom); } else { Look(r); plain = roomOut ? !storm || m.roofGrid.Roofed(i) : roomTemp <= SteadyEnvironmentEffects.AutoIgnitionTemperatureRange.min; Learn(s, i, r); } }
             }
-            if (plain && gas && m.gasGrid.DensityAt(i, GasType.DeadlifeDust) > 0) plain = false;
+            if (plain && gas && m.gasGrid.DensityAt(i, GasType.DeadlifeDust) > 0) plain = false; if (plain && glitters && glitter.Contains(c) && !(Place(s, i) == Outdoors && s.temp >= 0f)) plain = false;
             if (plain) { steadyCalm++; if (Check && steady % 97 == 0) Compare(e, c); if (conditions) { m.gameConditionManager.DoSteadyEffects(c, m); room = null; } return; }
             e.DoCellSteadyEffects(c); room = null;
         }
-        static int steadyFirst = -1, frostFirst = -1;
+        static int steadyFirst = -1, frostFirst = -1; static bool glitters; static CellRect glitter;
         static bool Bare(Map m, int i) { var a = m.snowGrid.depthGrid; if (a.IsCreated && a[i] > 0f) return false; if (!ModsConfig.OdysseyActive) return true; var b = m.sandGrid.depthGrid; return !b.IsCreated || b[i] <= 0f; }
 
         static bool NoSnow(State s, Map m, int i) { if (!MapWork.Has(MapWork.Outside)) return Bare(m, i); ref uint w = ref s.bits[i >> 3]; uint b = BareBit << ((i & 7) << 2); if ((w & b) != 0) { if (Check && !Bare(m, i)) Wrong("snow at " + i); return true; } if (!Bare(m, i)) return false; w |= b; return true; }
@@ -222,7 +222,7 @@ namespace GoneToPlaid
         // how many tiles: none for the game's loop where they were done in turn order
         static IEnumerable<CodeInstruction> Counted(this IEnumerable<CodeInstruction> code, string mine)
         {
-            var many = AccessTools.Method(typeof(Mathf), nameof(Mathf.CeilToInt), new[] { typeof(float) }); int n = 0; foreach (var x in code) { yield return x; if (x.Calls(many)) { n++; yield return new CodeInstruction(OpCodes.Ldarg_0); yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(WeatherTiles), mine)); } } if (n != 1) throw new Exception("the number of tiles for the weather is worked out differently than expected (" + n + ")");
+            var many = AccessTools.Method(typeof(Mathf), nameof(Mathf.CeilToInt), new[] { typeof(float) }); int n = 0; foreach (var x in code) { yield return x; if (x.Calls(many) || x.operand is MethodInfo q && ModCompat.CountsTiles(q)) { n++; yield return new CodeInstruction(OpCodes.Ldarg_0); yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(WeatherTiles), mine)); } } if (n != 1) throw new Exception("the number of tiles for the weather is worked out differently than expected (" + n + ")");
         }
         static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> code, MethodInfo from, string to)
         {

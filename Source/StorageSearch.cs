@@ -48,9 +48,9 @@ namespace GoneToPlaid
             othersChecked = f;
             try
             {
-                othersPatch = Optimizations.OthersPatch(AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(Thing) }))
-                    || Optimizations.OthersPatch(AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(ThingDef) }))
-                    || Optimizations.OthersPatch(AccessTools.Method(typeof(StorageSettings), nameof(StorageSettings.AllowedToAccept), new[] { typeof(Thing) }))
+                othersPatch = Optimizations.OthersPatch(AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(Thing) }), ModCompat.For.Accept)
+                    || Optimizations.OthersPatch(AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(ThingDef) }), ModCompat.For.Accept)
+                    || Optimizations.OthersPatch(AccessTools.Method(typeof(StorageSettings), nameof(StorageSettings.AllowedToAccept), new[] { typeof(Thing) }), ModCompat.For.Accept)
                     || Optimizations.OthersPatch(AccessTools.Method(typeof(SpecialThingFilterWorker), nameof(SpecialThingFilterWorker.Matches)));
             }
             catch { othersPatch = true; }
@@ -65,13 +65,13 @@ namespace GoneToPlaid
         // does the list say the same about every thing of this kind, whatever its state?
         internal static bool KindOnly(ThingFilter f, ThingDef d)
         {
-            if (f == null || f.GetType() != typeof(ThingFilter) || onlySpecialOf(f) || d.thingClass == null || typeof(Book).IsAssignableFrom(d.thingClass) || d.useHitPoints && f.CaresAboutHitPoints || qOf(f) != QualityRange.All && d.FollowQualityThingFilter()) return false;
+            if (f == null || f.GetType() != typeof(ThingFilter) || onlySpecialOf(f) || d.thingClass == null || ModCompat.AskGame(d) || typeof(Book).IsAssignableFrom(d.thingClass) || d.useHitPoints && f.CaresAboutHitPoints || qOf(f) != QualityRange.All && d.FollowQualityThingFilter()) return false;
             var sf = sfOf(f); if (sf != null) for (int i = 0; i < sf.Count; i++) if (sf[i] == null || d.IsWithinCategory(sf[i].parentCategory)) return false; return true;
         }
 
         public static bool Accepts(StorageSettings s, Thing t)
         {
-            if (!On || s.GetType() != typeof(StorageSettings)) { game++; return s.AllowedToAccept(t); }
+            if (!On || s.GetType() != typeof(StorageSettings) || ModCompat.AskGame(t)) { game++; return s.AllowedToAccept(t); }
             asks++;
             bool r = AcceptsInner(s, t, 0);
             if (asks <= 200 || asks % 1000 == 0)

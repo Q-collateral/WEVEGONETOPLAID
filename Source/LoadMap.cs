@@ -19,7 +19,7 @@ namespace GoneToPlaid
         public static void Zero() { placeMs = costMs = regionMs = homeMs = gridMs = 0; placed = costs = costChanged = regions = regionThings = home = grids = checkedN = wrong = 0; Wrong = ""; }
         public static string Report() => $"placing {placeMs:N0} ms; path costs of the whole map {costs:N0} times, {costMs:N0} ms ({costChanged:N0} tiles became open or closed); lists of {regions:N0} regions with {regionThings:N0} entries {regionMs:N0} ms; dirt in the home area {home:N0} times, {homeMs:N0} ms; new tile lists {grids:N0} times, {gridMs:N0} ms"
             + (checkedN > 0 ? $"; compared with the game's way {checkedN:N0}, wrong {wrong:N0}{Wrong}" : "");
-        static bool Others(params MethodBase[] m) => m.Any(x => x == null || Optimizations.OthersPatch(x));
+        static bool Others(params MethodBase[] m) => Others(ModCompat.For.Anything, m); static bool Others(ModCompat.For what, params MethodBase[] m) => m.Any(x => x == null || ModCompat.Others(x, what));
         static void Differs(string w) { wrong++; if (Wrong == "") { Wrong = " (first: " + w + ")"; Log.Warning("[Gone to Plaid] Loading: " + w); } }
 
         // ---------------------------------------------------------------- placing
@@ -88,7 +88,7 @@ namespace GoneToPlaid
             static bool Prefix(PathGrid __instance)
             {
                 if (!LoadWork.Has(LoadWork.Setup)) return true; var m = __instance.map; int w = m.Size.x, h = m.Size.z, n = w * h; if (n < 40000 || __instance.dirty.IsCreated || m.Size.y != 1) return true;
-                if (!looked) { looked = true; var t = typeof(PathGrid); others = Others(AccessTools.Method(t, "RecalcuateCellDirect"), AccessTools.Method(t, "CalculatedCostAt"), AccessTools.Method(t, "RecalculatePerceivedPathCostAt", new[] { typeof(IntVec3) }), AccessTools.Method(t, "RecalculatePerceivedPathCostAt", new[] { typeof(IntVec3), typeof(bool).MakeByRefType() }), AccessTools.Method(t, "NotifyCellDirtied"), AccessTools.Method(t, "RecalculateAllPerceivedPathCosts")); }
+                if (!looked) { looked = true; var t = typeof(PathGrid); others = Others(ModCompat.For.Costs, AccessTools.Method(t, "RecalcuateCellDirect"), AccessTools.Method(t, "CalculatedCostAt"), AccessTools.Method(t, "RecalculatePerceivedPathCostAt", new[] { typeof(IntVec3) }), AccessTools.Method(t, "RecalculatePerceivedPathCostAt", new[] { typeof(IntVec3), typeof(bool).MakeByRefType() }), AccessTools.Method(t, "NotifyCellDirtied"), AccessTools.Method(t, "RecalculateAllPerceivedPathCosts")); }
                 if (others) return true;
                 try
                 {
@@ -131,7 +131,7 @@ namespace GoneToPlaid
             static void Prefix(RegionAndRoomUpdater __instance)
             {
                 later = null; if (!LoadWork.Has(LoadWork.Setup)) return; var m = __instance.map; if (m.regionDirtyer.dirtyCells.Count < 40000) return;
-                if (!lookedR) { lookedR = true; var t = typeof(RegionListersUpdater); othersR = Others(AccessTools.Method(t, "RegisterInRegions"), AccessTools.Method(t, "RegisterAllAt"), AccessTools.Method(t, "GetTouchableRegions"), AccessTools.Method(typeof(RegionMaker), "RegisterThingsInRegionListers"), AccessTools.Method(typeof(ListerThings), nameof(ListerThings.Add)), AccessTools.Method(typeof(ListerThings), nameof(ListerThings.EverListable))); }
+                if (!lookedR) { lookedR = true; var t = typeof(RegionListersUpdater); othersR = Others(ModCompat.For.Regions, AccessTools.Method(t, "RegisterInRegions"), AccessTools.Method(t, "RegisterAllAt"), AccessTools.Method(t, "GetTouchableRegions"), AccessTools.Method(typeof(RegionMaker), "RegisterThingsInRegionListers"), AccessTools.Method(typeof(ListerThings), nameof(ListerThings.Add)), AccessTools.Method(typeof(ListerThings), nameof(ListerThings.EverListable))); }
                 if (!othersR) { later = new List<Region>(8192); maker = m.regionMaker; }
             }
             // (first of all that comes after it, so everybody else already finds the lists filled)

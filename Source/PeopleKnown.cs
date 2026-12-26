@@ -87,7 +87,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.SetDead))]
         static class Patch_Dead { static bool Prepare() => PeopleKnown.Prepare(); static void Postfix(Pawn ___pawn) { if (of != null) suspects.Add(___pawn); } }
         [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateContentsIntoMap))]
-        static class Patch_Done { static bool Prepare() => PeopleKnown.Prepare(); [HarmonyPriority(Priority.Last)] static void Finalizer() => Forget(); }
+        static class Patch_Done { static bool Prepare() => PeopleKnown.Prepare(); [HarmonyPriority(Priority.Last)] static void Finalizer() { if (!ModCompat.Preview) Forget(); } }
     }
 
     // Reusing people. Before somebody new is made the game looks whether one of those away from the map would do: it counts them all, throws a die (up to 80% yes) and then tries every single one of them, also when an animal is wanted and all of them are people.
@@ -97,7 +97,7 @@ namespace GoneToPlaid
         public static bool Off; static WorldPawns of; static int changes, listed = -1, listedAt = -1, counted = -1, countedAt = -1, since; static WorldPawnSituation countedFor; static int count; static readonly Dictionary<ThingDef, List<Pawn>> by = new Dictionary<ThingDef, List<Pawn>>(); static readonly List<Pawn> nobody = new List<Pawn>(); static bool looked, others;
         public static long asked, none, tried, counts, countsKept; public static void Zero() => asked = none = tried = counts = countsKept = 0; public static void Forget() { by.Clear(); of = null; listed = counted = -1; }
         public static string Report() => asked + counts == 0 ? "" : $"could somebody away from the map be used again: asked {asked:N0} times, {none:N0} times nobody of that race, {tried:N0} people tried; counted {counts:N0} times, {countsKept:N0} times known";
-        static bool Others() { if (!looked) { looked = true; foreach (var n in new[] { "GetValidCandidatesToRedress", "IsValidCandidateToRedress" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(PawnGenerator), n))) others = true; } return others; }
+        static bool Others() { if (!looked) { looked = true; foreach (var n in new[] { "GetValidCandidatesToRedress", "IsValidCandidateToRedress" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(PawnGenerator), n), ModCompat.For.Reuse)) others = true; } return others; }
         static readonly Func<WorldPawns, Pawn, WorldPawnSituation> where = AccessTools.MethodDelegate<Func<WorldPawns, Pawn, WorldPawnSituation>>(AccessTools.Method(typeof(WorldPawns), nameof(WorldPawns.GetSituation))); static readonly Func<Pawn, PawnGenerationRequest, bool> would = AccessTools.MethodDelegate<Func<Pawn, PawnGenerationRequest, bool>>(AccessTools.Method(typeof(PawnGenerator), "IsValidCandidateToRedress"));
         static List<Pawn> OfRace(WorldPawns w, ThingDef race)
         {

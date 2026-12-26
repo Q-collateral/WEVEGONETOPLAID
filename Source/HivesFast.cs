@@ -41,18 +41,19 @@ namespace GoneToPlaid
         static bool Good(IntVec3 c) => c.Standable(map) && c.GetFirstItem(map) == null && c.GetFirstBuilding(map) == null && c.GetFirstPawn(map) == null;
         static void Set(int i, bool yes) { ref ulong q = ref free[i >> 6]; ulong b = 1UL << (i & 63); if (((q & b) != 0) == yes) return; q ^= b; nFree += yes ? 1 : -1; }
 
+        static bool looked, others; static bool Others() { if (!looked) { looked = true; foreach (var n in new[] { "Generate", "TryFindHiveSpawnCell", "CanSpawnHiveAt" }) { var m = AccessTools.Method(typeof(GenStep_CaveHives), n); others |= m != null && Optimizations.OthersPatch(m, ModCompat.For.Hives); } } return others; }
         [HarmonyPatch(typeof(GenStep_CaveHives), nameof(GenStep_CaveHives.Generate))]
         static class Patch_All
         {
             static bool Prepare() => PlaidMod.Settings.speedMaking;
             static bool Prefix(GenStep_CaveHives __instance, Map __0)
             {
-                var m = __0; if (Making.Off || m.Size.y != 1) return true; if (!Find.Storyteller.difficulty.allowCaveHives || Faction.OfInsects == null) return false; var sw = Stopwatch.StartNew();
+                var m = __0; if (Making.Off || m.Size.y != 1 || Others()) return true; if (!Find.Storyteller.difficulty.allowCaveHives || Faction.OfInsects == null) return false; var sw = Stopwatch.StartNew();
                 var caves = MapGenerator.Caves; var elevation = MapGenerator.Elevation; int W = m.Size.x, H = m.Size.z, inCaves = 0; for (int z = 0; z < H; z++) for (int x = 0; x < W; x++) if (caves[new IntVec3(x, 0, z)] > 0f) inCaves++;
-                int n = GenMath.RoundRandom(inCaves / 1000f); __instance.rockCells.Clear(); __instance.possibleSpawnCells.Clear(); __instance.spawnedHives.Clear(); if (n == 0) return false;
+                int n = GenMath.RoundRandom(inCaves / ModCompat.CavesPerHive); __instance.rockCells.Clear(); __instance.possibleSpawnCells.Clear(); __instance.spawnedHives.Clear(); if (n == 0) return false;
                 try
                 {
-                    var rock = __instance.rockCells; for (int z = 0; z < H; z++) for (int x = 0; x < W; x++) { var c = new IntVec3(x, 0, z); if (elevation[c] > 0.7f) rock.Add(c); } TileTable.Erode(rock, 10, m, null);
+                    var rock = __instance.rockCells; for (int z = 0; z < H; z++) for (int x = 0; x < W; x++) { var c = new IntVec3(x, 0, z); if (elevation[c] > 0.7f) rock.Add(c); } ModCompat.LandDry(m, rock); TileTable.Erode(rock, 10, m, null);
                     // near what belongs to somebody
                     var near = new List<IntVec3>(); var seen = new ulong[(W * H >> 6) + 1]; foreach (var t in m.listerThings.AllThings) { if (t.Faction == null || !t.Spawned) continue; foreach (var c in t.OccupiedRect()) { if (!c.InBounds(m)) continue; int i = c.z * W + c.x; if ((seen[i >> 6] >> (i & 63) & 1) == 0) { seen[i >> 6] |= 1UL << (i & 63); near.Add(c); } } }
                     TileTable.Dilate(near, 50, m, null); foreach (var c in near) { int i = c.z * W + c.x; seen[i >> 6] |= 1UL << (i & 63); }

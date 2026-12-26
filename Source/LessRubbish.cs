@@ -40,7 +40,7 @@ namespace GoneToPlaid
             [HarmonyPriority(Priority.Last)]
             static bool Prefix(District __instance, ref List<District> __result, bool __runOriginal)
             {
-                if (!__runOriginal || !Wanted || Changed()) return true; if (__instance.regions.Count >= BigRooms.Big && DistrictFlood.On && BigRooms.Neighbours(__instance, out var kept)) { __result = kept; return false; } var set = __instance.uniqueNeighborsSet; var list = __instance.uniqueNeighbors; var regions = __instance.regions; set.Clear(); list.Clear(); neighbours++; District last = null;
+                if (!__runOriginal || !Wanted || Changed()) return true; if (__instance.regions.Count >= BigRooms.Big && DistrictFlood.On(__instance.Map) && BigRooms.Neighbours(__instance, out var kept)) { __result = kept; return false; } var set = __instance.uniqueNeighborsSet; var list = __instance.uniqueNeighbors; var regions = __instance.regions; set.Clear(); list.Clear(); neighbours++; District last = null;
                 for (int i = 0; i < regions.Count; i++)
                 {
                     var r = regions[i]; var links = r.links; for (int k = 0; k < links.Count; k++)

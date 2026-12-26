@@ -93,7 +93,7 @@ namespace GoneToPlaid
         }
         static bool Others()
         {
-            foreach (var n in new[] { "CheckSpawnWildPlantAt", "CalculatePlantsWhichCanGrowAt", "PlantChoiceWeight", "SaturatedAt", "EnoughLowerOrderPlantsNearby", "LocalPlantProportionsWeightFactor", "CalculateDistancesToNearbyClusters", "GetDesiredPlantsCountIn", "GetCommonalityPctOfPlant" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(WildPlantSpawner), n))) return true;
+            foreach (var n in new[] { "CheckSpawnWildPlantAt", "CalculatePlantsWhichCanGrowAt", "PlantChoiceWeight", "SaturatedAt", "EnoughLowerOrderPlantsNearby", "LocalPlantProportionsWeightFactor", "CalculateDistancesToNearbyClusters", "GetDesiredPlantsCountIn", "GetCommonalityPctOfPlant" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(WildPlantSpawner), n), ModCompat.For.Growing)) return true;
             return Optimizations.OthersPatch(AccessTools.Method(typeof(GenStep_Plants), nameof(GenStep_Plants.Generate))) || Optimizations.OthersPatch(AccessTools.Method(typeof(Region), nameof(Region.GetBaseDesiredPlantsCount))) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "RegisterInRegions")) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "GetTouchableRegions")) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "Add")) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "GroupIncludes"));
         }
 
@@ -188,7 +188,7 @@ namespace GoneToPlaid
         static void Places()
         {
             places = new Place[nr]; farAt = -1; reach = 25f; foreach (var d in defs) if (d.plant.GrowsInClusters) reach = Math.Max(reach, d.plant.wildClusterRadius * 1.5f); one = null;
-            if (!MapGenUtility.IsMixedBiome(map) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MapGenUtility), "BiomeAt")) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MixedBiomeMapComponent), "GetBiomeAt"))) one = MapGenUtility.BiomeAt(map, map.Center);
+            if (!MapGenUtility.IsMixedBiome(map) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MapGenUtility), "BiomeAt"), ModCompat.For.Growing) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MixedBiomeMapComponent), "GetBiomeAt"))) one = MapGenUtility.BiomeAt(map, map.Center);
         }
         static Place Make(int r0) { var p = Make(r0, reach); return p.n < 0 && reach > 20f ? Make(r0, 20f) : p; }
         static Place Make(int r0, float reach)
@@ -276,7 +276,7 @@ namespace GoneToPlaid
         // everything a tile's bit and its sort of ground depend on, as the game asks it at the beginning of CheckSpawnWildPlantAt
         static void Ground()
         {
-            open = null; ground = null; soils = null; soilCount = 0; kinds.Clear(); lastKinds = null; if (NoGround) return; MethodBase M(Type t, string n, params Type[] a) => AccessTools.Method(t, n, a.Length > 0 ? a : null); bool P(MethodBase m) => m == null || Optimizations.OthersPatch(m);
+            open = null; ground = null; soils = null; soilCount = 0; kinds.Clear(); lastKinds = null; if (NoGround) return; MethodBase M(Type t, string n, params Type[] a) => AccessTools.Method(t, n, a.Length > 0 ? a : null); bool P(MethodBase m) => m == null || Optimizations.OthersPatch(m, ModCompat.For.Growing);
             if (P(M(typeof(GridsUtility), "GetPlant")) || P(M(typeof(GridsUtility), "GetCover")) || P(M(typeof(GridsUtility), "GetEdifice")) || P(M(typeof(PlantUtility), "SnowAllowsPlanting")) || P(M(typeof(PlantUtility), "SandAllowsPlanting")) || P(M(typeof(GridsUtility), "GetTerrain")) || P(M(typeof(GridsUtility), "IsPolluted")) || P(M(typeof(FertilityGrid), "FertilityAt")) || P(M(typeof(FertilityGrid), "CalculateFertilityAt")) || P(M(typeof(TerrainGrid), "TerrainAt", typeof(IntVec3))) || P(M(typeof(TerrainGrid), "TerrainAt", typeof(int)))) return;
             var sw = Stopwatch.StartNew(); int n = w * h; row = (w + 63) >> 6; var bits = new ulong[row * h]; var g = new ushort[n]; soils = new Dictionary<(TerrainDef, int, bool), ushort>(); soilFert = new float[65536]; var lists = grid.thingGrid; var cover = map.coverGrid?.innerArray; var edifice = map.edificeGrid.innerArray; var fert = map.fertilityGrid; bool any = spawner.HaveAnyPlantsWhichIgnoreFertility; var m0 = map; long no = 0; var gate = new object(); bool full = false;
             WorkScheduler.For(h, 8, (a, b) =>
@@ -320,6 +320,10 @@ namespace GoneToPlaid
             return true;
         }
         static void GrowAsked_(WildPlantSpawner s, IntVec3 c, List<ThingDef> to, bool cave, float factor)
+        {
+            cave = ModCompat.Caves(s.map, c, cave); GrowAsked__(s, c, to, cave, factor); ModCompat.Grown(to);
+        }
+        static void GrowAsked__(WildPlantSpawner s, IntVec3 c, List<ThingDef> to, bool cave, float factor)
         {
             if (!Ready(s.map) || ground == null || !Grow(s, c, to, cave, factor)) { kindGame++; Copy.Grow(s, c, to, cave, factor); return; } kindAsks++; if (Turn()) { Flush(); var here = to.ToList(); Copy.Grow(s, c, to, cave, factor); Say("kinds", c, string.Join(",", to.Select(d => d.defName)), string.Join(",", here.Select(d => d.defName))); }
         }

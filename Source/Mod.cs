@@ -484,7 +484,7 @@ namespace GoneToPlaid
     public static class Optimizations
     {
         public const string Id = "wevegone.toplaid";
-        static readonly Harmony harmony = new Harmony(Id); static PlaidSettings S => PlaidMod.Settings;
+        internal static readonly Harmony harmony = new Harmony(Id); static PlaidSettings S => PlaidMod.Settings;
         public static bool Applied { get; private set; }
         public static int classes, failed;
         public static readonly List<string> failures = new List<string>();
@@ -506,7 +506,7 @@ namespace GoneToPlaid
                 Log.Message("[Gone to Plaid] Optimizations off.");
                 return;
             }
-            classes = 0; failed = 0; failures.Clear(); Together.Begin();
+            classes = 0; failed = 0; failures.Clear(); Together.Begin(); ModCompat.Early();
             foreach (var t in PatchTypes())
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -514,7 +514,7 @@ namespace GoneToPlaid
                 catch (Exception e) { failed++; failures.Add(t.Name + ": " + (e.InnerException ?? e).Message); Together.Failed(t); }
                 if (!timed) took.Add(((t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds));
             }
-            timed = true;
+            timed = true; LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony);
             try { ReservationIndex.Apply(harmony); } catch (Exception e) { failed++; failures.Add("ReservationIndex: " + e.Message); }
             try { LaterRemovals.Install(harmony); } catch (Exception e) { LaterRemovals.Ready = false; failed++; failures.Add("LaterRemovals: " + e.Message); }
             if (S.speedPawnStates) try { PawnStates.Install(); Log.Message("[Gone to Plaid] The table of pawn states: " + PawnStates.Summary() + "."); } catch (Exception e) { PawnStates.Problem = e.Message; failed++; failures.Add("PawnStates: " + e.Message); }
@@ -527,7 +527,7 @@ namespace GoneToPlaid
         }
 
         // patches on a method that aren't this mod's own (its optimizations, benchmark or startup timers)
-        public static void CheckCompat(string when) { if (!Applied) return; CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
+        public static void CheckCompat(string when) { if (!Applied) return; ModCompat.Again(); PlantsOwn.Forget(); LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
         // every name this mod's own patches go by; nobody else's, however much it looks like one
         static readonly HashSet<string> own = new HashSet<string>(new[] { "", ".ahead", ".bench", ".costprobe", ".framesplit", ".kinds", ".mapsearch", ".maptiles", ".monitor", ".nightmore", ".pawnstates", ".pawntable", ".pawnwatch", ".people", ".probe", ".randwatch", ".roots", ".sleepers", ".startup", ".trace" }.Select(x => Id + x));
         public static bool IsMine(string owner) => owner != null && own.Contains(owner);
@@ -536,10 +536,12 @@ namespace GoneToPlaid
             var r = new List<string>();
             if (m == null) return r;
             var info = Harmony.GetPatchInfo(m);
-            if (info != null) foreach (var o in info.Owners) if (!IsMine(o) && !r.Contains(o)) r.Add(o);
+            if (info != null) foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)) if (!IsMine(p.owner) && !r.Contains(p.owner) && !ModCompat.OnlyPreviews(p)) r.Add(p.owner);
             return r;
         }
         public static bool OthersPatch(MethodBase m) => OtherOwners(m).Count > 0;
+        // the same for one place in this mod: changes of other mods that don't matter there don't count (ModCompat)
+        public static bool OthersPatch(MethodBase m, ModCompat.For what) => ModCompat.Others(m, what);
 
         public static string Summary() => !Applied ? "No optimization patches are in the game right now."
             : classes + " groups of patches in the game" + (ReservationIndex.patched.Count > 0 ? ", reservation checks in " + ReservationIndex.patched.Count + " methods" : "") + (failed > 0 ? "; " + failed + " could not be applied (see the log)" : "") + ".";

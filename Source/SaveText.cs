@@ -72,18 +72,18 @@ namespace GoneToPlaid
         static bool plantOk, dirtOk; static string notPlant = "", notDirt = "";
         static string Changed(Type t)
         {
-            foreach (var c in new[] { (MethodBase)AccessTools.DeclaredConstructor(t, Type.EmptyTypes), AccessTools.DeclaredMethod(t, "ExposeData") }) if (c != null && Optimizations.OthersPatch(c)) return t.Name + "." + c.Name + " is changed by " + string.Join(", ", Optimizations.OtherOwners(c));
+            foreach (var c in new[] { (MethodBase)AccessTools.DeclaredConstructor(t, Type.EmptyTypes), AccessTools.DeclaredMethod(t, "ExposeData") }) if (c != null && Optimizations.OthersPatch(c, ModCompat.For.Saving)) return t.Name + "." + c.Name + " is changed by " + string.Join(", ", Optimizations.OtherOwners(c));
             return "";
         }
         static string FirstOf(params string[] s) => s.FirstOrDefault(x => x != "") ?? "";
         // the classes behind "Plant" and "Filth" are the game's, unchanged, and nothing converts them while loading
         static void LookAtClasses()
         {
-            string shared = Changed(typeof(Thing)); if (shared == "") foreach (var n in plainThing) { var m = AccessTools.DeclaredMethod(typeof(Thing), n); if (m != null && Optimizations.OthersPatch(m)) { shared = "Thing." + n + " is changed by another mod"; break; } }
+            string shared = Changed(typeof(Thing)); if (shared == "") foreach (var n in plainThing) { var m = AccessTools.DeclaredMethod(typeof(Thing), n); if (m != null && Optimizations.OthersPatch(m, ModCompat.For.Saving)) { shared = "Thing." + n + " is changed by another mod"; break; } }
             foreach (var (t, n) in new[] { (typeof(PostLoadIniter), "RegisterForPostLoadInit"), (typeof(CrossRefHandler), "RegisterForCrossRefResolve"), (typeof(ScribeExtractor), "CreateInstance"), (typeof(BackCompatibility), "PostExposeData"), (typeof(BackCompatibility), "GetBackCompatibleType"), (typeof(LoadedObjectDirectory), "RegisterLoaded") })
-                if (shared == "") { var m = AccessTools.DeclaredMethod(t, n); if (m == null) shared = t.Name + "." + n + " isn't there"; else if (Optimizations.OthersPatch(m)) shared = t.Name + "." + n + " is changed by another mod"; }
+                if (shared == "") { var m = AccessTools.DeclaredMethod(t, n); if (m == null) shared = t.Name + "." + n + " isn't there"; else if (Optimizations.OthersPatch(m, ModCompat.For.Saving)) shared = t.Name + "." + n + " is changed by another mod"; }
             if (shared == "") shared = Converters();
-            string withParts = FirstOf(shared, Changed(typeof(ThingWithComps)), Optimizations.OthersPatch(AccessTools.DeclaredMethod(typeof(ThingWithComps), "InitializeComps")) ? "ThingWithComps.InitializeComps is changed by another mod" : "");
+            string withParts = FirstOf(shared, Changed(typeof(ThingWithComps)), Optimizations.OthersPatch(AccessTools.DeclaredMethod(typeof(ThingWithComps), "InitializeComps"), ModCompat.For.Saving) ? "ThingWithComps.InitializeComps is changed by another mod" : "");
             notPlant = FirstOf(withParts, Changed(typeof(Plant)), Named("Plant", typeof(Plant))); notDirt = FirstOf(shared, Changed(typeof(Filth)), Named("Filth", typeof(Filth)));
             plantOk = notPlant == ""; dirtOk = notDirt == "";
         }

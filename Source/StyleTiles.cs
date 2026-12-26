@@ -119,7 +119,7 @@ namespace GoneToPlaid
                 var block = blocks[b];
                 if (block == null) { block = blocks[b] = new Cell[Side * Side]; blocksMade++; }
                 ref Cell e = ref block[((z & (Side - 1)) << Shift) | (x & (Side - 1))];
-                if (e.flags == 0 || e.version != version || e.terrain != td.index || (ushort)(now - e.when) > MaxAge)
+                if (e.flags == 0 || e.version != version || e.terrain != td.shortHash || (ushort)(now - e.when) > MaxAge)
                 {
                     scored++;
                     float total = OfFloor(td, ideo); int amounts = total != 0f ? 1 : 0; bool sp = false;
@@ -132,7 +132,7 @@ namespace GoneToPlaid
                     }
                     if (amounts > 1) sp = true;
                     e.value = sp ? 0f : total; e.flags = sp ? (byte)(Known | Special) : Known;
-                    e.version = version; e.terrain = td.index; e.when = now;
+                    e.version = version; e.terrain = td.shortHash; e.when = now;
                 }
                 if ((e.flags & Special) != 0)
                 {

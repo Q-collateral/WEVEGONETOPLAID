@@ -28,17 +28,17 @@ namespace GoneToPlaid
             int f = Time.frameCount;
             if (othersChecked >= 0 && f - othersChecked < 600) return others;
             othersChecked = f;
-            others = Optimizations.OthersPatch(AccessTools.Method(typeof(RegionTraverser), nameof(RegionTraverser.FloodAndSetDistricts)))
-                || Optimizations.OthersPatch(AccessTools.Method(typeof(District), nameof(District.AddRegion)))
-                || Optimizations.OthersPatch(AccessTools.Method(typeof(District), nameof(District.RemoveRegion)))
-                || Optimizations.OthersPatch(AccessTools.PropertySetter(typeof(Region), nameof(Region.District)));
+            others = Optimizations.OthersPatch(AccessTools.Method(typeof(RegionTraverser), nameof(RegionTraverser.FloodAndSetDistricts)), ModCompat.For.Rooms)
+                || Optimizations.OthersPatch(AccessTools.Method(typeof(District), nameof(District.AddRegion)), ModCompat.For.Rooms)
+                || Optimizations.OthersPatch(AccessTools.Method(typeof(District), nameof(District.RemoveRegion)), ModCompat.For.Rooms)
+                || Optimizations.OthersPatch(AccessTools.PropertySetter(typeof(Region), nameof(Region.District)), ModCompat.For.Rooms);
             return others;
         }
-        internal static bool On { get { try { return PlaidMod.Settings.speedDistricts && !OthersPatchIt(); } catch { return false; } } }
+        internal static bool On(Map m) { try { return PlaidMod.Settings.speedDistricts && !OthersPatchIt() && !ModCompat.Tents(m); } catch { return false; } }
 
         static bool Prefix(Region root, Map map, District existingRoom, ref District __result)
         {
-            if (!On || root == null) return true;
+            if (root == null || !On(map)) return true;
             __result = Flood(root, existingRoom ?? District.MakeNew(map));
             return false;
         }
@@ -94,7 +94,7 @@ namespace GoneToPlaid
         // a few hundred changed places on a new map of 3000 x 3000 half a second each time. And where a wall fell between two areas, one of them can be left out. Here everything that hangs together is walked
         // over once, and the groups in it are done with that. When all groups lie beside the same area and find each other nearby, that area is still in one piece, and they join it without the long walk.
         [HarmonyPatch(typeof(RegionAndRoomUpdater), "CreateOrAttachToExistingDistricts")]
-        static class Patch_Groups { static bool Prefix(RegionAndRoomUpdater __instance, int __0) { if (__0 < 2 || !On) return true; Groups(__instance, __0); return false; } }
+        static class Patch_Groups { static bool Prefix(RegionAndRoomUpdater __instance, int __0) { if (__0 < 2 || !On(__instance.map)) return true; Groups(__instance, __0); return false; } }
         public static long rounds, groups, walks, walked, together; public static int Nearby = 4000; static readonly HashSet<Region> seen = new HashSet<Region>(ReferenceEqualityComparer.Instance as IEqualityComparer<Region>); static readonly Queue<Region> open = new Queue<Region>(); static int[] start = new int[64]; static Region[] byGroup = new Region[256];
 
         static void Groups(RegionAndRoomUpdater u, int n)
@@ -181,7 +181,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(District), nameof(District.AddRegion))]
         static class Patch_Add
         {
-            static bool Prefix(District __instance, Region r) { BigRooms.Touch(r); var l = regionsOf(__instance); if (r == null || l.Count < 64 || !On) return true; l.Add(r); if (r.touchesMapEdge) edgesOf(__instance)++; return false; }
+            static bool Prefix(District __instance, Region r) { BigRooms.Touch(r); var l = regionsOf(__instance); if (r == null || l.Count < 64 || !On(__instance.Map)) return true; l.Add(r); if (r.touchesMapEdge) edgesOf(__instance)++; return false; }
         }
 
         // one region taken out (a cell of it changed, or every region of the map is made again): found by reference from
@@ -192,7 +192,7 @@ namespace GoneToPlaid
             static bool Prefix(District __instance, Region r)
             {
                 BigRooms.TouchAround(r); var l = regionsOf(__instance);
-                if (r == null || l.Count < 64 || !On) return true;
+                if (r == null || l.Count < 64 || !On(__instance.Map)) return true;
                 int i;
                 // (somebody builds where he built before: the areas there are the newest and lie at the end)
                 i = -1; for (int k = l.Count - 1, stop = Math.Max(0, l.Count - 2048); k >= stop; k--) if (ReferenceEquals(l[k], r)) { i = k; break; }

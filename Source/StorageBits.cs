@@ -104,7 +104,7 @@ namespace GoneToPlaid
                 }
                 if (needAccurateResult && skip != 0) Draw(a, w, skip, sure, t);
             }
-            __result = cell.IsValid; foundCell = __result ? cell : IntVec3.Invalid; ticks += Stopwatch.GetTimestamp() - t0; if (searches <= 64 || (searches & 127) == 0) Compare(a, b, t, carrier, map, currentPriority, faction, needAccurateResult, __result, foundCell, seed, draws); return false;
+            __result = cell.IsValid; foundCell = __result ? cell : IntVec3.Invalid; ticks += Stopwatch.GetTimestamp() - t0; if ((searches <= 64 || (searches & 127) == 0) && !ModCompat.MoreStorage) Compare(a, b, t, carrier, map, currentPriority, faction, needAccurateResult, __result, foundCell, seed, draws); return false;
         }
         // the game's way with the same random numbers ahead: the same tile, as many numbers drawn, and nothing full that had room after all
         static void Compare(Table a, ulong[] b, Thing t, Pawn carrier, Map map, StoragePriority now, Faction faction, bool exact, bool yes, IntVec3 at, uint seed, uint draws)

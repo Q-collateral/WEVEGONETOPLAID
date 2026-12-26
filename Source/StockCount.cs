@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Collections.Generic;
 using System.Diagnostics;
 using HarmonyLib;
@@ -20,11 +21,11 @@ namespace GoneToPlaid
         static byte[] kinds; static int[] sums; static int kindsFor = -1;      // per kind of thing: 0 unknown, 1 doesn't count, 2 counts, 3 counts and can go bad, 4 ask the game each time
         public static bool Off; public static long counts, rowsMade, things, compared, wrong, ticks, compareTicks, gameWay; public static string firstWrong = "";
         public static void Zero() { counts = rowsMade = things = compared = wrong = ticks = compareTicks = gameWay = 0; firstWrong = ""; }
-        static bool? others; static int othersAt = -1;
+        static bool? others; static int othersAt = -1; static readonly MethodBase asked = AccessTools.Method(typeof(ResourceCounter), nameof(ResourceCounter.UpdateResourceCounts));
         static bool Others()
         {
             int t = GenTicks.TicksGame / 5000; if (others != null && othersAt == t) return others.Value; othersAt = t; bool o = false;
-            foreach (var m in new[] { AccessTools.Method(typeof(ResourceCounter), nameof(ResourceCounter.UpdateResourceCounts)), AccessTools.Method(typeof(ResourceCounter), nameof(ResourceCounter.ShouldCount)), AccessTools.PropertyGetter(typeof(SlotGroup), nameof(SlotGroup.HeldThings)), AccessTools.Method(typeof(MinifyUtility), nameof(MinifyUtility.GetInnerIfMinified)), AccessTools.Method(typeof(RottableUtility), nameof(RottableUtility.IsNotFresh)) }) o |= Optimizations.OthersPatch(m);
+            foreach (var m in new[] { AccessTools.Method(typeof(ResourceCounter), nameof(ResourceCounter.UpdateResourceCounts)), AccessTools.Method(typeof(ResourceCounter), nameof(ResourceCounter.ShouldCount)), AccessTools.PropertyGetter(typeof(SlotGroup), nameof(SlotGroup.HeldThings)), AccessTools.Method(typeof(MinifyUtility), nameof(MinifyUtility.GetInnerIfMinified)), AccessTools.Method(typeof(RottableUtility), nameof(RottableUtility.IsNotFresh)) }) o |= Optimizations.OthersPatch(m, ModCompat.For.Stock);
             others = o; return o;
         }
 
@@ -79,7 +80,7 @@ namespace GoneToPlaid
                 var c = __instance.countedAmounts; var all = ResourceCounter.resources; c.Clear(); for (int i = 0; i < all.Count; i++) { int d = all[i].index; c.Add(all[i], s[d]); s[d] = 0; }
             }
             catch (Exception e) { Off = true; Array.Clear(sums); MapWork.Fail("counting the stock", e); return true; }
-            counts++; ticks += Stopwatch.GetTimestamp() - t0; if (counts < 4 || (counts & 255) == 0) Compare(__instance); return false;
+            counts++; ticks += Stopwatch.GetTimestamp() - t0; if ((counts < 4 || (counts & 255) == 0) && !Optimizations.OthersPatch(asked)) Compare(__instance);   /* (what another mod adds after the count would be added twice) */ return false;
         }
 
         // the game's own count, right after ours

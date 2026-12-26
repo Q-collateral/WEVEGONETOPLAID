@@ -27,7 +27,7 @@ namespace GoneToPlaid
 
         static bool looked, others; static bool Others()
         {
-            if (looked) return others; looked = true; bool P(Type t, string n) { foreach (var m in AccessTools.GetDeclaredMethods(t)) if (m.Name == n && !m.IsAbstract && !m.IsGenericMethodDefinition && Optimizations.OthersPatch(m)) { why = "another mod changes " + t.Name + "." + n; return true; } return false; }
+            if (looked) return others; looked = true; bool P(Type t, string n) { foreach (var m in AccessTools.GetDeclaredMethods(t)) if (m.Name == n && !m.IsAbstract && !m.IsGenericMethodDefinition && Optimizations.OthersPatch(m, ModCompat.For.Rocks)) { why = "another mod changes " + t.Name + "." + n; return true; } return false; }
             return others = P(typeof(GenStep_RocksFromGrid), "Generate") || P(typeof(GenStep_RocksFromGrid), "RockDefAt") || P(typeof(GenStep_RocksFromGrid), "IsNaturalRoofAt") || P(typeof(GenStep_ScatterLumpsMineable), "Generate") || P(typeof(GenStep_ScatterLumpsMineable), "ScatterAt") || P(typeof(GenStep_ScatterLumpsMineable), "CanScatterAt")
                 || P(typeof(Mineable), "SpawnSetup") || P(typeof(Building), "SpawnSetup") || P(typeof(ThingWithComps), "SpawnSetup") || P(typeof(Thing), "SpawnSetup") || P(typeof(Entity), "SpawnSetup") || P(typeof(GenSpawn), "Spawn") || P(typeof(ThingMaker), "MakeThing") || P(typeof(Thing), "PostMake") || P(typeof(ThingWithComps), "PostMake")
                 || P(typeof(ListerThings), "Add") || P(typeof(ThingGrid), "Register") || P(typeof(ThingGrid), "RegisterInCell") || P(typeof(EdificeGrid), "Register") || P(typeof(CoverGrid), "Register") || P(typeof(LinkGrid), "Notify_LinkerCreatedOrDestroyed") || P(typeof(RoofGrid), "SetRoof") || P(typeof(ThingOwner), "NotifyAdded") || P(typeof(MapEvents), "Notify_BuildingSpawned") || P(typeof(MapEvents), "Notify_ThingSpawned") || P(typeof(PathGrid), "CalculatedCostAt");
@@ -40,7 +40,7 @@ namespace GoneToPlaid
             static bool Prefix(GenStep_RocksFromGrid __instance, Map __0, GenStepParams __1, bool __runOriginal)
             {
                 if (!__runOriginal || !Wanted || Others() || __0.TileInfo.WaterCovered || Kinds() > 250 || RockNoises.rockNoises == null || RockNoises.rockNoises.Count == 0 || __0.listerThings.AllThings.Count > 0 && __0.edificeGrid.innerArray.Any(x => x != null)) return true;
-                var g = __0.regionAndRoomUpdater; g.Enabled = false; Begin(__0); try { Paper(__0); oreMs -= Ms(); Ore(__instance, __0, __1); oreMs += Ms(); PutAll(__0); } finally { End(); } g.Enabled = true; steps++; return false;
+                var g = __0.regionAndRoomUpdater; g.Enabled = false; Begin(__0); try { Paper(__0); bool own = ModCompat.OwnOre; if (own) PutAll(__0); oreMs -= Ms(); Ore(__instance, __0, __1, !own); oreMs += Ms(); if (!own) PutAll(__0); } finally { End(); } g.Enabled = true; steps++; return false;
             }
         }
         static int kindsKnown = -1; static int Kinds() => kindsKnown >= 0 ? kindsKnown : kindsKnown = DefDatabase<ThingDef>.AllDefsListForReading.Count(d => d.building != null && (d.building.isNaturalRock || d.mineable));
@@ -65,7 +65,7 @@ namespace GoneToPlaid
                     }
                 }
             });
-            paperMs += Ms() - t; t = Ms(); roofsAway += SmallRoofs(roofs, w, h, 20); m.roofGrid.drawerInt?.SetDirty(); roofMs += Ms() - t;
+            paperMs += Ms() - t; t = Ms(); ModCompat.LandRoofs(m); roofsAway += SmallRoofs(roofs, w, h, 20); m.roofGrid.drawerInt?.SetDirty(); roofMs += Ms() - t;
         }
         // roofs of rock that hang together over fewer than so many tiles are taken away: runs of tiles in each row, joined with the runs of the row below
         internal static long SmallRoofs(RoofDef[] roofs, int w, int h, int least)
@@ -77,9 +77,9 @@ namespace GoneToPlaid
         }
 
         // the game's own step for ore, on paper
-        static void Ore(GenStep_RocksFromGrid s, Map m, GenStepParams p)
+        static void Ore(GenStep_RocksFromGrid s, Map m, GenStepParams p, bool paper)
         {
-            var g = new GenStep_ScatterLumpsMineable(); if (!(ModsConfig.OdysseyActive && s.ignoreMaxIfGravship && m.wasSpawnedViaGravShipLanding)) g.maxValue = s.maxMineableValue; g.useNomadicMineables = true; float per = s.overrideBlotchesPer10kCells ?? GenStep_RocksFromGrid.GetResourceBlotchesPer10KCellsForMap(m); g.countPer10kCellsRange = new FloatRange(per, per); active = true; try { g.Generate(m, p); } finally { active = false; }
+            var g = new GenStep_ScatterLumpsMineable(); if (!(ModsConfig.OdysseyActive && s.ignoreMaxIfGravship && m.wasSpawnedViaGravShipLanding)) g.maxValue = s.maxMineableValue; g.useNomadicMineables = true; float per = s.overrideBlotchesPer10kCells ?? GenStep_RocksFromGrid.GetResourceBlotchesPer10KCellsForMap(m); g.countPer10kCellsRange = ModCompat.LandOre(new FloatRange(per, per), m); active = paper; try { g.Generate(m, p); } finally { active = false; }
         }
         [HarmonyPatch(typeof(GenStep_ScatterLumpsMineable), "CanScatterAt")]
         static class Patch_Can { static bool Prefix(GenStep_ScatterLumpsMineable __instance, IntVec3 __0, Map __1, ref bool __result) { if (!active || !ReferenceEquals(__1, map)) return true; int k = kind[__0.z * w + __0.x]; __result = k != 0 && natural[k - 1] && !__instance.NearUsedSpot(__0, __instance.CalculateFinalMinSpacing(__1)); return false; } }
@@ -127,7 +127,7 @@ namespace GoneToPlaid
 
         static readonly AccessTools.FieldRef<MapEvents, Action<Building>> builtOf = AccessTools.FieldRefAccess<MapEvents, Action<Building>>("BuildingSpawned"); static readonly AccessTools.FieldRef<MapEvents, Action<Thing>> cameOf = AccessTools.FieldRefAccess<MapEvents, Action<Thing>>("ThingSpawned");
         // nothing about it needs a word of its own when it comes
-        static bool Ordinary(ThingDef d) => d.thingClass == typeof(Mineable) && d.category == ThingCategory.Building && d.size.x == 1 && d.size.z == 1 && d.tickerType == TickerType.Never && !d.hasTooltip && !d.receivesSignals && d.soundSpawned == null && d.entityCodexEntry == null && !d.MadeFromStuff && !d.randomizeRotationOnSpawn && d.useHitPoints && d.startingHpRange.min == 1f && d.startingHpRange.max == 1f && d.building != null && d.building.isNaturalRock
+        static bool Ordinary(ThingDef d) => d.thingClass == typeof(Mineable) && (d.drawerType == DrawerType.MapMeshOnly || d.drawerType == DrawerType.None) && d.category == ThingCategory.Building && d.size.x == 1 && d.size.z == 1 && d.tickerType == TickerType.Never && !d.hasTooltip && !d.receivesSignals && d.soundSpawned == null && d.entityCodexEntry == null && !d.MadeFromStuff && !d.randomizeRotationOnSpawn && d.useHitPoints && d.startingHpRange.min == 1f && d.startingHpRange.max == 1f && d.building != null && d.building.isNaturalRock
             && d.passability == Traversability.Impassable && d.drawerType == DrawerType.MapMeshOnly && !(typeof(IAttackTarget).IsAssignableFrom(d.thingClass)) && (d.comps == null || d.comps.Count == 0) && d.IsEdifice() && ListerThings.EverListable(d, ListerThingsUse.Global);
         static readonly Func<object, object> clone = (Func<object, object>)Delegate.CreateDelegate(typeof(Func<object, object>), typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic));
 
@@ -136,9 +136,9 @@ namespace GoneToPlaid
         {
             double t0 = Ms(); int n = w * h, nd = defs.Count; var ok = new bool[nd + 1]; var like = new Mineable[nd + 1]; var lists = m.thingGrid.thingGrid; var firstAt = new int[nd + 1]; Array.Fill(firstAt, -1); var per = new int[h + 1]; var ids = Find.UniqueIDsManager; var gate = new object(); bool plain = m.spawnedThings is ThingOwner<Thing>;
             WorkScheduler.For(h, 16, (a, b) => { var f = new int[nd + 1]; Array.Fill(f, -1); for (int i = a * w; i < b * w; i++) { int k = kind[i]; if (k != 0 && f[k] < 0) f[k] = i; } lock (gate) for (int k = 1; k <= nd; k++) if (f[k] >= 0 && (firstAt[k] < 0 || f[k] < firstAt[k])) firstAt[k] = f[k]; });
-            for (int k = 1; k <= nd; k++) { if (firstAt[k] < 0) continue; int i = firstAt[k]; var t = GenSpawn.Spawn(defs[k - 1], new IntVec3(i % w, 0, i / w), m); kind[i] = 0; single++; if (plain && t is Mineable x && t.GetType() == typeof(Mineable) && Ordinary(defs[k - 1]) && x.comps == null && x.Spawned && x.questTags == null && ids.nextThingID < int.MaxValue - n) { ok[k] = true; like[k] = x; } }
-            // (someone who isn't the game and wants to hear of each building: then they are put down one by one)
-            bool Own(Delegate d) => d == null || d.GetInvocationList().All(x => x.Method.DeclaringType?.Assembly == typeof(Map).Assembly); if (!Own(builtOf(m.events)) || !Own(cameOf(m.events))) { Array.Clear(ok); why = "another mod wants to hear of each building"; }
+            for (int k = 1; k <= nd; k++) { if (firstAt[k] < 0) continue; int i = firstAt[k]; var t = GenSpawn.Spawn(defs[k - 1], new IntVec3(i % w, 0, i / w), m); kind[i] = 0; single++; if (plain && t is Mineable x && t.GetType() == typeof(Mineable) && Ordinary(defs[k - 1]) && !ModCompat.OneByOne(defs[k - 1]) && x.def == defs[k - 1] && x.comps == null && x.Spawned && x.questTags == null && ids.nextThingID < int.MaxValue - n) { ok[k] = true; like[k] = x; } }
+            // (someone who isn't the game and wants to hear of each building is told once all of them are there)
+            var hearBuilt = ModCompat.Listeners(builtOf(m.events)); var hearCame = ModCompat.Listeners(cameOf(m.events));
             var rest = new List<int>(); WorkScheduler.For(h, 16, (a, b) => { for (int z = a; z < b; z++) { int c = 0; for (int i = z * w; i < (z + 1) * w; i++) { int k = kind[i]; if (k == 0) continue; if (!ok[k] || lists[i].Count != 0) { lock (gate) rest.Add(i); continue; } c++; } per[z + 1] = c; } }); for (int z = 0; z < h; z++) per[z + 1] += per[z]; int all = per[h];
             if (all > 0)
             {
@@ -171,7 +171,7 @@ namespace GoneToPlaid
                 var snow = m.snowGrid; if (snow != null && snow.depthGrid.IsCreated && snow.totalDepth != 0) for (int q = 0; q < all; q++) if (snow.depthGrid[tiles[q]] != 0f) snow.SetDepth(list[from + q].positionInt, 0f);
                 var data = m.pathFinder?.MapData; if (data != null && (data.lastGatherTick >= 0 || Making.Off)) for (int q = 0; q < all; q++) data.Notify_CellDelta(CellRect.SingleCell(list[from + q].positionInt));
                 foreach (var ctx in m.pathing.contexts.Values) { var p = ctx.pathGrid; if (p.dirty.IsCreated) { for (int q = 0; q < all; q++) p.dirty.Set(tiles[q], true); continue; } WorkScheduler.For(all, 4096, (a, b) => { for (int q = a; q < b; q++) p.pathGrid[tiles[q]] = p.CalculatedCostAt(new IntVec3(tiles[q] % w, 0, tiles[q] / w), true, IntVec3.Invalid, null); }); }
-                WeatherTiles.CameAll(m, tiles, all); MapChanges.CameAll(m, tiles, all); if (HivesFast.Listening) for (int q = 0; q < all; q++) HivesFast.Heard(m, list[from + q]); if (MapSearch.On) for (int q = 0; q < all; q++) MapSearch.Came(list[from + q]); m.reachability?.ClearCache(); rocks += all;
+                WeatherTiles.CameAll(m, tiles, all); MapChanges.CameAll(m, tiles, all); if (HivesFast.Listening) for (int q = 0; q < all; q++) HivesFast.Heard(m, list[from + q]); if (MapSearch.On) for (int q = 0; q < all; q++) MapSearch.Came(list[from + q]); m.reachability?.ClearCache(); rocks += all; ModCompat.Tell(hearBuilt, list, from, all); ModCompat.Tell(hearCame, list, from, all);
             }
             rest.Sort(); foreach (int i in rest) { GenSpawn.Spawn(defs[kind[i] - 1], new IntVec3(i % w, 0, i / w), m); single++; } downMs += Ms() - t0;
         }

@@ -152,7 +152,7 @@ namespace GoneToPlaid
             static bool Prepare() => Mine;
             static bool Prefix(MapDrawer __instance)
             {
-                if (!MapWork.Has(MapWork.Blocks) || problem != "") return true; try { return !Draw(__instance); } catch (Exception e) { problem = e.Message; MapWork.Fail("the map's kept draw commands", e); return false; }
+                if (!MapWork.Has(MapWork.Blocks) || problem != "" || ModCompat.Small(MapOf(__instance))) return true; try { return !Draw(__instance); } catch (Exception e) { problem = e.Message; MapWork.Fail("the map's kept draw commands", e); return false; }
             }
         }
         // everything that makes a layer anew

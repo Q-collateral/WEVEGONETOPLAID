@@ -6,9 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This mod is no longer being worked on, so please don't expect a fix.** You can still report a problem here, so that others can find it.
-
-        Please **back up your save** before you try anything else.
+        Thank you for helping! Please **back up your save** before you try anything else.
         If you can, check first whether it still happens with only Harmony and this mod turned on.
   - type: textarea
     id: what
@@ -43,7 +41,7 @@ body:
     attributes:
       label: Version of the mod
       description: You find it in the game's mod list.
-      placeholder: "0.9.3"
+      placeholder: "0.9.4"
     validations:
       required: true
   - type: input

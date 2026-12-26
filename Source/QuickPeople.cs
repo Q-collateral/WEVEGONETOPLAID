@@ -22,6 +22,7 @@ namespace GoneToPlaid
     public static class QuickPeople
     {
         public static bool Off;      // (tests)
+        internal const int AfterAll = -1000;      // everybody else before the step is asked first (Harmony goes from high to low)
         internal static readonly object gate = new object();
 
         internal sealed class Step
@@ -33,7 +34,7 @@ namespace GoneToPlaid
             {
                 lock (gate)
                 {
-                    if (state != 0) return state == 1; foreach (var m in of()) if (m == null) { Stop("this version of the game is different"); return false; } else if (Optimizations.OthersPatch(m)) { Stop("another mod changes " + m.DeclaringType.Name + "." + m.Name); return false; } else if (Known.TryGetValue(Full(m), out ulong s) && s != PawnTick.Shape(m)) { Stop("the game's " + m.DeclaringType.Name + "." + m.Name + " is different here"); return false; }
+                    if (state != 0) return state == 1; var ms = of(); foreach (var m in ms) if (m == null) { Stop("this version of the game is different"); return false; } else if (ReferenceEquals(m, ms[0]) ? ModCompat.Rewritten(m, ModCompat.For.People) : ModCompat.Others(m, ModCompat.For.People)) { Stop("another mod changes " + m.DeclaringType.Name + "." + m.Name); return false; } else if (Known.TryGetValue(Full(m), out ulong s) && s != PawnTick.Shape(m)) { Stop("the game's " + m.DeclaringType.Name + "." + m.Name + " is different here"); return false; }
                     state = 1; return true;
                 }
             }
@@ -87,43 +88,43 @@ namespace GoneToPlaid
         static bool Prepare() => PlaidMod.Settings.speedPeople;
         internal static readonly Step names = new Step("names", () => new MethodBase[] { AccessTools.Method(typeof(PawnBioAndNameGenerator), "TryGetRandomUnusedSolidName") });
         [HarmonyPatch(typeof(PawnBioAndNameGenerator), "TryGetRandomUnusedSolidName")]
-        static class Patch_Name { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Gender __0, string __1, ref NameTriple __result) { if (!names.On || !Prefs.PreferredNames.NullOrEmpty()) return true; try { if (!QuickNames.Pick(__0, __1, Number(), out __result)) { names.left++; return true; } names.done++; return false; } catch (Exception e) when (names.Broke(e)) { return true; } } }
+        static class Patch_Name { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Gender __0, string __1, ref NameTriple __result) { if (!names.On || !Prefs.PreferredNames.NullOrEmpty()) return true; try { if (!QuickNames.Pick(__0, __1, Number(), out __result)) { names.left++; return true; } names.done++; return false; } catch (Exception e) when (names.Broke(e)) { return true; } } }
 
         internal static readonly Step traits = new Step("traits", () => new MethodBase[] { AccessTools.Method(typeof(PawnGenerator), "GenerateTraits"), AccessTools.Method(typeof(PawnGenerator), "GenerateTraitsFor"), AccessTools.Method(typeof(PawnGenerator), "TryGenerateSexualityTraitFor") });
         [HarmonyPatch(typeof(PawnGenerator), "GenerateTraits")]
-        static class Patch_Traits { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!traits.On || __0.story == null || __0.IsMutant) return true; if (!QuickTraits.Ready()) return true; try { QuickTraits.Give(__0, ref __1, Number()); traits.done++; return false; } catch (Exception e) when (traits.Broke(e)) { return true; } } }
+        static class Patch_Traits { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!traits.On || __0.story == null || __0.IsMutant) return true; if (!QuickTraits.Ready()) return true; try { if (!QuickTraits.Give(__0, ref __1, Number())) { traits.left++; return true; } traits.done++; return false; } catch (Exception e) when (traits.Broke(e)) { return true; } } }
 
-        internal static readonly Step genes = new Step("genes and colors", () => new MethodBase[] { AccessTools.Method(typeof(PawnGenerator), "GenerateGenes"), AccessTools.Method(typeof(Pawn_GeneTracker), nameof(Pawn_GeneTracker.SetXenotype)), AccessTools.Method(typeof(Pawn_GeneTracker), "Notify_GenesChanged"), AccessTools.Method(typeof(PawnSkinColors), nameof(PawnSkinColors.RandomSkinColorGene)), AccessTools.Method(typeof(PawnHairColors), nameof(PawnHairColors.RandomHairColorGeneFor)) });
+        internal static readonly Step genes = new Step("genes and colors", () => new MethodBase[] { AccessTools.Method(typeof(PawnGenerator), "GenerateGenes"), AccessTools.Method(typeof(Pawn_GeneTracker), nameof(Pawn_GeneTracker.SetXenotype)), AccessTools.Method(typeof(Pawn_GeneTracker), "Notify_GenesChanged"), AccessTools.Method(typeof(PawnSkinColors), nameof(PawnSkinColors.RandomSkinColorGene)), AccessTools.Method(typeof(PawnHairColors), nameof(PawnHairColors.RandomHairColorGeneFor)) }.Concat(AccessTools.GetDeclaredMethods(typeof(Pawn_GeneTracker)).Where(m => m.Name == "AddGene")).ToArray());
         [HarmonyPatch(typeof(PawnGenerator), "GenerateGenes")]
         static class Patch_Genes
         {
             static bool Prepare() => QuickPeople.Prepare();
-            static bool Prefix(Pawn __0, XenotypeDef __1, ref PawnGenerationRequest __2)
+            [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0, XenotypeDef __1, ref PawnGenerationRequest __2)
             {
-                if (!genes.On || !ModsConfig.BiotechActive || __0.genes == null || __0.story == null || __1 == null) return true; if (__2.ForcedCustomXenotype != null || !__2.ForcedXenogenes.NullOrEmpty() || !__2.ForcedEndogenes.NullOrEmpty() || __0.IsMutant || !QuickGenes.Ready()) { genes.left++; return true; }
+                if (!genes.On || !ModsConfig.BiotechActive || __0.genes == null || __0.story == null || __1 == null) return true; if (__2.ForcedCustomXenotype != null || !__2.ForcedXenogenes.NullOrEmpty() || !__2.ForcedEndogenes.NullOrEmpty() || __0.IsMutant || ModCompat.OwnColors(__0.kindDef) || !QuickGenes.Ready()) { genes.left++; return true; }
                 try { if (!QuickGenes.Give(__0, __1, Number())) { genes.left++; return true; } genes.done++; return false; } catch (Exception e) when (genes.Broke(e)) { return true; }
             }
         }
 
         internal static readonly Step skills = new Step("skills", () => new MethodBase[] { AccessTools.Method(typeof(PawnGenerator), "GenerateSkills"), AccessTools.Method(typeof(PawnGenerator), "FinalLevelOfSkill") });
         [HarmonyPatch(typeof(PawnGenerator), "GenerateSkills")]
-        static class Patch_Skills { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0) { if (!skills.On || __0.skills == null || __0.story == null || __0.genes == null || __0.IsMutant || !QuickSkills.Ready()) return true; try { if (!QuickSkills.Give(__0, Number())) { skills.left++; return true; } skills.done++; return false; } catch (Exception e) when (skills.Broke(e)) { return true; } } }
+        static class Patch_Skills { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0) { if (!skills.On || __0.skills == null || __0.story == null || __0.genes == null || __0.IsMutant || !QuickSkills.Ready()) return true; if (!ModCompat.PlainSkills(__0)) { skills.left++; return true; } try { if (!QuickSkills.Give(__0, Number())) { skills.left++; return true; } skills.done++; return false; } catch (Exception e) when (skills.Broke(e)) { return true; } } }
 
         internal static readonly Step implants = new Step("implants", () => new MethodBase[] { AccessTools.Method(typeof(PawnTechHediffsGenerator), nameof(PawnTechHediffsGenerator.GenerateTechHediffsFor)), AccessTools.Method(typeof(PawnTechHediffsGenerator), "InstallPart"), AccessTools.Method(typeof(Recipe_InstallArtificialBodyPart), "GetPartsToApplyOn"), AccessTools.Method(typeof(Recipe_InstallImplant), "GetPartsToApplyOn") });
         [HarmonyPatch(typeof(PawnTechHediffsGenerator), nameof(PawnTechHediffsGenerator.GenerateTechHediffsFor))]
-        static class Patch_Implants { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0) { if (!implants.On) return true; try { QuickImplants.Give(__0, Number()); implants.done++; return false; } catch (Exception e) when (implants.Broke(e)) { return true; } } }
+        static class Patch_Implants { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0) { if (!implants.On) return true; try { QuickImplants.Give(__0, Number()); implants.done++; return false; } catch (Exception e) when (implants.Broke(e)) { return true; } } }
 
         internal static readonly Step weapons = new Step("weapons", () => new MethodBase[] { AccessTools.Method(typeof(PawnWeaponGenerator), nameof(PawnWeaponGenerator.TryGenerateWeaponFor)), AccessTools.Method(typeof(PawnWeaponGenerator), "GetCommonality"), AccessTools.Method(typeof(PawnWeaponGenerator), "GetWeaponCommonalityFromIdeo") });
         [HarmonyPatch(typeof(PawnWeaponGenerator), nameof(PawnWeaponGenerator.TryGenerateWeaponFor))]
-        static class Patch_Weapon { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!weapons.On) return true; try { QuickWeapons.Give(__0, ref __1, Number()); weapons.done++; return false; } catch (Exception e) when (weapons.Broke(e)) { return true; } } }
+        static class Patch_Weapon { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!weapons.On) return true; try { QuickWeapons.Give(__0, ref __1, Number()); weapons.done++; return false; } catch (Exception e) when (weapons.Broke(e)) { } ModCompat.WeaponByGame(__0); return true; } }
 
         internal static readonly Step drugs = new Step("drugs for a fight", () => new MethodBase[] { AccessTools.Method(typeof(PawnInventoryGenerator), "GiveCombatEnhancingDrugs") });
         [HarmonyPatch(typeof(PawnInventoryGenerator), "GiveCombatEnhancingDrugs")]
-        static class Patch_Drugs { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0) { if (!drugs.On) return true; try { QuickDrugs.Give(__0, Number()); drugs.done++; return false; } catch (Exception e) when (drugs.Broke(e)) { return true; } } }
+        static class Patch_Drugs { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0) { if (!drugs.On) return true; try { QuickDrugs.Give(__0, Number()); drugs.done++; return false; } catch (Exception e) when (drugs.Broke(e)) { return true; } } }
 
         internal static readonly Step clothes = new Step("clothes", () => new MethodBase[] { AccessTools.Method(typeof(PawnApparelGenerator), nameof(PawnApparelGenerator.GenerateStartingApparelFor)), AccessTools.Method(typeof(PawnApparelGenerator), "GenerateWorkingPossibleApparelSetFor"), AccessTools.Method(typeof(PawnApparelGenerator), "GenerateSpecificRequiredApparel"), AccessTools.Method(typeof(PawnApparelGenerator), "CanUsePair"), AccessTools.Method(typeof(PawnApparelGenerator), "CanUseStuff"), AccessTools.Method(typeof(PawnApparelGenerator).GetNestedType("PossibleApparelSet", AccessTools.all), "GiveToPawn"), AccessTools.Method(typeof(PawnGenerator), "PostProcessGeneratedGear") });
         [HarmonyPatch(typeof(PawnApparelGenerator), nameof(PawnApparelGenerator.GenerateStartingApparelFor))]
-        static class Patch_Clothes { static bool Prepare() => QuickPeople.Prepare(); static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!clothes.On) return true; try { if (!QuickClothes.Give(__0, ref __1)) { clothes.left++; return true; } clothes.done++; return false; } catch (Exception e) when (clothes.Broke(e)) { return true; } } }
+        static class Patch_Clothes { static bool Prepare() => QuickPeople.Prepare(); [HarmonyPriority(AfterAll)] static bool Prefix(Pawn __0, ref PawnGenerationRequest __1) { if (!clothes.On) return true; try { if (QuickClothes.Give(__0, ref __1)) { clothes.done++; return false; } clothes.left++; } catch (Exception e) when (clothes.Broke(e)) { } ModCompat.ClothesByGame(__0); return true; } }
     }
 
     // ================================================================ names
@@ -153,7 +154,7 @@ namespace GoneToPlaid
     static class QuickTraits
     {
         static volatile bool ready; static TraitDef[] def; static int[] degree; static float[][] sum; static int n, W; static ulong[][] apart, byTag; static ulong[] everyOne, notHostile, risky, noGrowth; static Dictionary<TraitDef, ulong[]> ofDef; static float[] noneW; static TraitDef[] sexual;
-        static readonly ConcurrentDictionary<BackstoryDef, ulong[]> story = new ConcurrentDictionary<BackstoryDef, ulong[]>(); static readonly ConcurrentDictionary<PawnKindDef, ulong[]> kind = new ConcurrentDictionary<PawnKindDef, ulong[]>();
+        static readonly ConcurrentDictionary<BackstoryDef, ulong[]> story = new ConcurrentDictionary<BackstoryDef, ulong[]>(); static readonly ConcurrentDictionary<ThingDef, (bool leave, ulong[] may, int[] ages)> species = new ConcurrentDictionary<ThingDef, (bool, ulong[], int[])>(); static readonly ConcurrentDictionary<BackstoryDef, bool> dice = new ConcurrentDictionary<BackstoryDef, bool>(); static readonly ConcurrentDictionary<PawnKindDef, ulong[]> kind = new ConcurrentDictionary<PawnKindDef, ulong[]>();
         static ulong[] Bits(Func<int, bool> f) { var b = new ulong[W]; for (int i = 0; i < n; i++) if (f(i)) b[i >> 6] |= 1UL << i; return b; }
         public static bool Ready() { if (ready) return true; lock (QuickPeople.gate) { if (ready) return true; try { Build(); return ready = true; } catch (Exception e) when (QuickPeople.traits.Broke(e)) { return false; } } }
         static void Build()
@@ -169,15 +170,19 @@ namespace GoneToPlaid
         static ulong[] Kind(PawnKindDef k) => QuickPeople.Table(kind, k, () => Bits(i => !(k.disallowedTraits != null && k.disallowedTraits.Contains(def[i])) && !(k.disallowedTraitsWithDegree != null && k.disallowedTraitsWithDegree.Any(r => r.def == def[i] && (!r.degree.HasValue || r.degree.Value == degree[i]))) && (def[i].disabledWorkTags & k.requiredWorkTags) == 0));
         static ulong[] Story(BackstoryDef s) => s == null ? everyOne : QuickPeople.Table(story, s, () => Bits(i => !s.DisallowsTrait(def[i], degree[i])));
 
+        static bool ByDice(BackstoryDef b) => b != null && !dice.GetOrAdd(b, x => ModCompat.TraitsByStory(x));
+        // what his species can have, and the ages at which it grows (races of other mods)
+        static (bool leave, ulong[] may, int[] ages) Species(ThingDef d) { if (species.TryGetValue(d, out var r)) return r; lock (QuickPeople.gate) return species[d] = ModCompat.TraitsBySpecies(d) ? (false, Bits(i => ModCompat.MayGet(def[i], degree[i], d)), ModCompat.GrowthAges(d)) : (true, everyOne, GrowthUtility.GrowthMomentAges); }
+
         // (as PawnGenerator.GenerateTraits; the traits that are forced are given in the same way)
-        public static void Give(Pawn p, ref PawnGenerationRequest q, uint number)
+        public static bool Give(Pawn p, ref PawnGenerationRequest q, uint number)
         {
-            if (q.AllowedDevelopmentalStages.Newborn()) return; var ts = p.story.traits; var k = p.kindDef; if (k.forcedTraits != null) foreach (var r in k.forcedTraits) ts.GainTrait(new Trait(r.def, r.degree ?? 0, forced: true)); if (q.ForcedTraits != null) foreach (var t in q.ForcedTraits) if (t != null && !ts.HasTrait(t)) ts.GainTrait(new Trait(t, 0, forced: true)); Told(p, p.story.Childhood, ref q); Told(p, p.story.Adulthood, ref q);
+            if (q.AllowedDevelopmentalStages.Newborn()) return true; var own = Species(p.def); if (own.leave) return false; if (ByDice(p.story.Childhood) || ByDice(p.story.Adulthood)) return false; var ages = own.ages; var ts = p.story.traits; var k = p.kindDef; if (k.forcedTraits != null) foreach (var r in k.forcedTraits) ts.GainTrait(new Trait(r.def, r.degree ?? 0, forced: true)); if (q.ForcedTraits != null) foreach (var t in q.ForcedTraits) if (t != null && !ts.HasTrait(t)) ts.GainTrait(new Trait(t, 0, forced: true)); Told(p, p.story.Childhood, ref q); Told(p, p.story.Adulthood, ref q);
             // how many: one for each of the ages 7, 10 and 13 he has passed, 1 to 3 at most, unless the request says otherwise
-            int had = ts.allTraits.Count, age = p.ageTracker.AgeBiologicalYears, want = Math.Min(GrowthUtility.GrowthMomentAges.Length, 1 + QuickPeople.Of(QuickPeople.Mix(number, 0), 3)); if (q.MinimumAgeTraits > 0) want = Math.Max(want, had + q.MinimumAgeTraits); if (q.MaximumAgeTraits >= 0) want = Math.Min(want, had + q.MaximumAgeTraits); int moments = 0; foreach (int a in GrowthUtility.GrowthMomentAges) if (a <= age) moments++; want = Math.Min(want, had + moments);
+            int had = ts.allTraits.Count, age = p.ageTracker.AgeBiologicalYears, want = Math.Min(ages.Length, 1 + QuickPeople.Of(QuickPeople.Mix(number, 0), 3)); if (q.MinimumAgeTraits > 0) want = Math.Max(want, had + q.MinimumAgeTraits); if (q.MaximumAgeTraits >= 0) want = Math.Min(want, had + q.MaximumAgeTraits); int moments = 0; foreach (int a in ages) if (a <= age) moments++; want = Math.Min(want, had + moments);
             int sx = p.gender == Gender.Female ? 1 : 0; uint die = 1; if (had < want)
             {
-                var s = sum[sx]; float all = s[n - 1]; Span<ulong> may = stackalloc ulong[W]; var kb = Kind(k); var ca = Story(p.story.Childhood); var ad = Story(p.story.Adulthood); var not = ModsConfig.BiotechActive ? noGrowth : null; for (int w = 0; w < W; w++) { may[w] = kb[w] & ca[w] & ad[w]; if (not != null) may[w] &= ~not[w]; }
+                var s = sum[sx]; float all = s[n - 1]; Span<ulong> may = stackalloc ulong[W]; var kb = Kind(k); var ca = Story(p.story.Childhood); var ad = Story(p.story.Adulthood); var not = ModsConfig.BiotechActive ? noGrowth : null; for (int w = 0; w < W; w++) { may[w] = kb[w] & ca[w] & ad[w] & own.may[w]; if (not != null) may[w] &= ~not[w]; }
                 if (q.ProhibitedTraits != null) foreach (var t in q.ProhibitedTraits) for (int i = 0; i < n; i++) if (def[i] == t) may[i >> 6] &= ~(1UL << i); if (q.Faction != null && Faction.OfPlayerSilentFail != null && q.Faction.HostileTo(Faction.OfPlayer)) for (int w = 0; w < W; w++) may[w] &= ~notHostile[w]; if (!q.AllowGay) for (int i = 0; i < n; i++) if (def[i] == TraitDefOf.Gay) may[i >> 6] &= ~(1UL << i);
                 foreach (var t in ts.allTraits) if (ofDef.TryGetValue(t.def, out var c)) for (int w = 0; w < W; w++) may[w] &= ~c[w]; Block(may, p.CombinedDisabledWorkTags); bool risk = false; int guard = 0;
                 while (ts.allTraits.Count < want && guard++ < 200)
@@ -188,9 +193,10 @@ namespace GoneToPlaid
                     ts.GainTrait(t); var ap = apart[i]; for (int w = 0; w < W; w++) may[w] &= ~ap[w]; if (def[i].disabledWorkTags != 0) Block(may, def[i].disabledWorkTags);
                 }
             }
-            if (q.AllowGay && (LovePartnerRelationUtility.HasAnyLovePartnerOfTheSameGender(p) || LovePartnerRelationUtility.HasAnyExLovePartnerOfTheSameGender(p))) ts.GainTrait(new Trait(TraitDefOf.Gay, PawnGenerator.RandomTraitDegree(TraitDefOf.Gay))); if (ModsConfig.BiotechActive && age < 13) return; foreach (var t in ts.allTraits) if (t.def == sexual[0] || t.def == sexual[1] || t.def == sexual[2]) return;
+            if (q.AllowGay && (LovePartnerRelationUtility.HasAnyLovePartnerOfTheSameGender(p) || LovePartnerRelationUtility.HasAnyExLovePartnerOfTheSameGender(p))) ts.GainTrait(new Trait(TraitDefOf.Gay, PawnGenerator.RandomTraitDegree(TraitDefOf.Gay))); if (ModsConfig.BiotechActive && age < 13) return true; foreach (var t in ts.allTraits) if (t.def == sexual[0] || t.def == sexual[1] || t.def == sexual[2]) return true;
             // whom he likes, by the chances of these three against all the others together
             { var g = p.gender; float a = noneW[sx], b = q.AllowGay ? sexual[0].GetGenderSpecificCommonality(g) : 0f, c = sexual[1].GetGenderSpecificCommonality(g), e = sexual[2].GetGenderSpecificCommonality(g), r = QuickPeople.F(QuickPeople.Mix(number, 900)) * (a + b + c + e); var t = r < a ? null : r < a + b ? sexual[0] : r < a + b + c ? sexual[1] : sexual[2]; if (t != null) ts.GainTrait(new Trait(t, t.degreeDatas.Count == 1 ? t.degreeDatas[0].degree : PawnGenerator.RandomTraitDegree(t))); }
+            return true;
         }
         static void Block(Span<ulong> may, WorkTags off) { for (uint t = (uint)off; t != 0; t &= t - 1) { var b = byTag[BitOperations.TrailingZeroCount(t)]; for (int w = 0; w < may.Length; w++) may[w] &= ~b[w]; } }
         static void Told(Pawn p, BackstoryDef s, ref PawnGenerationRequest q)

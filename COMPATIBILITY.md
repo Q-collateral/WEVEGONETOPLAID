@@ -1,194 +1,396 @@
 # Mod compatibility
 
-156 mods were loaded together with this mod in one game, with all expansions, and played. **Tested on 26 December 2026 with RimWorld 1.7.5041 and the test version after beta 0.9.1.**
+315 mods were looked at on 26 December 2026, for version 0.9.4 and RimWorld 1.7.5041. **314 of them should work together with this mod.** One has to wait: see below.
 
-## What was tested
+## How this was checked
 
-1. The game started with all of the mods below.
-2. A new planet and a new map were made.
-3. A colony of 150 people was placed and played for 1,200 ticks (20 seconds at normal speed), with two raids.
+1. All code of these mods was read by a program that lists every place where a mod changes the game: 9,800 changes.
+2. Where a mod changes something that this mod does faster, that change was looked at one by one.
+3. The answers are in three files of this mod: [`ModCompat.cs`](Source/ModCompat.cs), [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. They say for each change why it doesn't matter, or what is done so that it still works.
+4. The 1,000 changes nearest to this mod's were put into the game's code together with this mod's changes, without the game running. Then plants, rocks, rooms, weather, drawing and storage were compared with the game's own way. Nothing was different. The 48 landforms of Geological Landforms and Biomes! Caverns and the plants of 39 added biomes were checked the same way. About 140 of the 1,000 changes can't run without the whole game, so those were only read.
 
-Compatible on this page means: loaded, and played through this test. The only error during play came from the test colony itself (an empty growing zone). It was one short test, so a mod on this list can still have a problem that did not show up. Not every feature of every mod was used.
+**What wasn't done:** the 315 mods have not been played together with this version. A mod marked with * was played in one short test with an earlier version (156 mods, a colony of 150 people, 1,200 ticks and two raids).
 
-Four small unpublished mods were loaded as well. One of them repairs clashes between some of the mods below, so those mods may not all work with each other without it.
+This page is about this mod and one other mod at a time. It doesn't say that all of these mods work with each other.
 
-## What the notes mean
+## What happens with a mod that isn't here
 
-This mod and other mods can change the same part of the game. When that would keep the other mod from working, this mod switches off its own fix there and the other mod goes first. The game then runs as it would without that fix.
+If another mod changes a piece of the game that this mod does faster, and this mod doesn't know that change, this mod keeps out of that piece. The other mod works, and that piece is as fast as in the game.
 
-## Compatible, with a note
+## Has to wait
+
+| Mod | Why |
+|---|---|
+| As above, So below II * | It puts up to 16 levels on top of each other. That needs work of its own. Until then, parts of this mod switch off beside it. |
+
+## Works together, with a note
 
 | Mod | Note |
 |---|---|
-| As above, So below II | Parts of the mod for drawing the map switch off, so there is less speed-up there. |
-| Field Tents | Parts of the mod for drawing the map switch off, so there is less speed-up there. |
-| [LTO] Colony Groups | Its groups are shown at the top of the screen, and the group buttons of this mod stay off. |
-| Vehicle Map Framework | Parts of the mod for drawing the map switch off, so there is less speed-up there. |
-| Vehicle Physics | Parts of the mod for drawing the map switch off, so there is less speed-up there. |
-| VehicleRaid Framework | Parts of the mod for drawing the map switch off, so there is less speed-up there. |
+| Achtung! * | Some short cuts in what people do each tick are off. Use this one or Achtung! Expanded, not both. |
+| Achtung! Expanded | Some short cuts in what people do each tick are off. Use this one or Achtung!, not both. |
+| Biomes! Caverns * | In caverns, beauty is asked of the game tile by tile. |
+| Biomes! Framework * | Its own ore and cave plants are kept. Its islands and caverns are worked out by this mod, with the same result. |
+| Biomes! Prehistoric * | Its choice of plants is kept. |
+| Combat Extended * | Short cuts for wounds are left to the game, so its own changes count. |
+| Field Tents * | On a map with a tent on it, rooms are put together the game's way. |
+| Geological Landforms * | Its landforms are worked out on all cores, with the same result. Its roofs, ore and biome borders are kept. |
+| Hospitality (Continued) * | Its rules for guest beds are asked. Guests and what they carry are left to the game. |
+| Humanoid Alien Races * | New people are made by this mod, with the rules of each species. Species with genes of their own get those from the game. |
+| Implant Salvage * | Its storage rule for bodies with implants is asked. |
+| [LTO] Colony Groups * | Its groups are shown at the top of the screen, and the group buttons of this mod stay off. |
+| Map Preview * | Previews are drawn the way they are without this mod. The real map gets everything. |
+| ReGrowth 2 | Tiles near the view that can glitter in the cold are left to the game. |
+| Replace Stuff * | Use this one or Replace Stuff - Continued, not both. |
+| Replace Stuff - Continued | Use this one or Replace Stuff, not both. |
+| Vanilla Furniture Expanded - Factory | Rot on its conveyors is counted. |
+| Vehicle Framework * | Its second view, which follows a vehicle that takes off, is drawn too. |
+| Vehicle Map Framework * | Its storage in vehicles is searched as well. The small maps in vehicles are drawn the game's way, and "carry something on the way" is left to the game. |
 
-## Compatible, and changes some of the same game code
+### Mods that change how new people are made
 
-These 40 mods ran together with this mod. Some of this mod's fixes may be off while they are loaded.
+This mod still makes new people itself beside these mods. What they do before and after each step still runs, and their rules for each species are kept in this mod's tables. Only some people are left to the game, and only for the step in question: synthetic bodies, species with genes or skills of their own, some bosses, and bodies that can't wear everything. Vanilla Skills Expanded gives out the skills itself.
 
-- Achtung!
-- Ancot Library
-- Apex Mechanoids
-- Armor Platform Framework
-- Better Map Sizes
-- Big and Small - Framework
-- Biomes! Core
-- Biomes! Prehistoric
-- Character Editor
-- Combat Extended
-- Custom Weapons Expanded
-- Dubs Bad Hygiene
-- EBSG Framework
-- Exosuit Framework
-- Fortified Features Framework
-- Geological Landforms
-- Hospitality (Continued)
-- Hospitality - Invite to Stay
-- Humanoid Alien Races
-- Map Preview
-- [MAP]机械族机械师 Mechanoid Mechanitor (1.7)
-- Mechanoid Repurposing
-- Mechanoid Upgrades
-- Medieval Overhaul
-- Milira Race
-- Milira Tech: Milian Modification
-- More Phytokin Xenotypes
-- [qsx] Insectoids: Lore Realized
-- Replace Stuff
-- RIMSPARTAN-II Augmentation Procedures(边缘斯巴达二期强化手术)
-- Roo's Satyr Xenotype
-- RunAndGun - Continued
-- Tabula Rasa
-- The Dead Man's Switch
-- The Dead Man's Switch - Legion
-- Vanilla Expanded Framework
-- Vanilla Psycasts Expanded
-- Vehicle Framework
-- WVC - Xenotypes and Genes
-- Xenotype: Arcn
+Outside the game, with Humanoid Alien Races and 34 more of these mods, one new person took about 0.8 thousandths of a second instead of 5.2. The people were of the same sorts as without this mod, except for small differences in clothes and relatives that this mod always makes.
 
-## Compatible, no shared game code found
+- Alpha Genes
+- Alpha Memes
+- Armor Platform Framework *
+- Big and Small - Framework *
+- Combat Extended *
+- Custom Weapons Expanded *
+- Customize Weapon *
+- Dark Ages : Beasts and Monsters
+- EBSG Framework *
+- Eccentric Tech - Foxy's Armory 2.0
+- Exosuit Framework *
+- Fortified Features Framework *
+- Humanoid Alien Races *
+- [MAP]机械族机械师 Mechanoid Mechanitor (1.7) *
+- Tabula Rasa *
+- The Dead Man's Switch - Synthetic Become Human
+- The Dead Man's Switch - Synthriada *
+- Thrumborn
+- Vanilla Expanded Framework *
+- Vanilla Psycasts Expanded *
+- Vanilla Skills Expanded
+- WVC - Xenotypes and Genes *
+- Xenotype: Arcn *
 
-- Advanced Mechanitor Implants/Equipment
-- Advanced Mechanoids
-- Alpha Biomes
-- Alpha Implants
-- Alpha Mechs
-- Ancient Mech Armors
-- Archotech Expanded Prosthetics
-- Archotech Genetics
-- Archotech Weaponry (Continued)
-- Archotech+ (Continued)
-- Arsenal - Orbital Security
-- [AV] Framework
-- [AV] Kosmian Xenotype
-- Beliar Xenotype
-- Big and Small - Genes & More
-- Big and Small - More Xenotypes
-- Big and Small - Visible Pants Framework
-- Biomes! Bees
-- Biomes! Caverns
-- Biomes! Fossils
-- Biomes! Framework
-- Biomes! Islands
-- Biomes! Oasis
-- Biomes! Polluted Lands
-- Biotech Mechanoid Retexture
-- Cash Register (Continued)
+## Works together, and changes some of the same game code
+
+98 mods.
+
+- Adaptive Storage Framework
+- Advanced Mechanitor Implants/Equipment *
+- Alpha Biomes *
+- Alpha Books
+- Alpha Genes
+- Alpha Memes
+- Altered Carbon 2: ReSleeved
+- Ancot Library *
+- Apex Mechanoids *
+- Archotech Weaponry (Continued) *
+- Armor Platform Framework *
+- [AV] Framework *
+- Better Map Sizes *
+- Big and Small - Framework *
+- Character Editor *
+- Custom Weapons Expanded *
+- Customize Weapon *
+- Dark Ages : Beasts and Monsters
+- [DG]More Door Variants
+- Dubs Bad Hygiene *
+- EBSG Framework *
+- Eccentric Tech - Foxy's Armory 2.0
+- Eeri Alien Race
+- Emergency Force Field
+- Exosuit Framework *
+- Follow the Vein
+- Fortified Features Framework *
+- Gene Data Center
+- Hemophage Warcasket
+- Hospitality - Invite to Stay *
+- Integrated Implants *
+- Interaction Bubbles
+- [MAP]机械族机械师 Mechanoid Mechanitor (1.7) *
+- Mechanoid Hive Style *
+- Mechanoid Repurposing *
+- Mechanoid Upgrades *
+- Medic Warcasket
+- Medieval Overhaul *
+- Milira Race *
+- Milira Tech: Milian Modification *
+- More Mechanoids (Continued) *
+- More Phytokin Xenotypes *
+- Overlord Warcasket
+- [qsx] Insectoids: Lore Realized *
+- ReBuild: Doors and Corners
+- ReplaceLib *
+- ReSplice: Charmweavers
+- ReSplice: Core
+- Rimsenal Xenotype Pack - Dioktri *
+- RIMSPARTAN-II Augmentation Procedures(边缘斯巴达二期强化手术) *
+- Roo's Minotaur Xenotype *
+- Roo's Satyr Xenotype *
+- RunAndGun - Continued *
+- [sbz] Archotech Brain *
+- Shipcracker Warcasket
+- Tabula Rasa *
+- The Dead Man's Switch *
+- The Dead Man's Switch - Legion *
+- The Dead Man's Switch - Power Armor Expanded *
+- The Dead Man's Switch - Synthetic Become Human
+- The Dead Man's Switch - Synthriada *
+- The Dead Man's Switch-Assistance Combat Mech II
+- The Relic - Digital Soul Chip
+- Thrumborn
+- Toxin Warcasket
+- Unique Melee Weapons
+- Unique Weapons Unbound
+- Vanilla Anomaly Expanded - Insanity
+- Vanilla Apparel Expanded — Accessories
+- Vanilla Expanded Framework *
+- Vanilla Fishing Expanded
+- Vanilla Food Variety Expanded
+- Vanilla Furniture Expanded - Security
+- Vanilla Genetics Expanded
+- Vanilla Gravship Expanded - Chapter 1
+- Vanilla Gravship Expanded - Chapter 2
+- Vanilla Ideology Expanded - Memes and Structures
+- Vanilla Ideology Expanded - Splits and Schisms
+- Vanilla Landmarks Expanded
+- Vanilla Psycasts Expanded *
+- Vanilla Psycasts Expanded - Puppeteer
+- Vanilla Quests Expanded - Ancients
+- Vanilla Quests Expanded - Drone Factory
+- Vanilla Races Expanded - Highmate
+- Vanilla Races Expanded - Hussar
+- Vanilla Races Expanded - Insector
+- Vanilla Races Expanded - Lycanthrope
+- Vanilla Ranching Expanded
+- Vanilla Skills Expanded
+- Vanilla Social Interactions Expanded
+- Vanilla Traits Expanded
+- Vanilla Vehicles Expanded *
+- Vanometric Generator
+- Vehicle Physics *
+- VehicleRaid Framework *
+- WooTech Industries
+- WVC - Xenotypes and Genes *
+- Xenotype: Arcn *
+
+## Works together, no shared game code found
+
+197 mods.
+
+- Advanced Mechanoids *
+- Alpha Animals
+- Alpha Animals Retextured
+- Alpha Armoury
+- Alpha Crafts
+- Alpha Genes Facial Animation
+- Alpha Implants *
+- Alpha Mechs *
+- Alpha Prefabs
+- Alpha Props - Parks and Gardens
+- Alpha Skills
+- Ancient Mech Armors *
+- Archotech Expanded Prosthetics *
+- Archotech Genetics *
+- Archotech+ (Continued) *
+- Arsenal - Orbital Security *
+- Arsenal - The Juggernaut
+- [AV] Kosmian Xenotype *
+- Beliar Xenotype *
+- Big and Small - Genes & More *
+- Big and Small - More Xenotypes *
+- Big and Small - Races
+- Big and Small - Unique Weapons
+- Big and Small - Visible Pants Framework *
+- Big and Small - Weapons
+- Big and Small Furniture
+- Biomes! Bees *
+- Biomes! Core *
+- Biomes! Fossils *
+- Biomes! Islands *
+- Biomes! Oasis *
+- Biomes! Polluted Lands *
+- Bionic modularity
+- Biotech Mechanoid Retexture *
+- Cash Register (Continued) *
+- Colony Groups Hotkeys
+- Combat Extended Armors
+- Combat Extended Armory *
+- Combat Extended Attachments *
+- Combat Extended Guns
+- Combat Extended Melee *
+- Compatibility Patch for Integrated Implants and Bionic Modularity
+- Crypto Bionics [Forked]
+- Cyberpunk 2020 Traits and Backstories *
+- D-FunctionalAmmunition Library
+- Det's Xenotypes - Avaloi *
+- Det's Xenotypes - Boglegs *
+- Det's Xenotypes - Brawnum *
+- Det's Xenotypes - Buzzers *
+- Det's Xenotypes - Half-foot *
+- Det's Xenotypes - Keshig *
+- Det's Xenotypes - Stoneborn *
+- Det's Xenotypes - Venators *
+- Eccentric Tech - Core *
+- Expanded Prosthetics and Organ Engineering - Forked *
+- Faction - Orbiters *
+- Fairy Xenotype *
+- Features Gap Fix *
+- Geist Xenotype *
+- HALO - UNSC Faction [Continued] + All Patches
+- Harmony
+- Highborn Xenotype *
+- Hospitality: Casino *
+- Hospitality: Spa *
+- Hospitality: Storefront *
+- Hospitality: Vending machines *
+- Impact Weaponry - Reloaded
+- Integrated Implants - Crypto Bionics Modular Compatibility
+- Integrated Implants - EPOE Modular Compatibility *
+- Interaction Bubbles Performance Patch
+- Kabouter Xenotype *
+- Korg Xenotype *
+- [KT] Drop Pod Retexture
+- Machines of War
+- Map Vehicles *
+- Mechanitor's Weapons *
+- Mechanoid Invaders
+- Mechanoid Upgrades - Anomaly *
+- Mechanoid Upgrades - Archotech *
+- Mechlink Reinforcement *
+- Medieval Adventures: Implants *
+- Milira Race Gene Patch
+- Mine Sight *
+- More Archotech Implants *
+- More Vanilla Biomes *
+- Nephilim Xenotype Reborn *
+- Odyssey Additions *
+- Pesky's Bulwark Xenotype *
+- Pesky's Petrikin Xenotype *
+- Phase Weaponry
+- Pick Up And Haul - Continued
+- Psion Xenotype
+- Psychic ♛ Implants *
+- ReGrowth: Boiling
+- ReGrowth: Extinct Animals
+- Rimsenal - Augmented Vanilla Pack *
+- Rimsenal - Security Pack *
+- Rimsenal Faction Pack - Spacer *
+- Rimsenal Xenotype Pack - Askbarn *
+- Rimsenal Xenotype Pack - Harana *
+- Rimsenal Xenotype Pack - Zohar *
+- Roo's Faun Xenotype *
+- [sbz] Mechanoid Bench *
+- [sbz] Neat Storage
+- Seraphim Xenotype Reborn *
+- Smarter Construction
+- Starlet Xenotype *
+- Storage Priorities
+- [SYR] Processor Framework - Legacy Edition *
+- Technical map Vehicles
+- Techwear *
+- The Dead Man's Switch - Additional Upgrades
+- The Dead Man's Switch - Advanced Rifles 2 *
+- The Dead Man's Switch - AncientCorps *
+- The Dead Man's Switch - Medium Caliber Multi-Purpose AutoCannon Program *
+- The Dead Man's Switch - MobileDragoon *
+- The Dead Man's Switch - Motorized *
+- The Dead Man's Switch - Renegade Clan *
+- The Dead Man's Switch - Synthetic *
+- The Dead Man's Switch-AutoCannon Series II
+- Utility Columns (Continued)
+- Vachunter Pack
+- VacSlipsuit *
+- Van's Ogrok Xenotype *
+- Vanilla Animals Expanded
+- Vanilla Animals Expanded — Endangered
+- Vanilla Animals Expanded — Royal Animals
+- Vanilla Animals Expanded — Waste Animals
+- Vanilla Apparel Expanded
+- Vanilla Armour Expanded
+- Vanilla Arsenal
+- Vanilla Brewing Expanded
+- Vanilla Brewing Expanded - Coffees and Teas
+- Vanilla Chemfuel Expanded
+- Vanilla Cooking Expanded
+- Vanilla Cooking Expanded - Haute
+- Vanilla Cooking Expanded - Stews
+- Vanilla Cooking Expanded - Sushi
+- Vanilla Fishing Expanded - Fishing Treasures AddOn
+- Vanilla Furniture Expanded
+- Vanilla Furniture Expanded - Architect
+- Vanilla Furniture Expanded - Art
+- Vanilla Furniture Expanded - Farming
+- Vanilla Furniture Expanded - Medical Module
+- Vanilla Furniture Expanded - Power
+- Vanilla Furniture Expanded - Production
+- Vanilla Furniture Expanded - Props and Decor
+- Vanilla Furniture Expanded - Spacer Module
+- Vanilla Helixien Gas Expanded
+- Vanilla Ideology Expanded - Anima Theme
+- Vanilla Ideology Expanded - Dryads
+- Vanilla Ideology Expanded - Hats and Rags
+- Vanilla Ideology Expanded - Icons and Symbols
+- Vanilla Ideology Expanded - Relics and Artifacts
+- Vanilla Ideology Expanded - Sophian Style
+- Vanilla Nutrient Paste Expanded
+- Vanilla Outposts Expanded
+- Vanilla Persona Weapons Expanded
+- Vanilla Plants Expanded
+- Vanilla Plants Expanded - Flowers
+- Vanilla Plants Expanded - More Plants
+- Vanilla Plants Expanded - Mushrooms
+- Vanilla Plants Expanded - Succulents
+- Vanilla Psycasts Expanded - Hemosage
+- Vanilla Psycasts Expanded - Runesmith
+- Vanilla Quests Expanded - Cryptoforge
+- Vanilla Quests Expanded - Deadlife
+- Vanilla Quests Expanded - The Generator
+- Vanilla Races Expanded - Archon
+- Vanilla Races Expanded - Custom Icons
+- Vanilla Races Expanded - Genie
+- Vanilla Races Expanded - Phytokin *
+- Vanilla Races Expanded - Pigskin
+- Vanilla Races Expanded - Sanguophage
+- Vanilla Races Expanded - Saurid
+- Vanilla Races Expanded - Starjack *
+- Vanilla Races Expanded - Waster
+- Vanilla Recycling Expanded
+- Vanilla Storytellers Expanded - Igor Invader (Continued) *
+- Vanilla Vehicles Expanded - Tier 3 *
+- Vanilla Vehicles Expanded - Upgrades *
+- Vanilla Weapons Expanded
+- Vanilla Weapons Expanded - Bioferrite
+- Vanilla Weapons Expanded - Coilguns
+- Vanilla Weapons Expanded - Frontier
+- Vanilla Weapons Expanded - Grenades
+- Vanilla Weapons Expanded - Heavy Weapons
+- Vanilla Weapons Expanded - Laser
+- Vanilla Weapons Expanded - Makeshift
+- Vanilla Weapons Expanded - Non-Lethal
+- Vanilla Weapons Expanded - Quickdraw
+- Vanilla Weapons Expanded - Tribal
+- Verse Xenotypes - Core Worlders
+- VVE - Deconstructable Vehicles Junk *
+- Wilhelm's Cybernetica Cohort
+- World Feature Highlighter *
+- ZeroCostImplants *
+
+## Played with an earlier version, not looked at again
+
 - Combat Extended Armors (Unofficial Patch)
-- Combat Extended Armory
-- Combat Extended Attachments
 - Combat Extended Guns (Unofficial Patch)
-- Combat Extended Melee
-- Customize Weapon
-- Cyberpunk 2020 Traits and Backstories
-- Det's Xenotypes - Avaloi
-- Det's Xenotypes - Boglegs
-- Det's Xenotypes - Brawnum
-- Det's Xenotypes - Buzzers
-- Det's Xenotypes - Half-foot
-- Det's Xenotypes - Keshig
-- Det's Xenotypes - Stoneborn
-- Det's Xenotypes - Venators
-- Eccentric Tech - Core
-- Expanded Prosthetics and Organ Engineering - Forked
-- Faction - Orbiters
-- Fairy Xenotype
-- Features Gap Fix
-- Geist Xenotype
-- Highborn Xenotype
 - Hospitality zh-pack
-- Hospitality: Casino
-- Hospitality: Spa
-- Hospitality: Storefront
-- Hospitality: Vending machines
-- Implant Salvage
-- Integrated Implants
-- Integrated Implants - EPOE Modular Compatibility
-- Kabouter Xenotype
-- Korg Xenotype
-- Map Vehicles
-- Mechanitor's Weapons
-- Mechanoid Hive Style
-- Mechanoid Upgrades - Anomaly
-- Mechanoid Upgrades - Archotech
-- Mechlink Reinforcement
-- Medieval Adventures: Implants
-- Mine Sight
-- More Archotech Implants
-- More Mechanoids (Continued)
-- More Vanilla Biomes
-- Nephilim Xenotype Reborn
-- Odyssey Additions
-- Pesky's Bulwark Xenotype
-- Pesky's Petrikin Xenotype
-- Psychic ♛ Implants
-- ReplaceLib
-- Rimsenal - Augmented Vanilla Pack
-- Rimsenal - Security Pack
-- Rimsenal Faction Pack - Spacer
-- Rimsenal Xenotype Pack - Askbarn
-- Rimsenal Xenotype Pack - Dioktri
-- Rimsenal Xenotype Pack - Harana
-- Rimsenal Xenotype Pack - Zohar
-- Roo's Faun Xenotype
-- Roo's Minotaur Xenotype
-- [sbz] Archotech Brain
-- [sbz] Mechanoid Bench
-- Seraphim Xenotype Reborn
-- Starlet Xenotype
-- [SYR] Processor Framework - Legacy Edition
-- Techwear
-- The Dead Man's Switch - Advanced Rifles 2
-- The Dead Man's Switch - AncientCorps
-- The Dead Man's Switch - Medium Caliber Multi-Purpose AutoCannon Program
-- The Dead Man's Switch - MobileDragoon
-- The Dead Man's Switch - Motorized
-- The Dead Man's Switch - Power Armor Expanded
-- The Dead Man's Switch - Renegade Clan
-- The Dead Man's Switch - Synthetic
-- The Dead Man's Switch - Synthriada
-- VacSlipsuit
-- Van's Ogrok Xenotype
-- Vanilla Races Expanded - Phytokin
-- Vanilla Races Expanded - Starjack
-- Vanilla Storytellers Expanded - Igor Invader (Continued)
-- Vanilla Vehicles Expanded
-- Vanilla Vehicles Expanded - Tier 3
-- Vanilla Vehicles Expanded - Upgrades
-- VVE - Deconstructable Vehicles Junk
-- World Feature Highlighter
-- ZeroCostImplants
 
 ## Not tested
 
 - Fast, Faster, Fastest Map Generation: it also speeds up map making, so use one or the other
-- Achtung! Expanded
 - Every mod that is not on this page
 
 ## Found a problem?

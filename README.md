@@ -2,9 +2,7 @@
 
 **A performance mod for RimWorld 1.7.** It speeds up making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod gets to the answers with less work.
 
-> **This mod is no longer being worked on.** There wasn't enough interest in it, so I have stopped. If interest does pick up, I will continue to work on it, but don't expect that to happen. You are welcome to use the code or carry on with it.
-
-> **Version 0.9.3. It never got past the beta.** Back up your saves before you try it. The making of people and the sleepers in ancient caskets are new in this version and have had the least testing.
+> **Status: beta, version 0.9.4.** Back up your saves before you try it. Making people and maps beside other mods is new in this version and has had the least testing.
 
 > **AI generated, human directed.** The code, text and pictures were made with AI (Claude). A human decided what to build and tested it in the game.
 
@@ -40,6 +38,7 @@ The very large save is a 1000 x 1000 map with 350 colonists and about 545,000 th
 - **Finding the way:** walking costs and walled-off places are remembered
 - **Hauling, storage and bills:** full or distant storage is passed over, and stock is counted once
 - **People and animals:** checks that can't have a new answer yet are skipped
+- **Biome mods:** the plants of many added biomes, and the landforms of Geological Landforms
 - **Making people:** names, traits, genes, skills, clothes and weapons are picked from tables, for raids, visitors and new maps
 - **Fights and fires:** targets, light from fires, and smoke
 - **Drawing:** parts of the map that didn't change are not drawn up again
@@ -58,7 +57,9 @@ The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 ## Other mods
 
-156 mods were loaded together with an earlier test version of this mod and played in one short test. See the [compatibility list](COMPATIBILITY.md).
+The code of 314 other mods was checked for version 0.9.4, and this mod was adjusted to them. They have not been played together with this version. Half of them were played with an earlier version, in one short test. See the [compatibility list](COMPATIBILITY.md).
+
+Everything the mod knows about other mods is in [`ModCompat.cs`](Source/ModCompat.cs), in [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and in [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. To add a mod, add its changes to the table there. A change that isn't in the table makes this mod keep out of that piece of the game.
 
 ## What you will notice
 
@@ -72,7 +73,7 @@ The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 ## Not tested
 
-- Long play with version 0.9.3. It has many changes
+- Playing with version 0.9.4. It has many changes, and so far it was only checked outside the game
 - Mods that are not on the [compatibility list](COMPATIBILITY.md)
 - Playing without some of the expansions
 - Average and older PCs
@@ -120,9 +121,7 @@ The window shows the result. It is also saved here:
 
 "The maps were NOT all the same" is normal when the mod is compared with the base game: a few plants stand in other places.
 
-## Questions and problems
-
-The mod isn't being worked on, so please don't expect an answer or a fix. You can still write, so that others with the same question or problem find it.
+## Questions, feedback and problems
 
 - **Questions, ideas, or how it runs on your PC:** write in [Discussions](https://github.com/Q-collateral/WEVEGONETOPLAID/discussions).
 - **Something is broken:** open an [issue](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new/choose). The form asks for your mod list, what you were doing and the file `Player.log`.

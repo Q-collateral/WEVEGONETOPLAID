@@ -49,7 +49,7 @@ namespace GoneToPlaid
         {
             int t = GenTicks.TicksGame / 5000; if (others != null && othersAt == t) return others.Value; othersAt = t;
             bool o = false; foreach (var n in new[] { "Execute", "CostForCell", "CellIsPassable", "DestroyableBuilding" }) o |= Optimizations.OthersPatch(AccessTools.Method(typeof(PathGridJob), n));
-            o |= Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.ParameterizeGridJob))) || Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.GatherData)));
+            o |= Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.ParameterizeGridJob)), ModCompat.For.Ways) || Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.GatherData)));
             others = o; return o;
         }
 

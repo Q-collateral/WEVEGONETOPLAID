@@ -31,6 +31,7 @@ namespace GoneToPlaid
         {
             times++;
             try { ReachPieces.Forget(); } catch { }
+            try { ModCompat.Forget(); } catch { }
             try { QuickPeople.Forget(); } catch { }
             try { RescueBedMemory.Forget(); } catch { }
             try { PathSearch.Tidy(); } catch { }

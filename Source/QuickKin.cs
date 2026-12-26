@@ -20,14 +20,14 @@ namespace GoneToPlaid
         static readonly QuickPeople.Step parents = new QuickPeople.Step("parents as a record", () => new MethodBase[] { AccessTools.Method(typeof(PawnRelationWorker_Sibling), "CreateRelation"), AccessTools.Method(typeof(PawnRelationWorker_Sibling), "GenerateParent"), AccessTools.Method(typeof(ParentRelationUtility), "HasSameParent"), AccessTools.Method(typeof(ParentRelationUtility), "GetVirtualParent"), AccessTools.Method(typeof(Pawn_RelationsTracker), "ElevateToVirtualRelation") });
         static long lots, skipped, records, grown; public static void Zero() => lots = skipped = records = grown = 0; public static string Report() => lots + records == 0 ? "" : $"; lots drawn {lots:N0}, of them out at a glance {skipped:N0}; parents kept as a record {records:N0}, made after all {grown:N0}";
 
-        static PawnRelationDef[] blood, love; static int parent = -1, child = -1, sibling = -1; static bool HasRecord(Pawn o) => o.relations != null && kept(o.relations).Count > 0; static ulong[][] family; static bool ready; const int Lots = 40;
+        static PawnRelationDef[] blood, love; static int parent = -1, child = -1, sibling = -1; static bool HasRecord(Pawn o) => o.relations != null && kept(o.relations).Count > 0; static ByDef<XenotypeDef, (int number, ulong[] with)> family; static bool ready; const int Lots = 40;
         static bool Ready()
         {
             if (ready) return true; try
             {
                 blood = (PawnRelationDef[])AccessTools.Field(typeof(PawnGenerator), "relationsGeneratableBlood").GetValue(null); love = (PawnRelationDef[])AccessTools.Field(typeof(PawnGenerator), "relationsGeneratableNonblood").GetValue(null);
-                parent = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Parent)); child = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Child)); sibling = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Sibling)); var x = DefDatabase<XenotypeDef>.AllDefsListForReading; family = new ulong[x.Count][];
-                foreach (var a in x) { var b = family[a.index] = new ulong[(x.Count + 63) / 64]; foreach (var c in x) if (a == c || !a.inheritable && !c.inheritable) b[c.index >> 6] |= 1UL << c.index; } return ready = true;
+                parent = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Parent)); child = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Child)); sibling = Array.FindIndex(blood, r => r.Worker.GetType() == typeof(PawnRelationWorker_Sibling)); var x = DefDatabase<XenotypeDef>.AllDefsListForReading; family = new ByDef<XenotypeDef, (int, ulong[])>(); for (int i = 0; i < x.Count; i++) family[x[i]].number = i;
+                foreach (var a in x) { var b = family[a].with = new ulong[(x.Count + 63) / 64]; foreach (var c in x) if (a == c || !a.inheritable && !c.inheritable) { int i = family[c].number; b[i >> 6] |= 1UL << i; } } return ready = true;
             }
             catch (Exception e) when (kin.Broke(e)) { return false; }
         }
@@ -36,7 +36,9 @@ namespace GoneToPlaid
         {
             if (o.Discarded) return true; if (ofBlood)
             {
-                if (fits != null) { var g = o.genes; if (g == null) return true; if (g.xenotypeName.NullOrEmpty()) { var x = QuickGenes.species(g); if (x != null && (fits[x.index >> 6] >> x.index & 1) == 0) return true; } }
+                if (fits != null) { var g = o.genes; if (g == null) return true; if (g.xenotypeName.NullOrEmpty()) { var x = QuickGenes.SpeciesOf(g); if (x != null) { int i = family[x].number; if ((fits[i >> 6] >> i & 1) == 0) return true; } } }
+                // (with some mods the game looks for relatives twice. Then he may have parents already, on record or real: nobody else becomes his father, and he doesn't move into a family that has other parents)
+                if (what == parent && HasRecord(p) && Record(p, o.gender) != null || what == sibling && (HasRecord(p) ? HasRecord(o) || o.GetMother() != null || o.GetFather() != null : HasRecord(o) && (p.GetMother() != null || p.GetFather() != null))) return true;
                 if (what == parent) { var a = o.ageTracker; return Math.Min(a.AgeBiologicalYearsFloat, a.AgeChronologicalYearsFloat - born) < (o.gender == Gender.Male ? 14f : 16f); } if (what == child) return Math.Min(bio, born - o.ageTracker.AgeChronologicalYearsFloat) < (p.gender == Gender.Male ? 14f : 16f) || Record(o, p.gender) != null; return false;   // (nobody has two mothers)
             }
             if (bio < 14f || o.ageTracker.AgeBiologicalYearsFloat < 14f || o.story?.traits == null) return true; bool same = o.gender == p.gender, gay = o.story.traits.HasTrait(TraitDefOf.Gay); return same != gay;
@@ -55,7 +57,7 @@ namespace GoneToPlaid
         static readonly List<Pawn> few = new List<Pawn>(); static int counted = -1, countedAt = -1, since; static ThingDef countedOf; public static void Forget() { few.Clear(); few.TrimExcess(); counted = countedAt = -1; countedOf = null; }
         static void Draw(Pawn p, List<Pawn> who, PawnRelationDef[] what, bool ofBlood, ref PawnGenerationRequest q, ref PawnGenerationRequest asked, uint number)
         {
-            if (what.Length == 0) return; ulong[] fits = null; if (ofBlood && ModsConfig.BiotechActive) { if (p.genes == null) return; if (p.genes.xenotypeName.NullOrEmpty()) fits = family[QuickGenes.species(p.genes).index]; } float bio = p.ageTracker.AgeBiologicalYearsFloat, born = p.ageTracker.AgeChronologicalYearsFloat;
+            if (what.Length == 0) return; ulong[] fits = null; if (ofBlood && ModsConfig.BiotechActive) { if (p.genes == null) return; if (p.genes.xenotypeName.NullOrEmpty()) fits = family[QuickGenes.SpeciesOf(p.genes)].with; } float bio = p.ageTracker.AgeBiologicalYearsFloat, born = p.ageTracker.AgeChronologicalYearsFloat;
             Span<float> chance = stackalloc float[Lots]; float sum = 0f; for (int i = 0; i < Lots; i++) { var o = who[QuickPeople.Of(QuickPeople.Mix(number, (uint)i * 2), who.Count)]; int r = QuickPeople.Of(QuickPeople.Mix(number, (uint)i * 2 + 1), what.Length); lots++; float c = 0f; if (Out(p, fits, bio, born, o, r, ofBlood)) skipped++; else c = Math.Max(0f, what[r].generationChanceFactor * what[r].Worker.GenerationChance(p, o, asked)) * (r == sibling && ofBlood && HasRecord(o) ? Another(p, o) : 1f); chance[i] = sum += c; }
             float nobody = (45f + 2.7f * counted) * Lots / (who.Count * what.Length); if (sum <= 0f) return; float x = QuickPeople.F(QuickPeople.Mix(number, 200)) * (sum + nobody); if (x >= sum) return; int at = 0; while (at < Lots - 1 && chance[at] <= x) at++; what[QuickPeople.Of(QuickPeople.Mix(number, (uint)at * 2 + 1), what.Length)].Worker.CreateRelation(p, who[QuickPeople.Of(QuickPeople.Mix(number, (uint)at * 2), who.Count)], ref q);
         }
@@ -63,7 +65,7 @@ namespace GoneToPlaid
         static class Patch_Relations
         {
             static bool Prepare() => PlaidMod.Settings.speedPeople;
-            static bool Prefix(Pawn __0, ref PawnGenerationRequest __1)
+            [HarmonyPriority(QuickPeople.AfterAll)] static bool Prefix(Pawn __0, ref PawnGenerationRequest __1)
             {
                 if (!kin.On || PeopleCores.OnLane || !__0.RaceProps.Humanlike || !Ready()) return true; var l = PeopleKnown.Everybody(__0); if (!PeopleKnown.OnlyThese) { few.Clear(); foreach (var o in l) if (o.def == __0.def) few.Add(o); l = few; } if (l.Count == 0) return false;
                 // how many of them are the player's: asked again when time has passed, or after 64 people
@@ -81,13 +83,15 @@ namespace GoneToPlaid
         static class Patch_Sibling
         {
             static bool Prepare() => PlaidMod.Settings.speedPeople;
-            static bool Prefix(Pawn __0, Pawn __1, ref PawnGenerationRequest __2)
+            [HarmonyPriority(QuickPeople.AfterAll)] static bool Prefix(Pawn __0, Pawn __1, ref PawnGenerationRequest __2)
             {
                 if (!parents.On || Find.RelationshipRecords == null || Mine(__0) || Mine(__1) || __2.Context == PawnGenerationContext.PlayerStarter || __0.relations == null || __1.relations == null) return true;
                 foreach (var g in both)
                 {
+                    // new parents take the place of the ones he had, as in the game
+                    var old = Record(__0, g); if (old != null) { __0.relations.RemoveRelation(old); old.RemoveReference(__0); }
                     var real = g == Gender.Female ? __1.GetMother() : __1.GetFather(); if (real != null) { if (g == Gender.Female) __0.SetMother(real); else __0.SetFather(real); continue; }
-                    var r = Record(__1, g); if (r == null) { r = new RelationshipRecord(Find.UniqueIDsManager.GetNextThingID(), g, (__1.Name as NameTriple)?.Last ?? ""); all(Find.RelationshipRecords)[r.ID] = r; Hang(__1, r); records++; } Hang(__0, r);
+                    var r = Record(__1, g); if (r == null) { r = new RelationshipRecord(Find.UniqueIDsManager.GetNextThingID(), g, (__1.Name as NameTriple)?.Last ?? ""); all(Find.RelationshipRecords)[r.ID] = r; Hang(__1, r); records++; } if (g == Gender.Female) __0.SetMother(null); else __0.SetFather(null); Hang(__0, r);
                 }
                 parents.done++; return false;
             }

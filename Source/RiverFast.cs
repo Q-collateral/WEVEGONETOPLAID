@@ -13,19 +13,19 @@ namespace GoneToPlaid
         static bool Wanted => PlaidMod.Settings.speedMaking; static bool looked, others; static readonly Type T = typeof(TileMutatorWorker_River);
         static bool Others() { if (!looked) { looked = true; foreach (var n in new[] { "GenerateDepthMaps", "GetDepth", "GetSegmentDepth" }) others |= Optimizations.OthersPatch(AccessTools.Method(T, n)); } return others; }
         [HarmonyPatch(typeof(TileMutatorWorker_River), "GenerateDepthMaps")]
-        static class Patch_Make { static bool Prepare() => Wanted; static bool Prefix(TileMutatorWorker_River __instance, Map __0) { if (__0.Size.y != 1 || Others()) return true; Work(__instance, __0); return false; } }
+        static class Patch_Make { static bool Prepare() => Wanted; static bool Prefix(TileMutatorWorker_River __instance, Map __0) { if (__0.Size.y != 1 || Making.Off || Others()) return true; Work(__instance, __0); return false; } }
         [HarmonyPatch(typeof(TileMutatorWorker_River), "GetDepth")]
         static class Patch_Ask
         {
             static bool Prepare() => Wanted;
             static bool Prefix(TileMutatorWorker_River __instance, IntVec3 __0, Map __1, ref float __2, ref float __result)
             {
-                if (__1.Size.y != 1 || Others()) return true; if (deepest == null || !ReferenceEquals(of, __1) || !ReferenceEquals(by, __instance)) Work(__instance, __1);
+                if (__1.Size.y != 1 || Making.Off || Others()) return true; if (deepest == null || !ReferenceEquals(of, __1) || !ReferenceEquals(by, __instance)) Work(__instance, __1);
                 int i = __0.z * w + __0.x; if ((uint)__0.x >= (uint)w || (uint)__0.z >= (uint)h) { __2 = 0f; __result = float.MinValue; return false; } __2 = width[i]; __result = deepest[i]; return false;
             }
         }
         [HarmonyPatch(typeof(TileMutatorWorker_River), nameof(TileMutatorWorker_River.GeneratePostTerrain))]
-        static class Patch_Done { static bool Prepare() => Wanted; static void Finalizer() => Forget(); }
+        static class Patch_Done { static bool Prepare() => Wanted; static void Finalizer() { if (!ModCompat.Preview) Forget(); } }
 
         // the tiles that can be water or bank, or null when the depths aren't these
         static float shore; internal static TileMap Close(Map m) { if (deepest == null || !ReferenceEquals(of, m)) return null; var t = new TileMap(w, h); var d = deepest; float s = -shore; Rows.All(h, z => { for (int x = 0, i = z * w; x < w; x++, i++) if (d[i] > s) t.Add(x, z); return 0; }); return t; }

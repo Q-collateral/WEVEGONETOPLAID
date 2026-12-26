@@ -71,7 +71,7 @@ namespace GoneToPlaid
         public static bool Bare(Section s) => ReferenceEquals(LayersIn(s), None);
         internal static Section New(IntVec3 at, Map map)
         {
-            if (!OnDemand) return new Section(at, map); if (build == null) { var m = new System.Reflection.Emit.DynamicMethod("plaid_section_again", typeof(void), new[] { typeof(Section), typeof(IntVec3), typeof(Map) }, typeof(MapPieces).Module, true); var g = m.GetILGenerator(); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_0); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_1); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_2); g.Emit(System.Reflection.Emit.OpCodes.Call, AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) })); g.Emit(System.Reflection.Emit.OpCodes.Ret); build = (Action<Section, IntVec3, Map>)m.CreateDelegate(typeof(Action<Section, IntVec3, Map>)); }
+            if (!OnDemand || ModCompat.Small(map)) return new Section(at, map); if (build == null) { var m = new System.Reflection.Emit.DynamicMethod("plaid_section_again", typeof(void), new[] { typeof(Section), typeof(IntVec3), typeof(Map) }, typeof(MapPieces).Module, true); var g = m.GetILGenerator(); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_0); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_1); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_2); g.Emit(System.Reflection.Emit.OpCodes.Call, AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) })); g.Emit(System.Reflection.Emit.OpCodes.Ret); build = (Action<Section, IntVec3, Map>)m.CreateDelegate(typeof(Action<Section, IntVec3, Map>)); }
             var s = (Section)RuntimeHelpers.GetUninitializedObject(typeof(Section)); s.botLeft = at * Section.Size; MapIn(s) = map; Empty(s); empty++; return s;
         }
         static void Empty(Section s) { LayersIn(s) = None; MovingIn(s) = NoneMoving; Bounds(s) = s.CellRect; AnyDirty(s) = true; }
@@ -115,7 +115,7 @@ namespace GoneToPlaid
         static bool flagged = true;
         internal static bool OnlyChanged(MapDrawer d)
         {
-            if (!OnDemand || problem != "" || !flagged) return false; var all = Sections(d); if (all == null) return true; var c = ChangesOf(d); if (c == null) return false; var view = View(d); int h = c.h; var bits = c.bits;
+            if (!OnDemand || problem != "" || !flagged || ModCompat.Small(MapOf(d))) return false; var all = Sections(d); if (all == null) return true; var c = ChangesOf(d); if (c == null) return false; var view = View(d); int h = c.h; var bits = c.bits;
             // The game itself marks squares in two places only, both set the bit. For code of another mod that writes the mark by itself the squares in view are asked directly as well: a few dozen, and only what is seen matters
             int x0 = Math.Max(0, view.minX) / Section.Size, x1 = Math.Min(c.w - 1, view.maxX / Section.Size), z0 = Math.Max(0, view.minZ) / Section.Size, z1 = Math.Min(h - 1, view.maxZ / Section.Size);
             for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) { var s = all[x, z]; if (s != null && s.dirtyFlags != 0 && (bits[(x * h + z) >> 6] >> ((x * h + z) & 63) & 1) == 0) { On(c, s); missed++; } }
@@ -151,7 +151,7 @@ namespace GoneToPlaid
         // ---------------- loading: every square is only marked ----------------
         internal static void Later(Section s)
         {
-            if (!OnDemand) { s.RegenerateAllLayers(); return; }
+            if (!OnDemand || ModCompat.Small(s.map)) { s.RegenerateAllLayers(); return; }
             if (!Bare(s)) Marked(s); later++; KeptDraws.Changed(s);
         }
         [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.RegenerateEverythingNow))]
@@ -176,10 +176,12 @@ namespace GoneToPlaid
         static readonly List<int> need = new List<int>(), few = new List<int>();
         static void Frame(MapDrawer d)
         {
-            bool demand = OnDemand, letGo = LetGo; if (!demand && !letGo) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
+            bool demand = OnDemand, letGo = LetGo; if (!demand && !letGo || ModCompat.Small(MapOf(d))) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
             var view = View(d); var sun = SunView(map, view); SunFrame() = -1;      // the game asks again when it draws, perhaps for a wider view
             int x0 = Math.Max(0, Math.Min(view.minX - Over, sun.minX)) / Section.Size, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + Over, sun.maxX) / Section.Size), z0 = Math.Max(0, Math.Min(view.minZ - Over, sun.minZ)) / Section.Size, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + Over, sun.maxZ) / Section.Size);
             need.Clear(); for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) { int i = o.At(x, z); o.seen[i] = time; if (AnyDirty(o.s[x, z])) { need.Add(i); if (o.made[i] != 0) again++; } else if (o.made[i] == 0) { Made(o, i); past++; } }
+            // (a camera of another mod that follows something else than the player's view: what it sees is made as well)
+            if (ModCompat.SecondView(out var far)) for (int z = Math.Max(0, far.minZ - 12) / Section.Size, z2 = Math.Min(o.nz - 1, (far.maxZ + 12) / Section.Size); z <= z2; z++) for (int x = Math.Max(0, far.minX - 12) / Section.Size, x2 = Math.Min(o.nx - 1, (far.maxX + 12) / Section.Size); x <= x2; x++) { int i = o.At(x, z); if (o.seen[i] == time && x >= x0 && x <= x1 && z >= z0 && z <= z1) continue; o.seen[i] = time; if (AnyDirty(o.s[x, z])) need.Add(i); }
             if (demand)
             {
                 if (need.Count > 0)
@@ -228,7 +230,7 @@ namespace GoneToPlaid
         [ThreadStatic] static bool worker; static bool sharing;
         // somebody else's code in there (also this mod's own timers) isn't made for several cores
         internal static readonly HashSet<string> Known = new HashSet<string> { Optimizations.Id };
-        static bool Touched(MethodBase m) { var i = m == null ? null : Harmony.GetPatchInfo(m); return i != null && i.Owners.Any(o => !Known.Contains(o)); }
+        static bool Touched(MethodBase m) { var i = m == null ? null : Harmony.GetPatchInfo(m); return i != null && (i.Owners.Any(o => Optimizations.IsMine(o) && !Known.Contains(o)) || ModCompat.Others(m, ModCompat.For.Cores)); }
         static void Look()
         {
             looked = true; shared.Clear(); foreach (var t in new[] { "Terrain", "Watergen", "EdgeShadows", "SunShadows", "FogOfWar" }.Select(Kind)) if (!Touched(AccessTools.DeclaredMethod(t, "Regenerate")) && !Touched(AccessTools.PropertyGetter(t, "Visible"))) shared.Add(t);

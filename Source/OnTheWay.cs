@@ -32,7 +32,7 @@ namespace GoneToPlaid
         static bool Others()
         {
             int now = GenTicks.TicksGame / 2500; if (looked && now == lookedAt) return others; looked = true; lookedAt = now; others = false;
-            foreach (var n in new[] { "TryFindBestBetterStorageFor", "TryFindBestBetterStoreCellFor", "TryFindBestBetterStoreCellForWorker", "TryFindBestBetterNonSlotGroupStorageFor", "CurrentStoragePriorityOf" }) foreach (var m in AccessTools.GetDeclaredMethods(typeof(StoreUtility))) if (m.Name == n && Optimizations.OthersPatch(m)) others = true; return others;
+            foreach (var n in new[] { "TryFindBestBetterStorageFor", "TryFindBestBetterStoreCellFor", "TryFindBestBetterStoreCellForWorker", "TryFindBestBetterNonSlotGroupStorageFor", "CurrentStoragePriorityOf" }) foreach (var m in AccessTools.GetDeclaredMethods(typeof(StoreUtility))) if (m.Name == n && Optimizations.OthersPatch(m, ModCompat.For.Storage)) others = true; return others;
         }
 
         // what is handed to the game: it asks for one after the other and stops at the first that suits
@@ -62,7 +62,7 @@ namespace GoneToPlaid
 
         public static ICollection<Thing> Near(ListerHaulables lister, Pawn p, IntVec3 to, float trip)
         {
-            var all = lister.ThingsPotentiallyNeedingHauling(); if (!(all is HashSet<Thing> h) || !MapSearch.On || !MapWork.Has(MapWork.Way) || Environment.CurrentManagedThreadId != SpeedCaches.mainThread) return all; if (one.open) one = new Handed(); var o = one;
+            var all = lister.ThingsPotentiallyNeedingHauling(); if (!(all is HashSet<Thing> h) || !MapSearch.On || !MapWork.Has(MapWork.Way) || Environment.CurrentManagedThreadId != SpeedCaches.mainThread || p.HostFaction != null || p.Faction != Faction.OfPlayer) return all; if (one.open) one = new Handed(); var o = one;
             try
             {
                 asked++; listed += h.Count; var from = p.Position; var map = p.Map; o.open = true; o.h = h; o.map = map; o.from = from; o.to = to; o.n = o.at = 0; double t2 = o.trip2 = (from - to).LengthHorizontalSquared; double most = o.most = Math.Min(900, t2 * 0.25 * Hair); o.whole = t2 * 2.89;

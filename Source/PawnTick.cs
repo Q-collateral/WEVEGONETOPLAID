@@ -89,10 +89,10 @@ namespace GoneToPlaid
             }
             return false;
         }
-        static byte[] effects = new byte[4096];
+        static ByDef<HediffDef, byte> effects;
         static bool Effects(Hediff h)
         {
-            int i = h.def.index; if ((uint)i >= (uint)effects.Length) { if (i > 1 << 20) return true; Array.Resize(ref effects, i * 2); } byte b = effects[i]; if (b == 0) effects[i] = b = (byte)(h.def.comps != null && h.def.comps.Any(c => c?.compClass == null || typeof(HediffComp_Effecter).IsAssignableFrom(c.compClass)) ? 2 : 1); return b == 2 || h is HediffWithComps w && (w.comps?.Count ?? 0) != (h.def.comps?.Count ?? 0);
+            ref byte b = ref (effects ??= new ByDef<HediffDef, byte>())[h.def]; if (b == 0) b = (byte)(h.def.comps != null && h.def.comps.Any(c => c?.compClass == null || typeof(HediffComp_Effecter).IsAssignableFrom(c.compClass)) ? 2 : 1); return b == 2 || h is HediffWithComps w && (w.comps?.Count ?? 0) != (h.def.comps?.Count ?? 0);
         }
         static readonly byte[] bits = { Odds, Weapon, Ability, NoHediff, NoEffect, Calm, Still };
         // the turn of a pawn to be looked at in full: are the marks still true? Then the new ones are set
