@@ -92,7 +92,7 @@ namespace GoneToPlaid
     // What is drawn by lot, where the tunnels go and how wide they are is the game's.
     public static class CavesFast
     {
-        public static long groups, tunnels; public static double ms; static bool Wanted => PlaidMod.Settings?.speedMaking ?? true; internal static bool Off => Making.Off;
+        public static long groups, tunnels; public static double ms; static bool Wanted => PlaidMod.Settings?.speedMaking ?? true; internal static bool Off => Making.OffHere;
         public static void Zero() { groups = tunnels = 0; ms = 0; TileTable.made = TileTable.reused = 0; }
         public static string Report() => tunnels == 0 && groups == 0 ? "caves: none" : $"caves: {groups:N0} mountains, {tunnels:N0} tunnels, {ms:0} ms; tables of tiles made {TileTable.made:N0}, used again {TileTable.reused:N0}";
         static Map M => MapGenerator.mapBeingGenerated;

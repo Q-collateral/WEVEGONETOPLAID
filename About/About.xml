@@ -3,7 +3,7 @@
   <name>WE'VE GONE TO PLAID!!!</name>
   <author>WE'VE GONE TO PLAID!!!</author>
   <packageId>wevegone.toplaid</packageId>
-  <modVersion IgnoreIfNoMatchingField="True">0.9.4.2</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">0.9.4.3</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>

@@ -526,7 +526,7 @@ namespace GoneToPlaid
                 catch (Exception e) { failed++; failures.Add(t.Name + ": " + (e.InnerException ?? e).Message); Together.Failed(t); }
                 if (!timed) took.Add(((t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds));
             }
-            timed = true; LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony);
+            timed = true; LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony);
             try { ReservationIndex.Apply(harmony); } catch (Exception e) { failed++; failures.Add("ReservationIndex: " + e.Message); }
             try { LaterRemovals.Install(harmony); } catch (Exception e) { LaterRemovals.Ready = false; failed++; failures.Add("LaterRemovals: " + e.Message); }
             if (S.speedPawnStates) try { PawnStates.Install(); Log.Message("[Gone to Plaid] The table of pawn states: " + PawnStates.Summary() + "."); } catch (Exception e) { PawnStates.Problem = e.Message; failed++; failures.Add("PawnStates: " + e.Message); }
@@ -539,7 +539,7 @@ namespace GoneToPlaid
         }
 
         // patches on a method that aren't this mod's own (its optimizations, benchmark or startup timers)
-        public static void CheckCompat(string when) { if (!Applied) return; ModCompat.Again(); PlantsOwn.Forget(); LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
+        public static void CheckCompat(string when) { if (!Applied) return; ModCompat.Again(); PlantsOwn.Forget(); LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony); CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
         // every name this mod's own patches go by; nobody else's, however much it looks like one
         static readonly HashSet<string> own = new HashSet<string>(new[] { "", ".ahead", ".bench", ".costprobe", ".floors", ".framesplit", ".kinds", ".known", ".mapsearch", ".maptiles", ".modplay", ".modstarts", ".modstarts.menu", ".monitor", ".nightmore", ".pawnstates", ".pawntable", ".pawnwatch", ".people", ".probe", ".randwatch", ".roots", ".sleepers", ".startup", ".trace" }.Select(x => Id + x));
         public static bool IsMine(string owner) => owner != null && own.Contains(owner);

@@ -32,7 +32,7 @@ namespace GoneToPlaid
 
         static bool Prefix(List<IntVec3> __0, ref MapGenFloatGrid __1, Map __2, IntRange ___SizeRange, int ___totalDist)
         {
-            if (__0 == null || __1 == null || __2 == null || !Making.On || Making.Off) return true; var sw = Stopwatch.StartNew(); int w = __2.Size.x, h = __2.Size.z; float more = 0.06f; if (___totalDist < 90) more = 0.09f; if (___totalDist < 70) more = 0.13f; if (___totalDist < 55) more = 0.2f; if (___totalDist < 30) more = 0.3f;
+            if (__0 == null || __1 == null || __2 == null || !Making.OnHere || Making.OffHere) return true; var sw = Stopwatch.StartNew(); int w = __2.Size.x, h = __2.Size.z; float more = 0.06f; if (___totalDist < 90) more = 0.09f; if (___totalDist < 70) more = 0.13f; if (___totalDist < 55) more = 0.2f; if (___totalDist < 30) more = 0.3f;
             // lots in the same order; the discs by size
             var ends = new int[(w + 1) * h]; var half = new Dictionary<float, int[]>(); foreach (var c in __0)
             {

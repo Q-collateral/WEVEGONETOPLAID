@@ -106,7 +106,9 @@ The code of more than 300 other mods was checked, and this mod was adjusted to t
 - **At the start:** Adaptive Storage Framework, Custom Weapons Expanded, Alpha Implants, Armor Platform Framework, Combat Extended, The Dead Man's Switch - Synthriada, Exosuit Framework and Character Editor ([`ModStarts.cs`](Source/ModStarts.cs), [`ModStarts2.cs`](Source/ModStarts2.cs))
 - **While playing:** Integrated Implants, Milira Race, Pick Up And Haul, Mechanoid Repurposing and Big and Small ([`ModPlay.cs`](Source/ModPlay.cs))
 
-Both can be switched off in the settings. If a mod's code looks different than expected, it is left alone.
+- **Map Preview:** previews and the window for choosing another map use the same fast parts as a real map ([`PreviewFast.cs`](Source/PreviewFast.cs)). The pictures are the same.
+
+All of these can be switched off in the settings. If a mod's code looks different than expected, it is left alone.
 
 Everything else the mod knows about other mods is in [`ModCompat.cs`](Source/ModCompat.cs), in [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and in [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. To add a mod, add its changes to the table there. A change that isn't in the table makes this mod keep out of that piece of the game.
 
@@ -122,7 +124,7 @@ Everything else the mod knows about other mods is in [`ModCompat.cs`](Source/Mod
 
 ## Not tested
 
-- The newest parts in a real game: the shortened slow steps of other mods (see "Other mods") were so far only compared with those mods' own code outside the game
+- The newest parts in a real game: faster map previews and the shortened slow steps of other mods while playing (see "Other mods") were so far only compared with those mods' own code outside the game
 - Playing for a long time together with many other mods
 - Mods that are not on the [compatibility list](COMPATIBILITY.md)
 - Playing without some of the expansions

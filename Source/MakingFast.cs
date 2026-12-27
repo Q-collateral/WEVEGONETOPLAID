@@ -21,7 +21,9 @@ namespace GoneToPlaid
     public static class Making
     {
         internal static Map map; static int thread, firstId; static bool off; public static bool Off { get => off || ModCompat.Preview; set => off = value; }      // (for a comparison: these parts left out; and while Map Preview draws, on its thread)
-        internal static bool On => map != null && Environment.CurrentManagedThreadId == thread;
+        internal static bool On => map != null && Environment.CurrentManagedThreadId == thread && !previewing;
+        // Map Preview draws with some of the same steps, on a thread of its own and for a map of the full size. The parts that only work out numbers (noise, landforms, islands, caves, rivers) help there as well: they ask OnHere and OffHere. All others keep out of it.
+        internal static bool previewing; internal static bool OnHere => map != null && Environment.CurrentManagedThreadId == thread; internal static bool OffHere => off || !previewing && ModCompat.Preview;
         public static long skippedThoughts, askedThoughts, roomsAsked, roomsAtOnce, roomsInOrder, bands, bandHits, bandTiles, singles, rockTypes, costs, areaTiles, areas; public static double bandMs, costMs, areaMs; public static bool Verify; public static long compared, wrong; public static string firstWrong = "";
         public static void Zero() { PeopleCores.Zero(); Sleepers.Zero(); QuickPeople.Zero(); Wardrobe.Zero(); Styles.Zero(); NamesTaken.Zero(); RocksFast.Zero(); BigRooms.Zero(); GroupPlaces.Zero(); LightRoom.Zero(); LavaLight.Zero(); LightsFast.Zero(); NoiseWide.Zero(); RiverDepths.Zero(); RiverGrow.Zero(); PeopleKnown.Zero(); ReuseKnown.Zero(); ShrineTable.Zero(); HerdCount.Zero(); RiverTiles.Zero(); PollutionWhole.Zero(); skippedThoughts = askedThoughts = roomsAsked = roomsAtOnce = roomsInOrder = bands = bandHits = bandTiles = singles = rockTypes = costs = areaTiles = areas = compared = wrong = 0; bandMs = costMs = areaMs = 0; firstWrong = ""; CavesFast.Zero(); HivesFast.Zero(); LandformsFast.Zero(); IslandsFast.Zero(); RoomsOnce.Zero(); }
         internal static void Wrong(string s) { if (wrong++ == 0) { firstWrong = s; Log.Warning("[Gone to Plaid] Making a map: a result differs from the game's: " + s); } }
@@ -31,8 +33,8 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateContentsIntoMap))]
         static class Patch_Contents
         {
-            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { if (ModCompat.Preview) return; RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); }
-            [HarmonyPriority(Priority.Last)] static void Finalizer() { if (ModCompat.Preview) return; map = null; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
+            [HarmonyPriority(Priority.First)] static void Prefix(Map __1) { MapTimes.Begin(__1); if (ModCompat.Preview) { if (!off && Wanted && __1 != null) { map = __1; thread = Environment.CurrentManagedThreadId; previewing = true; NoiseBands.Forget(); RockTypes.Forget(); RiverDepths.Forget(); } return; } previewing = false; RoomsOnce.Begin(__1); map = Off ? null : __1; thread = Environment.CurrentManagedThreadId; firstId = Find.UniqueIDsManager.nextThingID; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); }
+            [HarmonyPriority(Priority.Last)] static void Finalizer() { MapTimes.End(); if (ModCompat.Preview) { if (previewing && Environment.CurrentManagedThreadId == thread) { map = null; previewing = false; NoiseBands.Forget(); RockTypes.Forget(); RiverDepths.Forget(); } return; } map = null; NamesTaken.Forget(); RocksFast.Forget(); NoiseBands.Forget(); RockTypes.Forget(); ListIndex.Again(); RiverDepths.Forget(); }
         }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -158,7 +160,7 @@ namespace GoneToPlaid
             [HarmonyPatch(typeof(World), nameof(World.NaturalRockTypesIn))]
             static class Patch
             {
-                static bool Prepare() => Wanted; static bool Prefix(PlanetTile __0, ref IEnumerable<ThingDef> __result, out bool __state) { __state = false; if (!On || Others()) return true; if (types != null && __0 == tile) { rockTypes++; __result = types; return false; } __state = true; return true; }
+                static bool Prepare() => Wanted; static bool Prefix(PlanetTile __0, ref IEnumerable<ThingDef> __result, out bool __state) { __state = false; if (!OnHere || Others()) return true; if (types != null && __0 == tile) { rockTypes++; __result = types; return false; } __state = true; return true; }
                 static void Postfix(PlanetTile __0, ref IEnumerable<ThingDef> __result, bool __state) { if (!__state || __result == null) return; types = __result.ToList(); tile = __0; __result = types; }
             }
         }

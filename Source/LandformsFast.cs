@@ -49,7 +49,7 @@ namespace GoneToPlaid
         public static void Buffered<T>(object self, IntVec3 size, Func<IntVec3, T> f, Action<IntVec3, T> put)
         {
             int w = size.x, h = size.z, n = w * h; var v = new T[n]; bool done = false;
-            if (Making.On && !Making.Off && !Off && !stopped && n >= 10000)
+            if (Making.OnHere && !Making.OffHere && !Off && !stopped && n >= 10000)
             {
                 if (!Known(f, out string no)) why = no;
                 else

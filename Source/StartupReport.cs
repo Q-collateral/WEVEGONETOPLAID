@@ -182,13 +182,14 @@ namespace GoneToPlaid.Benchmark
 
         // XML patches: only the outermost operation counts (a sequence's parts are inside it), by the file it came from
         static void PatchPre(out long __state) => __state = patchDepth++ == 0 && !done ? Stopwatch.GetTimestamp() : 0;
+        static string Asks(PatchOperation o) { try { var s = o is PatchOperationPathed ? AccessTools.Field(typeof(PatchOperationPathed), "xpath").GetValue(o) as string : null; return s == null ? "" : s.Length > 90 ? s.Substring(0, 90) + "..." : s; } catch { return ""; } }
         static Exception PatchFin(PatchOperation __instance, long __state, Exception __exception)
         {
             patchDepth--;
             if (__state != 0)
             {
                 double ms = (Stopwatch.GetTimestamp() - __state) * 1000.0 / Stopwatch.Frequency;
-                string f = __instance?.sourceFile ?? "?";
+                string f = __instance?.sourceFile ?? "? " + (__instance?.GetType().Name ?? "") + (ms > 200 ? " " + Asks(__instance) : "");
                 lock (L) { patchMsByFile.TryGetValue(f, out var v); patchMsByFile[f] = v + ms; patchOps++; }
             }
             return __exception;
@@ -280,7 +281,7 @@ namespace GoneToPlaid.Benchmark
                     byMod.TryGetValue(modName, out var v); byMod[modName] = v + kv.Value;
                 }
                 sb.AppendLine($"  XML patches: {ops:N0} operations, {pf.Values.Sum() / 1000:0.00} s; by mod: " + string.Join(", ", byMod.OrderByDescending(k => k.Value).Take(15).Select(k => k.Key + " " + (k.Value / 1000).ToString("0.00") + " s")));
-                sb.AppendLine("    slowest files: " + string.Join(", ", pf.OrderByDescending(k => k.Value).Take(8).Select(k => Path.GetFileName(k.Key) + " " + (k.Value / 1000).ToString("0.00") + " s")));
+                sb.AppendLine("    slowest files: " + string.Join(", ", pf.OrderByDescending(k => k.Value).Take(8).Select(k => (k.Key.StartsWith("? ") ? k.Key.Trim() : Path.GetFileName(k.Key)) + " " + (k.Value / 1000).ToString("0.00") + " s")));
             }
             List<(Type t, double ms)> cc; lock (L) cc = cctors.ToList();
             if (cc.Count > 0)
