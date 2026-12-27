@@ -4,7 +4,9 @@
 
 **A performance mod for RimWorld 1.7.** It speeds up making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod gets to the answers with less work.
 
-> **This mod is a beta (version 0.9.4).** It is still being tested and can have bugs. Back up your saves before you try it. Making people and maps beside other mods is new in this version and has had the least testing.
+> **Back up your saves first.** This mod is a beta. It can have bugs, and a bug can damage a save. Before you turn it on, copy your whole Saves folder to another place:
+>
+> `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Saves`
 
 > **AI generated, human directed.** The code, text and pictures were made with AI (Claude). A human decided what to build and tested it in the game.
 
@@ -18,20 +20,49 @@
 
 ## Results
 
-Measured on one fast PC: i9-14900KS, 64 GB of memory, RTX 4090, with version 0.9.1. Other PCs will give other numbers.
+Measured on one fast PC (i9-14900KS, 64 GB of memory, RTX 4090), with earlier versions and hardly any other mods. Other PCs will give other numbers.
 
-| Test | Without | With the mod |
+### Making a new map
+
+| Map size | Without | With the mod | Faster |
+|---|---:|---:|---:|
+| 250 x 250 | 3.7 s | 1.8 s | **2x** |
+| 400 x 400 | 11.5 s | 4.5 s | **2.5x** |
+| 1000 x 1000 | 7 min 40 s | 8 to 11 s | **over 40x** |
+
+### Huge maps
+
+Only measured with the mod. 7000 x 7000 is the largest map tested. Some kinds of land take longer and need more memory.
+
+| Map size | Ready after | Memory needed |
 |---|---:|---:|
-| New map, 400 x 400 | 11.5 s | 4.5 s |
-| New map, 1000 x 1000 | 7 min 40 s | 8 to 11 s |
-| Loading a very large save | 84 to 91 s | 3 to 4 s |
-| Saving it | 1.9 s | 0.5 s |
-| 350 colonists, ticks per second | 50 | 243 |
-| Slowest single tick in that colony | 1.1 to 1.6 s | 0.03 s |
-| Fight with 1,050 people, ticks per second | 20 | 77 |
-| Large fire on a 400 x 400 map, ticks per second | 70 | 253 |
+| 2000 x 2000, rainforest | 22 s | 9 GB |
+| 4000 x 4000, ice | about 40 s | 16 GB |
+| 7000 x 7000, forest | about 2 min 30 s | 38 GB |
 
-The very large save is a 1000 x 1000 map with 350 colonists and about 545,000 things on it. Small colonies already run at full speed without the mod, so expect little difference there.
+### Playing
+
+Ticks per second at top speed. More is better.
+
+|   | Without | With the mod | Faster |
+|---|---:|---:|---:|
+| Colony of 350 | 50 | 243 | **5x** |
+| Fight with 1,050 people | 20 | 77 | **4x** |
+| Fight with 1,750 people | 8 | 44 | **5.5x** |
+| Large fire | 70 | 253 | **3.5x** |
+
+### A very large save
+
+A 1000 x 1000 map with 350 colonists and about 545,000 things on it.
+
+|   | Without | With the mod | Faster |
+|---|---:|---:|---:|
+| Loading it | 84 to 91 s | 3 to 4 s | **over 20x** |
+| Saving it | 1.9 s | 0.5 s | **4x** |
+| Slowest moment in play | 1.1 to 1.6 s | 0.03 s | **over 30x** |
+| Memory used | 20 GB | 4.4 GB | **78% less** |
+
+Small colonies gain too, about a third less time per tick with 50 colonists. On a fast PC the game already runs at its top speed there, so you will notice it less.
 
 ## What it speeds up
 
