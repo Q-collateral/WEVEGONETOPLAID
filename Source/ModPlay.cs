@@ -32,8 +32,9 @@ namespace GoneToPlaid
             Part("Pick Up And Haul, full storage", "PickUpAndHaul.WorkGiver_HaulToInventory", Storage);
             Part("Mechanoid Repurposing, implants", "MechanoidRepurposing.ShieldBoostUtility", Mechs);
             Part("Big and Small, genes of a drawn person", "BigAndSmall.GeneHelpers", Genes);
+            VehicleRoom.Off = false; VehicleRoom.Install();
         }
-        public static void Uninstall() { if (!on) return; on = false; try { h.UnpatchAll(Id); } catch (Exception e) { Log.Warning("[Gone to Plaid] Taking out the parts for other mods: " + e.Message); } Forget(); }
+        public static void Uninstall() { if (!on) return; on = false; VehicleRoom.Off = true; try { h.UnpatchAll(Id); } catch (Exception e) { Log.Warning("[Gone to Plaid] Taking out the parts for other mods: " + e.Message); } Forget(); }
         // called when a game ends: nothing here may hold on to people of an old game
         public static void Forget() { Array.Clear(slots); scopePawn = null; scopeSet = null; scopeGenes = null; }
         public static string Report() => parts.Count == 0 && left.Count == 0 ? "" : $"other mods: {string.Join(", ", parts)}{(left.Count > 0 ? "; left as they are: " + string.Join("; ", left) : "")}; searches for ammo {ammoAsked:N0}, spared {ammoSpared:N0}; towers {towers:N0}; full storage passed over {fullPassed:N0}; questions about mechs' implants {mechAsked:N0}, spared {mechSpared:N0}; sets of genes {geneSets:N0}, used again {genesKept:N0}";

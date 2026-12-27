@@ -99,13 +99,14 @@ The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 ## Other mods
 
-The code of more than 300 other mods was checked, and this mod was adjusted to them. They have not all been played together with this version. The [compatibility list](COMPATIBILITY.md) says which mods are compatible and which are still in testing.
+All other mods still count as **in testing**. The code of more than 300 of them was looked at and this mod was adjusted to them, but they have not been played with for long enough. They are on the [compatibility list](COMPATIBILITY.md). The window at the main menu shows your mods in three colors: 🔵 blue is compatible, 🟡 yellow is in testing, 🔴 red is not tested or not compatible.
 
 **Slow steps of other mods are shortened, with the same result:**
 
 - **At the start:** Adaptive Storage Framework, Custom Weapons Expanded, Alpha Implants, Armor Platform Framework, Combat Extended, The Dead Man's Switch - Synthriada, Exosuit Framework and Character Editor ([`ModStarts.cs`](Source/ModStarts.cs), [`ModStarts2.cs`](Source/ModStarts2.cs))
 - **While playing:** Integrated Implants, Milira Race, Pick Up And Haul, Mechanoid Repurposing and Big and Small ([`ModPlay.cs`](Source/ModPlay.cs))
-
+- **Vehicle Framework:** what it keeps for every kind of vehicle and every tile is only made for vehicles that look for a way, and its sums over the whole map are left out on large maps ([`VehicleRoom.cs`](Source/VehicleRoom.cs)). With 50 kinds of vehicles that is over 2 GB on a 1000 x 1000 map. The ways are the same.
+- **As above, So below II:** on maps with many levels, the squares of the map are made when they come into view instead of all while loading ([`MapPieces.cs`](Source/MapPieces.cs)).
 - **Map Preview:** previews and the window for choosing another map use the same fast parts as a real map ([`PreviewFast.cs`](Source/PreviewFast.cs)). The pictures are the same.
 
 All of these can be switched off in the settings. If a mod's code looks different than expected, it is left alone.
@@ -124,7 +125,7 @@ Everything else the mod knows about other mods is in [`ModCompat.cs`](Source/Mod
 
 ## Not tested
 
-- The newest parts in a real game: faster map previews and the shortened slow steps of other mods while playing (see "Other mods") were so far only compared with those mods' own code outside the game
+- The newest parts in a real game: less memory for Vehicle Framework's paths, maps with levels (As above, So below II) made on demand, faster map previews and the shortened slow steps of other mods while playing (see "Other mods") were so far only compared with those mods' own code outside the game
 - Playing for a long time together with many other mods
 - Mods that are not on the [compatibility list](COMPATIBILITY.md)
 - Playing without some of the expansions

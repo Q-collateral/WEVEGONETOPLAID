@@ -50,6 +50,22 @@ namespace GoneToPlaid
             public int At(int x, int z) => z * nx + x; public Section this[int i] => s[i % nx, i / nx];
         }
         static readonly ConditionalWeakTable<MapDrawer, Of> all = new ConditionalWeakTable<MapDrawer, Of>(); static readonly HashSet<Type> shared = new HashSet<Type>(); static bool looked;
+        // ---------------- As above, So below II: its levels are one tall map ----------------
+        // 1000 x 1000 with 16 levels is 55,700 squares. The game made all of them while loading (each with about 40 layers), though only the level looked at, and what is seen of the levels under it, is ever drawn: minutes of standing still, and more memory than the PC has.
+        // That mod changes how squares are drawn, so most of this file stays out beside it. What works: a square is only marked while loading and gets its layers when it comes into view. The game's own code makes a marked square before it draws it, and that mod's code too; the
+        // squares of the levels below are asked for in one place (ABStackedCull.Decide), there they get their layers. What this mod makes ahead is told to it (SectionChanged). Nothing is let go of here, because its pictures of overhanging things point at those of other squares.
+        // It also keeps what it drew of the levels below, but only while nobody else has changed Section.DrawSection: so that stays untouched beside it.
+        static readonly Type floors = Named.Type("AsAboveSoBelow.ABStackedCull"); static readonly Action<Section> floorsTold = Tell(); public const int QuietFrom = 1000; public static long quietMade;
+        static Action<Section> Tell() { try { var m = AccessTools.Method(Named.Type("AsAboveSoBelow.ABStackedWaylith"), "SectionChanged"); return m == null ? null : AccessTools.MethodDelegate<Action<Section>>(m); } catch { return null; } }
+        public static bool Quiet => floors != null && floorsTold != null && PlaidMod.Settings.speedMapPieces && MapWork.Parts != 0 && !MapWork.Has(MapWork.Pieces) && StepAside.OnlyFloors && ((PlaidMod.Settings?.partsOff ?? 0) & MapWork.Pieces) == 0;
+        static bool Demand(Map m) => OnDemand ? !ModCompat.Small(m) : Quiet && m != null && (m.Size.x / Section.Size + 1) * (m.Size.z / Section.Size + 1) > QuietFrom;
+        [HarmonyPatch]
+        static class Patch_Floors
+        {
+            static MethodBase at; static bool Prepare() { if (!PlaidMod.Settings.speedMapPieces || floors == null) return false; at ??= AccessTools.Method(floors, "Decide"); return at != null && at.GetParameters().Length > 0 && at.GetParameters()[0].ParameterType == typeof(Section); }
+            static MethodBase TargetMethod() => at; static void Prefix(Section __0) { if (__0 != null && Bare(__0)) Fill(__0); }
+        }
+
         public static bool OnDemand => MapWork.Has(MapWork.Pieces) && PlaidMod.Settings.speedMapPieces; public static bool LetGo => MapWork.Has(MapWork.PieceMemory) && PlaidMod.Settings.speedMapPieceMemory;
         public static bool Check; public static long compared, wrong; public static long later, now, ahead, past, again, dropped, small, jumps, notReady; public static double nowMs, worstMs, aheadMs, smallMs; public static int worstOf, most; static string problem = "";
         public static void Zero() { unneeded = asked = stays = empty = filled = asksSaved = missed = later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
@@ -71,7 +87,7 @@ namespace GoneToPlaid
         public static bool Bare(Section s) => ReferenceEquals(LayersIn(s), None);
         internal static Section New(IntVec3 at, Map map)
         {
-            if (!OnDemand || ModCompat.Small(map)) return new Section(at, map); if (build == null) { var m = new System.Reflection.Emit.DynamicMethod("plaid_section_again", typeof(void), new[] { typeof(Section), typeof(IntVec3), typeof(Map) }, typeof(MapPieces).Module, true); var g = m.GetILGenerator(); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_0); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_1); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_2); g.Emit(System.Reflection.Emit.OpCodes.Call, AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) })); g.Emit(System.Reflection.Emit.OpCodes.Ret); build = (Action<Section, IntVec3, Map>)m.CreateDelegate(typeof(Action<Section, IntVec3, Map>)); }
+            if (!Demand(map)) return new Section(at, map); if (build == null) { var m = new System.Reflection.Emit.DynamicMethod("plaid_section_again", typeof(void), new[] { typeof(Section), typeof(IntVec3), typeof(Map) }, typeof(MapPieces).Module, true); var g = m.GetILGenerator(); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_0); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_1); g.Emit(System.Reflection.Emit.OpCodes.Ldarg_2); g.Emit(System.Reflection.Emit.OpCodes.Call, AccessTools.Constructor(typeof(Section), new[] { typeof(IntVec3), typeof(Map) })); g.Emit(System.Reflection.Emit.OpCodes.Ret); build = (Action<Section, IntVec3, Map>)m.CreateDelegate(typeof(Action<Section, IntVec3, Map>)); }
             var s = (Section)RuntimeHelpers.GetUninitializedObject(typeof(Section)); s.botLeft = at * Section.Size; MapIn(s) = map; Empty(s); empty++; return s;
         }
         static void Empty(Section s) { LayersIn(s) = None; MovingIn(s) = NoneMoving; Bounds(s) = s.CellRect; AnyDirty(s) = true; }
@@ -85,7 +101,7 @@ namespace GoneToPlaid
         static class Patch_Layers
         {
             static bool Prepare() => PlaidMod.Settings.speedMapPieces;
-            static IEnumerable<MethodBase> TargetMethods() { foreach (var n in new[] { nameof(Section.DrawSection), nameof(Section.GetLayer), nameof(Section.RegenerateAllLayers), "RegenerateDirtyLayers", nameof(Section.TryUpdate) }) yield return AccessTools.Method(typeof(Section), n); }
+            static IEnumerable<MethodBase> TargetMethods() { foreach (var n in new[] { floors != null ? nameof(Section.TryUpdate) : nameof(Section.DrawSection), nameof(Section.GetLayer), nameof(Section.RegenerateAllLayers), "RegenerateDirtyLayers", nameof(Section.TryUpdate) }.Distinct()) yield return AccessTools.Method(typeof(Section), n); }
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code) { var f = AccessTools.Field(typeof(Section), "layers"); var m = AccessTools.Method(typeof(MapPieces), nameof(Layers)); foreach (var c in code) { if (c.opcode == System.Reflection.Emit.OpCodes.Ldfld && Equals(c.operand, f)) { c.opcode = System.Reflection.Emit.OpCodes.Call; c.operand = m; } yield return c; } }
         }
 
@@ -151,7 +167,7 @@ namespace GoneToPlaid
         // ---------------- loading: every square is only marked ----------------
         internal static void Later(Section s)
         {
-            if (!OnDemand || ModCompat.Small(s.map)) { s.RegenerateAllLayers(); return; }
+            if (!Demand(s.map)) { s.RegenerateAllLayers(); return; }
             if (!Bare(s)) Marked(s); later++; KeptDraws.Changed(s);
         }
         [HarmonyPatch(typeof(MapDrawer), nameof(MapDrawer.RegenerateEverythingNow))]
@@ -176,7 +192,7 @@ namespace GoneToPlaid
         static readonly List<int> need = new List<int>(), few = new List<int>();
         static void Frame(MapDrawer d)
         {
-            bool demand = OnDemand, letGo = LetGo; if (!demand && !letGo || ModCompat.Small(MapOf(d))) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
+            bool demand = Demand(MapOf(d)), letGo = LetGo; if (!demand && !letGo || ModCompat.Small(MapOf(d))) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
             var view = View(d); var sun = SunView(map, view); SunFrame() = -1;      // the game asks again when it draws, perhaps for a wider view
             int x0 = Math.Max(0, Math.Min(view.minX - Over, sun.minX)) / Section.Size, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + Over, sun.maxX) / Section.Size), z0 = Math.Max(0, Math.Min(view.minZ - Over, sun.minZ)) / Section.Size, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + Over, sun.maxZ) / Section.Size);
             need.Clear(); for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) { int i = o.At(x, z); o.seen[i] = time; if (AnyDirty(o.s[x, z])) { need.Add(i); if (o.made[i] != 0) again++; } else if (o.made[i] == 0) { Made(o, i); past++; } }
@@ -189,7 +205,7 @@ namespace GoneToPlaid
                     long t = Stopwatch.GetTimestamp(); Make(o, map, need, need.Count >= 3); double ms = Ms(t); now += need.Count; nowMs += ms; if (need.Count > 20) jumps++; if (ms > worstMs) { worstMs = ms; worstOf = need.Count; }
                 }
                 else Ahead(o, map, x0, x1, z0, z1, time);
-                if (o.list.Count > Keep) Drop(o, x0, x1, z0, z1, time);
+                if (OnDemand && o.list.Count > Keep) Drop(o, x0, x1, z0, z1, time);
             }
             else if (need.Count > 0) foreach (int i in need) Made(o, i);
             if (letGo) Sweep(o, time);
@@ -305,7 +321,7 @@ namespace GoneToPlaid
             foreach (int i in which)
             {
                 var s = o[i]; var ls = Layers(s); foreach (var l in ls) if (!(l is SectionLayer_Dynamic)) Bounds(s) = Bounds(s).Encapsulate(l.GetBoundaryRect());
-                foreach (var l in ls) l.RefreshSubMeshBounds(); AnyDirty(s) = false; Made(o, i); KeptDraws.Changed(s);
+                foreach (var l in ls) l.RefreshSubMeshBounds(); AnyDirty(s) = false; Made(o, i); KeptDraws.Changed(s); if (floors != null) { floorsTold?.Invoke(s); quietMade++; }
             }
         }
 
@@ -387,7 +403,7 @@ namespace GoneToPlaid
 
         public static string Report()
         {
-            var sb = new System.Text.StringBuilder("map squares: "); if (problem != "") sb.Append("PROBLEM " + problem + "; "); if (!OnDemand && !LetGo) return sb.Append("the game's way").ToString();
+            var sb = new System.Text.StringBuilder("map squares: "); if (problem != "") sb.Append("PROBLEM " + problem + "; "); if (!OnDemand && !LetGo && !Quiet) return sb.Append("the game's way").ToString(); if (Quiet) sb.Append("beside As above, So below II, on maps with more than " + QuietFrom + " squares: ");
             return sb.Append($"{later:N0} only marked while loading ({empty:N0} without layers, {filled:N0} given theirs later); {asksSaved:N0} questions whether something changed not asked ({asked:N0} squares asked, {missed:N0} of them marked without a word, {stays:N0} kept for the next picture, {unneeded:N0} marks not needed for squares without layers);  {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms, {past:N0} by the game itself; at most {most:N0} there at once, {dropped:N0} let go again; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
         }
     }

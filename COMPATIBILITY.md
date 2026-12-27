@@ -2,15 +2,19 @@
 
 For RimWorld 1.7. The mod is a beta: back up your saves.
 
-- **Compatible:** its code was checked against this mod, and no problem is known.
-- **In testing:** not finished yet. It can work, but problems are possible.
+- 🔵 **Blue, compatible:** played together with this mod, and no problem is known.
+- 🟡 **Yellow, in testing:** its code was looked at. It can work, but problems are possible.
+- 🔴 **Red, not tested or not compatible:** a mod that isn't on this list, or one with a known problem.
 
-A mod that isn't here hasn't been looked at. You can [send in your mod list](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new?template=mod_list.yml).
+The mod's own window uses the same colors. No mod counts as compatible yet: they haven't been played with for long enough.
 
-## Compatible (317)
+You can [send in your mod list](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new?template=mod_list.yml).
+
+## 🟡 In testing (333)
 
 - Achtung!
 - Achtung! Expanded
+- Adaptive Storage Framework
 - Advanced Mechanitor Implants/Equipment
 - Advanced Mechanoids
 - Alpha Animals
@@ -38,6 +42,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Armor Platform Framework
 - Arsenal - Orbital Security
 - Arsenal - The Juggernaut
+- As above, So below II
 - \[AV\] Framework
 - \[AV\] Kosmian Xenotype
 - Beliar Xenotype
@@ -59,6 +64,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Biomes! Oasis
 - Biomes! Polluted Lands
 - Biomes! Prehistoric
+- Bionic modularity
 - Biotech Mechanoid Retexture
 - Cash Register (Continued)
 - Character Editor
@@ -69,9 +75,11 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Combat Extended Guns
 - Combat Extended Melee
 - Compatibility Patch for Integrated Implants and Bionic Modularity
+- Crypto Bionics \[Forked\]
 - Custom Weapons Expanded
 - Customize Weapon
 - Cyberpunk 2020 Traits and Backstories
+- D-FunctionalAmmunition Library
 - Dark Ages : Beasts and Monsters
 - Det's Xenotypes - Avaloi
 - Det's Xenotypes - Boglegs
@@ -85,6 +93,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Dubs Bad Hygiene
 - EBSG Framework
 - Eccentric Tech - Core
+- Eccentric Tech - Foxy's Armory 2.0
 - Eeri Alien Race
 - Emergency Force Field
 - Exosuit Framework
@@ -93,6 +102,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Fairy Xenotype
 - Features Gap Fix
 - Field Tents
+- Follow the Vein
 - Fortified Features Framework
 - Geist Xenotype
 - Gene Data Center
@@ -119,11 +129,13 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Korg Xenotype
 - \[KT\] Drop Pod Retexture
 - \[LTO\] Colony Groups
+- Machines of War
 - Map Preview
 - Map Vehicles
 - \[MAP\]机械族机械师 Mechanoid Mechanitor (1.7)
 - Mechanitor's Weapons
 - Mechanoid Hive Style
+- Mechanoid Invaders
 - Mechanoid Repurposing
 - Mechanoid Upgrades
 - Mechanoid Upgrades - Anomaly
@@ -133,6 +145,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Medieval Adventures: Implants
 - Medieval Overhaul
 - Milira Race
+- Milira Race Gene Patch
 - Milira Tech: Milian Modification
 - Mine Sight
 - More Archotech Implants
@@ -166,6 +179,7 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - ReBuild: Doors and Corners
 - ReGrowth 2
 - ReGrowth: Boiling
+- ReGrowth: Extinct Animals
 - Replace Stuff
 - Replace Stuff - Continued
 - ReplaceLib
@@ -195,8 +209,10 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - Storage Priorities
 - \[SYR\] Processor Framework - Legacy Edition
 - Tabula Rasa
+- Technical map Vehicles
 - Techwear
 - The Dead Man's Switch
+- The Dead Man's Switch - Additional Upgrades
 - The Dead Man's Switch - Advanced Rifles 2
 - The Dead Man's Switch - AncientCorps
 - The Dead Man's Switch - Legion
@@ -210,10 +226,13 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - The Dead Man's Switch - Synthriada
 - The Dead Man's Switch-Assistance Combat Mech II
 - The Dead Man's Switch-AutoCannon Series II
+- The Relic - Digital Soul Chip
 - Thrumborn
 - Toxin Warcasket
 - Unique Melee Weapons
 - Unique Weapons Unbound
+- Utility Columns (Continued)
+- Vachunter Pack
 - VacSlipsuit
 - Van's Ogrok Xenotype
 - Vanilla Animals Expanded
@@ -326,22 +345,3 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - WVC - Xenotypes and Genes
 - Xenotype: Arcn
 - ZeroCostImplants
-
-## In testing (16)
-
-- Adaptive Storage Framework
-- As above, So below II
-- Bionic modularity
-- Crypto Bionics \[Forked\]
-- D-FunctionalAmmunition Library
-- Eccentric Tech - Foxy's Armory 2.0
-- Follow the Vein
-- Machines of War
-- Mechanoid Invaders
-- Milira Race Gene Patch
-- ReGrowth: Extinct Animals
-- Technical map Vehicles
-- The Dead Man's Switch - Additional Upgrades
-- The Relic - Digital Soul Chip
-- Utility Columns (Continued)
-- Vachunter Pack

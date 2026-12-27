@@ -310,9 +310,9 @@ namespace GoneToPlaid
             l.GapLine(10f);
 
             Text.Font = GameFont.Medium; l.Label("Other mods"); Text.Font = GameFont.Small;
-            l.CheckboxLabeled("Tell me when a mod is switched on that isn't tested with this one yet", ref s.tellMods); if (l.ButtonText("Make mod list")) KnownMods.MakeList();
-            if (atMenu && !Bench.Running && l.ButtonText("Keep only compatible mods")) KnownMods.AskKeep(true);
-            l.CheckboxLabeled("Slow parts of some other mods, shortened (from the next start): Integrated Implants, Milira Race, Pick Up And Haul, Mechanoid Repurposing, Big and Small", ref s.speedModPlay);
+            l.CheckboxLabeled("Tell me when a mod is switched on that isn't tested with this one yet", ref s.tellMods); l.Label(KnownMods.Line); if (l.ButtonText("Show my other mods")) KnownMods.ShowAll(); if (l.ButtonText("Make mod list")) KnownMods.MakeList();
+            if (atMenu && !Bench.Running && KnownMods.AnyCompatible && l.ButtonText("Keep only compatible mods")) KnownMods.AskKeep(true);
+            l.CheckboxLabeled("Slow parts of some other mods, shortened (from the next start): Integrated Implants, Milira Race, Pick Up And Haul, Mechanoid Repurposing, Big and Small, Vehicle Framework (memory)", ref s.speedModPlay);
             if (Floors.Installed) l.CheckboxLabeled("As above, So below II: also speed up how its floors are drawn (from the next start; not seen in a real game yet)", ref s.speedFloorDrawing);
             l.GapLine(10f);
 

@@ -22,6 +22,9 @@ namespace GoneToPlaid
         // 0.9.4, or 0.9.4.1 when there is a fourth number
         public static string Number { get { var v = typeof(KnownMods).Assembly.GetName().Version; return v.ToString(v.Revision > 0 ? 4 : 3); } }
         const int Shown = 30;
+        // blue: compatible; yellow: in testing; red: not tested, or not compatible
+        const string Blue = "#5AAFFF", Yellow = "#FFD84A", Red = "#FF6060"; public static string ColourOf(State s) => s == State.Works ? Blue : s == State.Testing ? Yellow : Red;
+        public static string In(State s, string text) => "<color=" + ColourOf(s) + ">" + text + "</color>";
         static Dictionary<string, (State state, string why)> known; public static string Problem = "";
         public static string ListPath => Path.Combine(Bench.Folder, "ModList.txt");
         static string FilePath => Path.Combine(PlaidMod.Instance.Content.RootDir, "KnownMods.txt");
@@ -61,13 +64,14 @@ namespace GoneToPlaid
         // ================================================================ what is said
         static int Count(List<Other> l, State s) => l.Count(x => x.state == s);
         public static List<string> New(List<Other> l, ICollection<string> told) => l.Where(x => x.state != State.Works && !told.Contains(x.id)).Select(x => x.id).ToList();
-        public static string Message(List<Other> l)
+        public static string Message(List<Other> l, bool everything = false)
         {
             var b = new StringBuilder(); int t = Count(l, State.Testing), u = Count(l, State.Unknown), x = Count(l, State.Problem);
-            b.Append("This mod is a beta. Of your ").Append(l.Count).Append(l.Count == 1 ? " other mod, " : " other mods, ").Append(Count(l, State.Works)).Append(" are known to work with it."); if (x > 0) b.Append(" ").Append(x).Append(x == 1 ? " has a known problem." : " have a known problem."); if (t > 0) b.Append(" ").Append(t).Append(t == 1 ? " is still in testing." : " are still in testing."); if (u > 0) b.Append(" ").Append(u).Append(u == 1 ? " hasn't been tested." : " haven't been tested."); b.Append("\n\nBack up your saves before you play.\n");
-            void Part(State s, string title) { var p = l.Where(o => o.state == s).OrderBy(o => o.name, StringComparer.OrdinalIgnoreCase).ToList(); if (p.Count == 0) return; b.Append("\n<b>").Append(title).Append(" (").Append(p.Count).Append(")</b>\n"); foreach (var o in p.Take(Shown)) { b.Append("  - ").Append(o.name); if (o.why != "") b.Append(": ").Append(o.why); b.Append('\n'); } if (p.Count > Shown) b.Append("  and ").Append(p.Count - Shown).Append(" more: they are all in the mod list\n"); }
-            Part(State.Problem, "Known problem"); Part(State.Testing, "In testing"); Part(State.Unknown, "Not tested");
-            b.Append("\n<b>OK</b>: play with all of them. You are only asked again when you add another mod like these.\n<b>Keep only compatible</b>: this mod and the compatible ones stay on, all others go off.\n<b>Turn this mod off</b>: your other mods stay on.\n<b>Make mod list</b>: writes a file you can send in, so these mods can be tested."); return b.ToString();
+            int w = Count(l, State.Works); string N(int n, State s, string one, string many) => In(s, n + " " + (n == 1 ? one : many)); var parts = new List<string>(); if (w > 0) parts.Add(N(w, State.Works, "is compatible", "are compatible")); if (t > 0) parts.Add(N(t, State.Testing, "is in testing", "are in testing")); if (u > 0) parts.Add(N(u, State.Unknown, "is not tested", "are not tested")); if (x > 0) parts.Add(N(x, State.Problem, "is not compatible", "are not compatible"));
+            b.Append("This mod is a beta. Of your ").Append(l.Count).Append(l.Count == 1 ? " other mod: " : " other mods: ").Append(string.Join(", ", parts)).Append(".\n").Append(In(State.Works, "Blue: compatible")).Append("   ").Append(In(State.Testing, "Yellow: in testing, problems are possible")).Append("   ").Append(In(State.Unknown, "Red: not tested or not compatible")); b.Append("\n\nBack up your saves before you play.\n");
+            void Part(State s, string title) { var p = l.Where(o => o.state == s).OrderBy(o => o.name, StringComparer.OrdinalIgnoreCase).ToList(); if (p.Count == 0) return; b.Append("\n<b>").Append(In(s, title + " (" + p.Count + ")")).Append("</b>\n"); int most = everything ? int.MaxValue : Shown; foreach (var o in p.Take(most)) { b.Append("  - ").Append(In(s, o.name)); if (o.why != "") b.Append(": ").Append(o.why); b.Append('\n'); } if (p.Count > most) b.Append("  and ").Append(p.Count - Shown).Append(" more: they are all in the mod list\n"); }
+            Part(State.Problem, "Not compatible"); Part(State.Unknown, "Not tested"); Part(State.Testing, "In testing"); Part(State.Works, "Compatible");
+            if (everything) return b.ToString(); b.Append("\n<b>OK</b>: play with all of them. You are only asked again when you add another mod like these." + (w > 0 ? "\n<b>Keep only compatible</b>: this mod and the blue ones stay on, all others go off." : "") + "\n<b>Turn this mod off</b>: your other mods stay on.\n<b>Make mod list</b>: writes a file you can send in, so these mods can be tested."); return b.ToString();
         }
 
         // ================================================================ only the compatible ones
@@ -144,8 +148,18 @@ namespace GoneToPlaid
         static void Tell(bool restart)
         {
             var S = PlaidMod.Settings; if (!S.tellMods || Testing) return; if (open != null && open.IsOpen) return; var l = Active(out bool mine); if (!mine || New(l, S.toldMods).Count == 0) return;
-            open = new Dialog_Known("WE'VE GONE TO PLAID!!! (beta)", Message(l), ("Turn this mod off", () => TurnOff(restart), true), ("Keep only compatible", () => AskKeep(restart), false), ("Make mod list", MakeList, false), ("OK", () => { foreach (var id in New(l, S.toldMods)) S.toldMods.Add(id); S.Write(); }, true));
+            open = new Dialog_Known("WE'VE GONE TO PLAID!!! (beta)", Message(l), Buttons(l, restart));
             Find.WindowStack.Add(open);
+        }
+        // (nothing to keep while no mod counts as compatible: then there is no button for it)
+        // for the settings: how many of each, in their colours (looked at anew every few seconds), and the whole list
+        static string line = ""; static int lineAt; static bool works; static void Look() { if (line != "" && Environment.TickCount - lineAt < 5000) return; lineAt = Environment.TickCount; try { var l = Active(out _); works = Count(l, State.Works) > 0; line = "Your other mods: " + string.Join(", ", new[] { (State.Works, "compatible"), (State.Testing, "in testing"), (State.Unknown, "not tested"), (State.Problem, "not compatible") }.Where(p => Count(l, p.Item1) > 0).Select(p => In(p.Item1, Count(l, p.Item1) + " " + p.Item2))); } catch (Exception e) { line = "Your other mods: " + e.Message; } }
+        public static string Line { get { Look(); return line; } } public static bool AnyCompatible { get { Look(); return works; } }
+        public static void ShowAll() => Find.WindowStack.Add(new Dialog_Known("Your other mods", Message(Active(out _), true), ("Close", null, true)));
+        static (string, Action, bool)[] Buttons(List<Other> l, bool restart)
+        {
+            var b = new List<(string, Action, bool)> { ("Turn this mod off", () => TurnOff(restart), true) }; if (Count(l, State.Works) > 0) b.Add(("Keep only compatible", () => AskKeep(restart), false)); b.Add(("Make mod list", MakeList, false));
+            b.Add(("OK", () => { var S = PlaidMod.Settings; foreach (var id in New(l, S.toldMods)) S.toldMods.Add(id); S.Write(); }, true)); return b.ToArray();
         }
         static void TurnOff(bool restart) { foreach (var m in ModsConfig.ActiveModsInLoadOrder.Where(m => m != null && Mine(m.PackageIdNonUnique)).ToList()) m.Active = false; ModsConfig.Save(); if (restart) ModsConfig.RestartFromChangedMods(); }
 
