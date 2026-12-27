@@ -7,7 +7,7 @@ For RimWorld 1.7. The mod is a beta: back up your saves.
 
 A mod that isn't here hasn't been looked at. You can [send in your mod list](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new?template=mod_list.yml).
 
-## Compatible (306)
+## Compatible (317)
 
 - Achtung!
 - Achtung! Expanded
@@ -140,6 +140,17 @@ A mod that isn't here hasn't been looked at. You can [send in your mod list](htt
 - More Phytokin Xenotypes
 - More Vanilla Biomes
 - Nephilim Xenotype Reborn
+- Obsidia Expansion
+- Obsidia Expansion - Arachnas Xenotype
+- Obsidia Expansion - Axotl Xenotype
+- Obsidia Expansion - Ceratons Xenotype
+- Obsidia Expansion - Gene Archive
+- Obsidia Expansion - Liches Xenotype
+- Obsidia Expansion - Mothoids Xenotype
+- Obsidia Expansion - Nanomorph Xenotype
+- Obsidia Expansion - Slimes Xenotype
+- Obsidia Expansion - Tortle Xenotype
+- Obsidia Expansion \[HQ\]
 - Odyssey Additions
 - Outer Rim - Core
 - Outer Rim - Galactic Empire
