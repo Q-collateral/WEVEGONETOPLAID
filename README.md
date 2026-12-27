@@ -60,7 +60,16 @@ A 1000 x 1000 map with 350 colonists and about 545,000 things on it.
 | Loading it | 84 to 91 s | 3 to 4 s | **over 20x** |
 | Saving it | 1.9 s | 0.5 s | **4x** |
 | Slowest moment in play | 1.1 to 1.6 s | 0.03 s | **over 30x** |
-| Memory used | 20 GB | 4.4 GB | **78% less** |
+
+### Memory on a 1000 x 1000 map
+
+|   | Without | With the mod | Saved |
+|---|---:|---:|---:|
+| New map | 8 GB | 3.5 GB | **56% less** |
+| Colony of 350 | 20.1 GB | 4.4 GB | **78% less** |
+| Fight with 1,750 people | 21.4 GB | 6.4 GB | **70% less** |
+
+New map: the most it took while making it. The others: at the end of the test. Loading that colony takes up to 10.6 GB for a moment, instead of 20.1 GB.
 
 Small colonies gain too, about a third less time per tick with 50 colonists. On a fast PC the game already runs at its top speed there, so you will notice it less.
 
