@@ -1,0 +1,26 @@
+name: Send in a mod list
+description: Mods that aren't on the compatibility list yet, so they can be tested
+title: "[Mod list] "
+labels: ["mod list"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! With your list it is known which mods should be looked at next.
+        From version 0.9.4.1 on, there is a button **Make mod list** in the game, in the settings of this mod.
+        With an older version, write or paste the names of your mods into the box below.
+  - type: textarea
+    id: list
+    attributes:
+      label: Your mod list
+      description: |
+        Drag the file `ModList.txt` in here. After a click on the button it is in `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\WeveGoneToPlaid`.
+
+        Nothing about you or your PC is in it. Please look through it all the same before you send it.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How does it run?
+      description: Have you played with these mods and this mod together? What worked, and what didn't?

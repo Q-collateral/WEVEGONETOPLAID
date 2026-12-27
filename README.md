@@ -59,7 +59,7 @@ The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 ## Other mods
 
-The code of 314 other mods was checked for version 0.9.4, and this mod was adjusted to them. They have not been played together with this version. Half of them were played with an earlier version, in one short test. See the [compatibility list](COMPATIBILITY.md).
+The code of more than 300 other mods was checked, and this mod was adjusted to them. They have not all been played together with this version. The [compatibility list](COMPATIBILITY.md) says which mods are compatible and which are still in testing.
 
 Everything the mod knows about other mods is in [`ModCompat.cs`](Source/ModCompat.cs), in [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and in [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. To add a mod, add its changes to the table there. A change that isn't in the table makes this mod keep out of that piece of the game.
 
