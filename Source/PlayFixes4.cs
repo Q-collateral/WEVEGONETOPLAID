@@ -130,7 +130,7 @@ namespace GoneToPlaid
         [HarmonyPriority(Priority.Last)]
         static bool Prefix(Thing t, Pawn carrier, Map map, Faction faction, ISlotGroup slotGroup, bool needAccurateResult, ref IntVec3 closestSlot, ref float closestDistSquared, ref StoragePriority foundPriority)
         {
-            if (slotGroup == null || t == null) return true;
+            if (slotGroup == null || t == null) return true; if (Floors.On && Floors.Of(map) != null) return true;      // on other floors a straight line says nothing
             bool spawned = t.SpawnedOrAnyParentSpawned;
             if (!spawned && carrier == null) return true;           // the game's own way, errors included
             var cells = slotGroup.CellsList;

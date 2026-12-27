@@ -3,7 +3,7 @@
   <name>WE'VE GONE TO PLAID!!!</name>
   <author>WE'VE GONE TO PLAID!!!</author>
   <packageId>wevegone.toplaid</packageId>
-  <modVersion IgnoreIfNoMatchingField="True">0.9.4</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">0.9.4.2</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -25,14 +25,18 @@
     <li>ludeon.rimworld.odyssey</li>
     <li>madarauchiha.custommapsizes</li>
   </loadAfter>
-  <description>&lt;size=18&gt;&lt;b&gt;BETA&lt;/b&gt;&lt;/size&gt;
+  <description>&lt;size=18&gt;&lt;b&gt;BACK UP YOUR SAVES FIRST&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;This mod is a beta.&lt;/b&gt; It is still being tested and can have bugs. Back up your saves before you try it.
+&lt;b&gt;This mod is a beta. It can have bugs, and a bug can damage a save.&lt;/b&gt; Before you turn it on, copy your whole Saves folder to another place:
+
+%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Saves
+
+To open that folder, paste the line into the address bar of Windows Explorer. Keep the copy for as long as you use the mod.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT IT DOES&lt;/b&gt;&lt;/size&gt;
 
-The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod only gets to the answers with less work.
+The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT YOU NEED&lt;/b&gt;&lt;/size&gt;
@@ -44,82 +48,113 @@ The mod makes RimWorld 1.7 faster: making maps, loading and saving, and playing 
 
 &lt;size=18&gt;&lt;b&gt;HOW MUCH FASTER&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;Measured on one fast PC&lt;/b&gt; (i9-14900KS, 64 GB of memory, RTX 4090) with version 0.9.1. Your PC will give other numbers.
+&lt;b&gt;Measured on one fast PC&lt;/b&gt; (i9-14900KS, 64 GB of memory, RTX 4090), with earlier versions and hardly any other mods. Your PC will give other numbers.
 
- -  &lt;b&gt;New map, 400 x 400:&lt;/b&gt; 11.5 s without, 4.5 s with the mod
- -  &lt;b&gt;New map, 1000 x 1000:&lt;/b&gt; 7 min 40 s without, 8 to 11 s with the mod
- -  &lt;b&gt;Loading a very large save:&lt;/b&gt; 84 to 91 s without, 3 to 4 s with the mod
- -  &lt;b&gt;Saving it:&lt;/b&gt; 1.9 s without, 0.5 s with the mod
- -  &lt;b&gt;350 colonists, ticks per second:&lt;/b&gt; 50 without, 243 with the mod
- -  &lt;b&gt;Slowest single tick in that colony:&lt;/b&gt; 1.1 to 1.6 s without, 0.03 s with the mod
- -  &lt;b&gt;Fight with 1,050 people, ticks per second:&lt;/b&gt; 20 without, 77 with the mod
- -  &lt;b&gt;Large fire on a 400 x 400 map, ticks per second:&lt;/b&gt; 70 without, 253 with the mod
+&lt;b&gt;Making a new map&lt;/b&gt;
+ -  &lt;b&gt;250 x 250:&lt;/b&gt; 3.7 s without, 1.8 s with the mod (2 times as fast)
+ -  &lt;b&gt;400 x 400:&lt;/b&gt; 11.5 s without, 4.5 s with the mod (2.5 times as fast)
+ -  &lt;b&gt;1000 x 1000:&lt;/b&gt; 7 min 40 s without, 8 to 11 s with the mod (over 40 times as fast)
 
-&lt;b&gt;Small colonies:&lt;/b&gt; they gain too. With 50 colonists on a normal map, each tick takes about a third less time and a new map is ready in about half the time. On a fast PC the game already runs at its top speed there, so you will notice it less. The gain grows with the size of your colony, your fights and your map.
+&lt;b&gt;Huge maps&lt;/b&gt;
+Only measured with the mod. 7000 x 7000 is the largest map tested. Some kinds of land take longer and need more memory.
+ -  &lt;b&gt;2000 x 2000, rainforest:&lt;/b&gt; ready after 22 s, 9 GB of memory
+ -  &lt;b&gt;4000 x 4000, ice:&lt;/b&gt; ready after about 40 s, 16 GB of memory
+ -  &lt;b&gt;7000 x 7000, forest:&lt;/b&gt; ready after about 2 min 30 s, 38 GB of memory
+
+&lt;b&gt;Playing&lt;/b&gt;
+Ticks per second at top speed. More is better.
+ -  &lt;b&gt;Colony of 350:&lt;/b&gt; 50 without, 243 with the mod (5 times as fast)
+ -  &lt;b&gt;Fight with 1,050 people:&lt;/b&gt; 20 without, 77 with the mod (4 times as fast)
+ -  &lt;b&gt;Fight with 1,750 people:&lt;/b&gt; 8 without, 44 with the mod (5.5 times as fast)
+ -  &lt;b&gt;Large fire:&lt;/b&gt; 70 without, 253 with the mod (3.5 times as fast)
+
+&lt;b&gt;A very large save&lt;/b&gt;
+1000 x 1000 map with 350 colonists and about 545,000 things.
+ -  &lt;b&gt;Loading it:&lt;/b&gt; 84 to 91 s without, 3 to 4 s with the mod (over 20 times as fast)
+ -  &lt;b&gt;Saving it:&lt;/b&gt; 1.9 s without, 0.5 s with the mod (4 times as fast)
+ -  &lt;b&gt;Slowest moment in play:&lt;/b&gt; 1.1 to 1.6 s without, 0.03 s with the mod (over 30 times as fast)
+
+&lt;b&gt;Memory on a 1000 x 1000 map&lt;/b&gt;
+ -  &lt;b&gt;New map:&lt;/b&gt; 8 GB without, 3.5 GB with the mod (56% less)
+ -  &lt;b&gt;Colony of 350:&lt;/b&gt; 20.1 GB without, 4.4 GB with the mod (78% less)
+ -  &lt;b&gt;Fight with 1,750 people:&lt;/b&gt; 21.4 GB without, 6.4 GB with the mod (70% less)
+New map: the most it took while making it. The others: at the end of the test. Loading that colony takes up to 10.6 GB for a moment, instead of 20.1 GB.
+
+&lt;b&gt;Small colonies&lt;/b&gt; gain too: about a third less time per tick with 50 colonists. A fast PC already reaches top speed there, so you will notice it less.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT IT SPEEDS UP&lt;/b&gt;&lt;/size&gt;
 
- -  &lt;b&gt;Making maps:&lt;/b&gt; plants, rock, ruins, rivers, lava, caves and rooms are worked out by all processor cores where possible, or without searching the whole map again for every piece.
+ -  &lt;b&gt;Making maps:&lt;/b&gt; plants, rock, ruins, rivers, lava, caves and rooms, on all processor cores where possible.
  -  &lt;b&gt;Loading and saving:&lt;/b&gt; saves are read in pieces and written in the background.
- -  &lt;b&gt;Finding the way:&lt;/b&gt; the mod remembers what walking costs and which places are walled off.
- -  &lt;b&gt;Hauling, storage and bills:&lt;/b&gt; full or distant storage is passed over, and stock is counted once instead of again and again.
+ -  &lt;b&gt;Finding the way:&lt;/b&gt; walking costs and walled-off places are remembered.
+ -  &lt;b&gt;Hauling, storage and bills:&lt;/b&gt; full or distant storage is passed over, and stock is counted once.
  -  &lt;b&gt;People and animals:&lt;/b&gt; checks that can't have a new answer yet are skipped.
- -  &lt;b&gt;Biome mods:&lt;/b&gt; the plants of many added biomes, and the landforms of Geological Landforms, are put on the map by all processor cores too.
- -  &lt;b&gt;Making people:&lt;/b&gt; names, traits, genes, skills, clothes and weapons of raiders, visitors and others are picked from ready-made tables.
- -  &lt;b&gt;Fights and fires:&lt;/b&gt; choosing targets, light from fires and smoke cost much less.
- -  &lt;b&gt;Drawing:&lt;/b&gt; parts of the map that didn't change are not drawn up again, and what nobody sees is left alone.
+ -  &lt;b&gt;Biome mods:&lt;/b&gt; the plants of many added biomes, and the landforms of Geological Landforms.
+ -  &lt;b&gt;Making people:&lt;/b&gt; names, traits, genes, skills, clothes and weapons are picked from ready-made tables.
+ -  &lt;b&gt;Fights and fires:&lt;/b&gt; choosing targets, light from fires and smoke.
+ -  &lt;b&gt;Drawing:&lt;/b&gt; unchanged parts of the map are not drawn up again.
  -  &lt;b&gt;Memory:&lt;/b&gt; fewer throwaway objects, and most of an old game is let go when you leave it.
+
+
+&lt;size=18&gt;&lt;b&gt;OTHER MODS&lt;/b&gt;&lt;/size&gt;
+
+&lt;b&gt;The list of compatible mods and mods in testing:&lt;/b&gt;
+https://github.com/Q-collateral/WEVEGONETOPLAID/blob/main/COMPATIBILITY.md
+
+"Compatible" means that the mod's code was checked and no problem is known. The mods haven't all been played together.
+
+If you have mods that aren't compatible or aren't known, a window tells you at the main menu:
+ -  &lt;b&gt;OK:&lt;/b&gt; play with all of them. You are only asked again about new ones.
+ -  &lt;b&gt;Keep only compatible:&lt;/b&gt; this mod and the compatible ones stay on, all others go off. Your old mod list is saved first.
+ -  &lt;b&gt;Turn this mod off:&lt;/b&gt; all your other mods stay on.
+ -  &lt;b&gt;Make mod list:&lt;/b&gt; writes a file that you can send in on GitHub, so your mods can be tested. The window shows where it is.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT YOU WILL NOTICE&lt;/b&gt;&lt;/size&gt;
 
- -  &lt;b&gt;Seeds give other maps.&lt;/b&gt; With the mod, a seed gives the same map every time. It is not exactly the map you would get without it: plants, for example, stand in other places.
+ -  &lt;b&gt;Seeds give other maps.&lt;/b&gt; A seed gives the same map every time, but not exactly the map you would get without the mod.
  -  &lt;b&gt;New people are other people than without the mod.&lt;/b&gt; They are picked by the same rules and nearly the same chances. Their clothes are a little warmer and plainer.
- -  &lt;b&gt;People in ancient caskets, only on maps over 500 x 500.&lt;/b&gt; They are made when their casket is opened, attacked or destroyed. See "Before you remove the mod".
- -  &lt;b&gt;The colonist bar changes from 30 colonists on.&lt;/b&gt; The row of portraits becomes one button for each group, such as squads, prisoners or people who need help. You can turn this off in the settings.
- -  &lt;b&gt;A new button on the main menu.&lt;/b&gt; "Performance benchmark" at the top left does nothing until you click it.
- -  &lt;b&gt;New settings.&lt;/b&gt; You can switch many parts of the mod off, and set how many plants, animals, stains and how much smoke you want. They all start at the game's own amounts.
+ -  &lt;b&gt;The colonist bar changes from 30 colonists on.&lt;/b&gt; The portraits become one button for each group. You can turn this off.
+ -  &lt;b&gt;A "Performance benchmark" button on the main menu.&lt;/b&gt; It does nothing until you click it.
+ -  &lt;b&gt;New settings.&lt;/b&gt; Many parts of the mod can be switched off one by one.
+ -  &lt;b&gt;Small report files&lt;/b&gt; about loading times and other mods. They stay on your PC, and the mod sends nothing.
 
 
 &lt;size=18&gt;&lt;b&gt;BEFORE YOU REMOVE THE MOD&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;Only for maps over 500 x 500:&lt;/b&gt; open the mod's settings in your colony (Options, Mod settings) and click the button &lt;b&gt;"Fill the ... caskets whose people are still asleep now"&lt;/b&gt;. Wait for the message that the caskets were filled, then save. Without this step, those caskets will be empty. If there is no such button, there is nothing to do.
+&lt;b&gt;Only for maps over 500 x 500:&lt;/b&gt; people in ancient caskets are made when their casket is opened, attacked or destroyed. Open the mod's settings in your colony and click &lt;b&gt;"Fill the ... caskets whose people are still asleep now"&lt;/b&gt;. Wait for the message that they were filled, then save. Without this step, those caskets will be empty. If there is no such button, there is nothing to do.
 
 
-&lt;size=18&gt;&lt;b&gt;NEVER TESTED&lt;/b&gt;&lt;/size&gt;
+&lt;size=18&gt;&lt;b&gt;NOT TESTED YET&lt;/b&gt;&lt;/size&gt;
 
- -  &lt;b&gt;Long play with version 0.9.4.&lt;/b&gt; It has many changes and hasn't been played for long.
- -  &lt;b&gt;Other mods.&lt;/b&gt; Nearly all tests were made with only Harmony, all five expansions and Better Map Sizes. An earlier test version ran once, for a short time, with 156 other mods. For version 0.9.4 the code of 314 other mods was checked and this mod was adjusted to them, but they haven't been played together. The list is on GitHub. Beside a mod that isn't on it, this mod is built to step aside where both change the same thing.
- -  &lt;b&gt;Playing without some of the expansions.&lt;/b&gt;
- -  &lt;b&gt;Average and older PCs.&lt;/b&gt;
- -  &lt;b&gt;Removing the mod from a running colony.&lt;/b&gt; Apart from the caskets above it adds nothing of its own to your save, but nobody has tried it in a real colony.
+ -  &lt;b&gt;Playing for a long time together with many other mods&lt;/b&gt;
+ -  &lt;b&gt;Playing without some of the expansions&lt;/b&gt;
+ -  &lt;b&gt;Average and older PCs&lt;/b&gt;
+ -  &lt;b&gt;Removing the mod from a running colony&lt;/b&gt;
 
 
 &lt;size=18&gt;&lt;b&gt;TRY IT ON YOUR PC&lt;/b&gt;&lt;/size&gt;
 
-The mod has a built-in test that compares the game with and without the mod. It uses its own test games.
-
  1.  Turn on only Harmony and this mod, and stay at the main menu.
  2.  Click &lt;b&gt;Performance benchmark&lt;/b&gt; at the top left.
  3.  Set &lt;b&gt;Map size&lt;/b&gt; to 250 and &lt;b&gt;Runs each way&lt;/b&gt; to 1.
- 4.  Click &lt;b&gt;Colony stress test A/B&lt;/b&gt; or &lt;b&gt;Run the A/B benchmark&lt;/b&gt;. The button says about how long it takes.
+ 4.  Click &lt;b&gt;Run the A/B benchmark&lt;/b&gt;. The button says about how long it takes.
  5.  Leave the PC alone until it says "Benchmark finished".
 
 
 &lt;size=18&gt;&lt;b&gt;IF SOMETHING GOES WRONG&lt;/b&gt;&lt;/size&gt;
 
- -  &lt;b&gt;Switch parts off.&lt;/b&gt; Most parts of the mod have their own switch in the settings, so you can find out which one causes the problem.
- -  &lt;b&gt;Take the mod out&lt;/b&gt; and go back to the save you made before.
- -  &lt;b&gt;Report it&lt;/b&gt; on GitHub, under Issues. Please add your mod list, what you were doing and the file Player.log. The log can contain the name of your Windows account, so replace it before you post the file.
+ -  &lt;b&gt;Switch parts off&lt;/b&gt; in the settings to find the one that causes it, or take the mod out and go back to the saves you backed up.
+ -  &lt;b&gt;Report it&lt;/b&gt; on GitHub, under Issues, with your mod list, what you were doing and the file Player.log. The log can contain the name of your Windows account, so replace it first.
 
 
 &lt;size=18&gt;&lt;b&gt;SOURCE CODE&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;The code is open&lt;/b&gt; under the Apache License 2.0:
+The code is open under the Apache License 2.0:
 https://github.com/Q-collateral/WEVEGONETOPLAID
 
-You may use it, change it and share it, also in your own mods. Please keep the license and the NOTICE file with it, and credit Q-collateral.
+You may use it, change it and share it, also in your own mods. Please keep the license and the NOTICE file, and credit Q-collateral.
 
 
 &lt;size=18&gt;&lt;b&gt;HOW IT WAS MADE&lt;/b&gt;&lt;/size&gt;

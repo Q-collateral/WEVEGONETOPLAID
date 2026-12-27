@@ -49,6 +49,7 @@ namespace GoneToPlaid
         static readonly List<State> states = new List<State>(); static State last;
         internal static State Of(Map m) { var l = last; if (l != null && ReferenceEquals(l.map, m)) return l; for (int i = 0; i < states.Count; i++) if (ReferenceEquals(states[i].map, m)) return last = states[i]; return null; }
         internal static int Epoch(Map m) => Get(m)?.epoch ?? 0;
+        internal static void Linked(Map m) { var s = Of(m); if (s != null) { s.epoch++; s.crossKnown = false; } }
         static State Get(Map m) { var s = Of(m); if (s != null) return s; if (ReferenceEquals(MapGenerator.mapBeingGenerated, m)) return null; if (m?.regionGrid == null || m.thingGrid == null || m.listerThings == null) return null; s = new State(m); states.Add(s); last = s; Forbid(s); return s; }
 
         // ================================================================ walkable and accessible
@@ -193,7 +194,7 @@ namespace GoneToPlaid
             // (where to bring it, what is needed): asked last
             return hows[t] = new How { name = t.Name, may = JobHints.For(t), jobFirst = m != null && m.DeclaringType != typeof(WorkGiver_Scanner) && !t.Name.StartsWith("WorkGiver_ConstructDeliver"), reserve = t == typeof(WorkGiver_HaulGeneral) || t == typeof(WorkGiver_HaulCorpses) || t == typeof(WorkGiver_CleanFilth) };
         }
-        struct Ask { public IntVec3 center, root; public float max2; public Map map; public PathEndMode pe; public TraverseParms tp; public bool reach, work, own; public Predicate<Thing> inner; public Func<WorkGiver_Scanner, Pawn, Thing, bool> may; public WorkGiver_Scanner scan; public Pawn pawn; public How how; public State s; public Bits touch; }
+        struct Ask { public IntVec3 center, root; public float max2; public Map map; public PathEndMode pe; public TraverseParms tp; public bool reach, work, own; public Predicate<Thing> inner; public Func<WorkGiver_Scanner, Pawn, Thing, bool> may; public WorkGiver_Scanner scan; public Pawn pawn; public How how; public State s; public Bits touch; public Floors.Place fp; public Floors.From ff, open; }
         sealed class Buf { public long[] key = new long[512]; public Thing[] th = new Thing[512]; public int n; public readonly List<Thing> tie = new List<Thing>(); }
         static readonly Stack<Buf> bufs = new Stack<Buf>();
 
@@ -215,15 +216,15 @@ namespace GoneToPlaid
                     a.reach = true; a.map = rMap(tg); a.root = rRoot(tg); a.pe = rPe(tg); a.tp = rTp(tg); a.inner = rVal(tg); a.how = other; var g = a.inner?.Target;
                     if (g != null && g.GetType() == workT) { a.work = true; a.scan = wScan(g); a.pawn = wPawn(wOut(g)); a.how = HowOf(a.scan); a.may = a.how.may; }
                     if (a.map != null && a.map.regionDirtyer.AnyDirty) { a.map.regionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms(); if (a.map.regionDirtyer.AnyDirty) return false; }
-                    a.s = a.map == null ? null : Get(a.map); if (a.s != null && !a.s.accReady) FillWalk(a.s); if (a.s != null) a.touch = TouchOf(a.s, a.root, a.pe, a.tp);
+                    a.s = a.map == null ? null : Get(a.map); if (a.s != null && !a.s.accReady) FillWalk(a.s); if (Floors.On && a.map != null && (a.fp = Floors.Of(a.map)) != null) { if ((a.ff = Floors.Start(a.fp, a.center, Floors.Cares(a.tp.pawn))) == null) return false; if (ByTouch(a.pe, a.tp)) a.open = Floors.Start(a.fp, a.center, false); } else if (a.s != null) a.touch = TouchOf(a.s, a.root, a.pe, a.tp);
                 }
                 uint seed = randSeed(), draws = randDraws(); int calls0 = depth++; Buf b = bufs.Count > 0 ? bufs.Pop() : new Buf(); try
                 {
-                    SetMap m = null; if (a.s != null && (searchSet is HashSet<Thing> hs ? hs.Count >= Long : searchSet is List<Thing> l && l.Count >= Long)) m = SetOf(a.s, searchSet); if (m != null && m.count != m.Now) { Make(m); remade++; } if (m != null && m.off) m = null; SetMap close = null; if (m == null && a.s != null && a.max2 <= 64f * 64f && MapWork.Has(MapWork.Close) && searchSet is List<Thing> l2 && l2.Count >= Long && a.s.of.TryGetValue(l2, out close) && (!close.tiles || l2.Count < (close.pawns ? 400 : 3000))) close = null;
-                    got = m != null ? FromBits(m, searchSet, ref a, b) : close != null ? FromTiles(close, ref a, b) : FromList(searchSet, ref a, b);
+                    SetMap m = null; if (a.s != null && (searchSet is HashSet<Thing> hs ? hs.Count >= Long : searchSet is List<Thing> l && l.Count >= Long)) m = SetOf(a.s, searchSet); if (m != null && m.count != m.Now) { Make(m); remade++; } if (m != null && m.off) m = null; SetMap close = null; if (m == null && a.fp == null && a.s != null && a.max2 <= 64f * 64f && MapWork.Has(MapWork.Close) && searchSet is List<Thing> l2 && l2.Count >= Long && a.s.of.TryGetValue(l2, out close) && (!close.tiles || l2.Count < (close.pawns ? 400 : 3000))) close = null;
+                    got = m != null && a.fp != null ? FromFloors(m, searchSet, ref a, b) : m != null ? FromBits(m, searchSet, ref a, b) : close != null ? FromTiles(close, ref a, b) : FromList(searchSet, ref a, b);
                 }
                 finally { depth--; Array.Clear(b.th, 0, Math.Min(b.n, b.th.Length)); b.n = 0; b.tie.Clear(); bufs.Push(b); }
-                long dt = Stopwatch.GetTimestamp() - t0; a.how.n++; a.how.ticks += dt; if (got != null) a.how.found++; if (calls0 == 0) { searches++; inSearch += dt; if (((searches & every) == 0 || searches <= 64) && SelfCheck.Near.May()) Compare(center, searchSet, maxDistance, validator, got, a.how.name, seed, draws); }
+                long dt = Stopwatch.GetTimestamp() - t0; a.how.n++; a.how.ticks += dt; if (got != null) a.how.found++; if (calls0 == 0) { searches++; inSearch += dt; if (a.fp == null && ((searches & every) == 0 || searches <= 64) && SelfCheck.Near.May()) Compare(center, searchSet, maxDistance, validator, got, a.how.name, seed, draws); }
                 return true;
             }
             catch (Exception e) { Fail("search: " + e); return false; }
@@ -240,8 +241,9 @@ namespace GoneToPlaid
         internal static int PlaceIn(HashSet<Thing> h, Thing t) { int i = hashIndex(h, t); return i < 0 ? int.MaxValue : i; }
         static Bits TouchOf(State s, IntVec3 root, PathEndMode pe, in TraverseParms tp)
         {
-            if (pe != PathEndMode.Touch && pe != PathEndMode.ClosestTouch && pe != PathEndMode.OnCell) return null; if (tp.mode != TraverseMode.ByPawn && tp.mode != TraverseMode.PassDoors && tp.mode != TraverseMode.NoPassClosedDoors && tp.mode != TraverseMode.NoPassClosedDoorsOrWater) return null; return s.acc.At(root.x, root.z)?.touch;
+            return ByTouch(pe, tp) ? s.acc.At(root.x, root.z)?.touch : null;
         }
+        static bool ByTouch(PathEndMode pe, in TraverseParms tp) => (pe == PathEndMode.Touch || pe == PathEndMode.ClosestTouch || pe == PathEndMode.OnCell) && (tp.mode == TraverseMode.ByPawn || tp.mode == TraverseMode.PassDoors || tp.mode == TraverseMode.NoPassClosedDoors || tp.mode == TraverseMode.NoPassClosedDoorsOrWater);
         // ruled out at a glance; the first 300 of every kind of work and then one in 1,024 are put to the game's own check as well, which has to say no too
         static bool Out(ref Ask a, Thing t)
         {
@@ -274,7 +276,9 @@ namespace GoneToPlaid
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static void Take(Thing t, int i, ref Ask a, Buf b)
         {
-            if (a.may != null && Out(ref a, t)) return; if (!t.Spawned && !HaulAIUtility.IsInHaulableInventory(t)) return; var c = t.PositionHeld; int d = (a.center - c).LengthHorizontalSquared; if ((float)d > a.max2) return;
+            if (a.may != null && Out(ref a, t)) return; if (!t.Spawned && !HaulAIUtility.IsInHaulableInventory(t)) return; var c = t.PositionHeld; 
+            if (a.fp != null) { int f = Floors.Far2(a.fp, a.ff, t); if ((f < Floors.Far ? f : f - Floors.Far) > a.max2) return; if (f >= Floors.Far && a.open != null && t.Spawned && t.def.category != ThingCategory.Pawn && !Big(t) && Floors.Shut(a.fp, a.open, c.x, c.z)) { shut++; return; } Add(b, (long)f << 32 | (uint)i, t); return; }
+            int d = (a.center - c).LengthHorizontalSquared; if ((float)d > a.max2) return;
             if (a.touch != null && t.Spawned && t.def.category != ThingCategory.Pawn && t.def.size.x == 1 && t.def.size.z == 1 && !t.def.hasInteractionCell && !a.touch.Get(c.x, c.z)) { shut++; return; } Add(b, (long)d << 32 | (uint)i, t);
         }
         static void Down(long[] key, Thing[] th, int k, int n)
@@ -309,6 +313,55 @@ namespace GoneToPlaid
                 }
                 if (hi >= far) return null; lo = hi;
             }
+        }
+        // Floors on top of each other: rings around the place itself and around every staircase somebody can come out of, each as much smaller as the way there is long. How far something really is
+        // (the shortest of all these ways) is asked for every tile that is found, so the nearest comes first here too; of equally near ones the first in the list.
+        static (int x, int z, int z0, int z1, float way)[] exits = new (int, int, int, int, float)[32]; public static long fromFloors;
+        static int WayTo(SetMap m, ref Ask a, int x, int z)
+        {
+            if (m.big == null || !m.big.Get(x, z)) return Floors.Far2(a.fp, a.ff, new IntVec3(x, 0, z)); int least = int.MaxValue; var l = m.s.map.thingGrid.ThingsListAtFast(z * m.s.w + x); for (int k = 0; k < l.Count; k++) { var t = l[k]; var p = t.Position; if (p.x == x && p.z == z && m.Has(t)) least = Math.Min(least, Floors.Far2(a.fp, a.ff, t)); } return least;
+        }
+        static Thing FromFloors(SetMap m, IEnumerable src, ref Ask a, Buf b)
+        {
+            fromFloors++; m.searches++; a.how.sizes += m.Now; var s = m.s; var map = s.map; Bits area = null, home = null, forb = null; if (m.home) home = AreaOf(s, map.areaManager.Home);
+            if (a.work && ForbidUtility.CaresAboutForbidden(a.pawn, false, false)) { if (a.pawn.Faction == Faction.OfPlayer || a.pawn.HostFaction == Faction.OfPlayer) forb = s.forb; if (ForbidUtility.CaresAboutForbidden(a.pawn, true, false)) { var ar = a.pawn.playerSettings?.EffectiveAreaRestrictionInPawnCurrentMap; if (ar != null && ar.TrueCount > 0 && ReferenceEquals(ar.Map, map)) area = AreaOf(s, ar); } }
+            var e = exits; int ne = Floors.Exits(a.fp, a.ff, ref e); exits = e; float far = 0f, most = MathF.Sqrt(Math.Min(a.max2, (float)(Floors.Far - 1))); for (int i = 0; i < ne; i++) { float fx = Math.Max(e[i].x, s.w - 1 - e[i].x), fz = Math.Max(e[i].z - e[i].z0, e[i].z1 - e[i].z); far = Math.Max(far, e[i].way + MathF.Sqrt(fx * fx + fz * fz) + 1f); } if (far > most) far = most; long most2 = (long)Math.Min(a.max2, (float)(Floors.Far - 1));
+            long done = -1; float lo = -1f; for (float r = 12f; ; r *= 2f)
+            {
+                float hi = Math.Min(r, far); long hi2 = hi >= far ? most2 : (long)(hi * hi); b.n = 0; rounds++; for (int i = 0; i < ne; i++) { float q = hi - e[i].way + 0.05f; if (q < 0f) continue; float u = lo - e[i].way - 0.05f; Rows(m.bits, area, home, forb, e[i].x, e[i].z, e[i].z0, e[i].z1, u <= 0f ? -1L : (long)(u * u) - 1, (long)(q * q) + 1, b, s.w); }
+                int k = 0; for (int i = 0; i < b.n; i++) { int c = (int)b.key[i], w = WayTo(m, ref a, c % s.w, c / s.w); if (w < Floors.Far && w > done && w <= hi2) b.key[k++] = (long)w << 32 | (uint)c; } b.n = k;
+                for (int i = 0; i < m.odd.Count; i++) { var t = m.odd[i]; if (!t.Spawned && !HaulAIUtility.IsInHaulableInventory(t)) continue; int w = Floors.Far2(a.fp, a.ff, t); if (w < Floors.Far && w > done && w <= hi2) Add(b, (long)w << 32 | 0x80000000L | (uint)i, null); }
+                var got = Nearest(m, src, ref a, b); if (got != null) return got; if (hi >= far) break; lo = hi; done = hi2;
+            }
+            // what there is no known way to: asked last, in case there is one after all
+            b.n = 0; Rows(m.bits, area, home, forb, a.center.x, a.center.z, 0, s.h - 1, -1, long.MaxValue, b, s.w); { int k = 0; for (int i = 0; i < b.n; i++) { int c = (int)b.key[i], x = c % s.w, z = c / s.w, w = WayTo(m, ref a, x, z); if (w < Floors.Far || w == int.MaxValue || w - Floors.Far > a.max2) continue; if ((m.big == null || !m.big.Get(x, z)) && Floors.Shut(a.fp, a.open, x, z)) { shut++; continue; } b.key[k++] = (long)w << 32 | (uint)c; } b.n = k; }
+            for (int i = 0; i < m.odd.Count; i++) { var t = m.odd[i]; if (!t.Spawned && !HaulAIUtility.IsInHaulableInventory(t)) continue; int w = Floors.Far2(a.fp, a.ff, t); if (w >= Floors.Far && w - Floors.Far <= a.max2) Add(b, (long)w << 32 | 0x80000000L | (uint)i, null); } return Nearest(m, src, ref a, b);
+        }
+        // the tiles that were found, nearest first, and the things on them put to the question
+        static Thing Nearest(SetMap m, IEnumerable src, ref Ask a, Buf b)
+        {
+            var s = m.s; int n = b.n; if (n > 1) Array.Sort(b.key, 0, n); tilesLeft += n; for (int i = 0; i < n;)
+            {
+                long d = b.key[i] >> 32; var tie = b.tie; tie.Clear(); for (; i < n && b.key[i] >> 32 == d; i++)
+                {
+                    if (i > 0 && b.key[i] == b.key[i - 1]) continue;      // found from two staircases
+                    uint c = (uint)b.key[i]; if ((c & 0x80000000) != 0) { var o = m.odd[(int)(c & 0x7fffffff)]; if (a.may == null || !Out(ref a, o)) tie.Add(o); continue; } var l = s.map.thingGrid.ThingsListAtFast((int)c); int x = (int)c % s.w, z = (int)c / s.w; for (int k = 0; k < l.Count; k++) { var t = l[k]; var p = t.Position; if (p.x == x && p.z == z && m.Has(t) && (a.may == null || !Out(ref a, t))) tie.Add(t); }
+                }
+                if (tie.Count == 0) continue; if (tie.Count == 1) { var t = tie[0]; if (Passes(t, ref a)) return t; continue; } ties++; var best = First(src, tie.ToArray(), ref a); if (best != null) return best;
+            }
+            return null;
+        }
+        // Collect for one floor: only its rows count
+        static void Rows(Bits w, Bits area, Bits home, Bits forb, int px, int pz, int z0, int z1, long lo, long hi, Buf b, int width)
+        {
+            for (int i = 0; i < w.blk.Length; i++) { ulong k = w.blk[i]; if (area != null) k &= area.blk[i]; if (home != null) k &= home.blk[i]; for (; k != 0; k &= k - 1)
+            {
+                int q = i << 6 | BitOperations.TrailingZeroCount(k), X = q % w.bw << 6, Z = q / w.bw << 6; if (Z > z1 || Z + 63 < z0 || Out(px, pz, X, Z, 64, lo, hi)) continue; blocks++; ulong o = w.box[q]; if (area != null) o &= area.box[q]; if (home != null) o &= home.box[q]; for (; o != 0; o &= o - 1)
+                {
+                    int j = BitOperations.TrailingZeroCount(o), x0 = X + ((j & 7) << 3), y0 = Z + (j >> 3 << 3); if (y0 > z1 || y0 + 7 < z0 || Out(px, pz, x0, y0, 8, lo, hi)) continue; boxes++; int u = q << 6 | j; ulong v = w.t[u]; if (area != null) v &= area.t[u]; if (home != null) v &= home.t[u]; if (forb != null) v &= ~forb.t[u];
+                    for (; v != 0; v &= v - 1) { int c = BitOperations.TrailingZeroCount(v), x = x0 + (c & 7), z = y0 + (c >> 3); if (z < z0 || z > z1) continue; long dx = x - px, dz = z - pz, d = dx * dx + dz * dz; if (d > lo && d <= hi) Add(b, z * width + x, null); }
+                }
+            } }
         }
         // Somebody or something close by out of a very long list (an animal looks for its herd: 16,000 people and animals on a map of 7000 x 7000; a chair within 32 tiles: 146,000 buildings). Not the list is gone
         // through but the tiles around, ring by ring from the inside; people and animals come from the table of pawns, eight at a time. The nearest first, of equally near ones the first in the list: the same answer.

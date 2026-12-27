@@ -759,7 +759,7 @@ namespace GoneToPlaid.Benchmark
         static int screenLook; static bool screenWanted; static float playedFrom = -1;
         internal static void Frame()
         {
-            StartupReport.Frame();
+            StartupReport.Frame(); if (Outlines.Busy) Outlines.Frame();
             if (Night.Active) { if (Night.Quitting) return; Guard.Beat(); } if (WarmCode.learning && Current.ProgramState == ProgramState.Playing && !LongEventHandler.ShouldWaitForEvent && Find.TickManager != null) { if (playedFrom < 0) playedFrom = Time.realtimeSinceStartup; else if (Time.realtimeSinceStartup - playedFrom > 20) WarmCode.Playing(); }
             if (screenLook-- <= 0) { screenLook = 60; screenWanted = Running || Current.ProgramState == ProgramState.Entry && BenchQueue.AnyPending(); } ScreenOff.Frame(screenWanted || Running);
             DontWaitForScreen();

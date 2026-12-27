@@ -113,6 +113,9 @@ namespace GoneToPlaid
             }
         }
 
+        // two regions that were joined some other way (stairs between floors)
+        internal static void Linked(Region a, Region b) { if (a == null || b == null || a == b || !a.valid || !b.valid || !a.type.Passable() || !b.type.Passable()) return; if (!OnMain) { offThread++; trusted = false; return; } Join(a, b); linksSince++; }
+
         // -1: not sure (use the game's walk)
         static int PieceOf(Region r)
         {

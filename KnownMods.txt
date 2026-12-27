@@ -1,0 +1,334 @@
+# C = works with this mod, T = in testing, X = a known problem (then why). In between: tabs. id, name
+C	brrainz.achtung	Achtung!
+C	vengie.achtungexpanded17	Achtung! Expanded
+C	aruminon.advancedmechanitorImplants	Advanced Mechanitor Implants/Equipment
+C	Sobb.AdvancedMechanoids	Advanced Mechanoids
+C	sarg.alphaanimals	Alpha Animals
+C	ks.aaretextured	Alpha Animals Retextured
+C	sarg.alphaarmoury	Alpha Armoury
+C	sarg.alphabiomes	Alpha Biomes
+C	sarg.alphabooks	Alpha Books
+C	sarg.alphacrafts	Alpha Crafts
+C	sarg.alphagenes	Alpha Genes
+C	lucius.alphagenesfa	Alpha Genes Facial Animation
+C	sarg.alphaimplants	Alpha Implants
+C	sarg.alphamechs	Alpha Mechs
+C	Sarg.AlphaMemes	Alpha Memes
+C	Sarg.AlphaPrefabs	Alpha Prefabs
+C	sarg.alphapropsparks	Alpha Props - Parks and Gardens
+C	sarg.alphaskills	Alpha Skills
+C	hlx.UltratechAlteredCarbon	Altered Carbon 2: ReSleeved
+C	aw.mech.helmets	Ancient Mech Armors
+C	Ancot.AncotLibrary	Ancot Library
+C	Mortis.ApexMechanoids	Apex Mechanoids
+C	Teok25.ArchotechExpanded.Prosthetics	Archotech Expanded Prosthetics
+C	Neronix17.Archotech.Genetics	Archotech Genetics
+C	zal.archotechweaponry	Archotech Weaponry (Continued)
+C	Mlie.ArchotechPlus	Archotech+ (Continued)
+C	HaiLuan.ArmorPlatformFramework	Armor Platform Framework
+C	ICC.AOV.OSEC	Arsenal - Orbital Security
+C	ICC.AOV.INDTJUG	Arsenal - The Juggernaut
+C	Veltaris.Framework	[AV] Framework
+C	Veltaris.Kosmian	[AV] Kosmian Xenotype
+C	ElSov.Beliar	Beliar Xenotype
+C	madarauchiha.custommapsizes	Better Map Sizes
+C	RedMattis.BetterPrerequisites	Big and Small - Framework
+C	RedMattis.BigSmall.Core	Big and Small - Genes & More
+C	RedMattis.MoreXenos	Big and Small - More Xenotypes
+C	RedMattis.BigSmall	Big and Small - Races
+C	DanZinagri.BigSmall.UniqueWeapons	Big and Small - Unique Weapons
+C	DanZinagri.BSVisiblePantsFramework	Big and Small - Visible Pants Framework
+C	RedMattis.BigWeapons	Big and Small - Weapons
+C	RedMattis.BSFurniture	Big and Small Furniture
+C	BiomesTeam.BiomesBees	Biomes! Bees
+C	BiomesTeam.BiomesCaverns	Biomes! Caverns
+C	BiomesTeam.BiomesCore	Biomes! Core
+C	BiomesTeam.BiomesFossils	Biomes! Fossils
+C	BiomesTeam.CoreFramework	Biomes! Framework
+C	BiomesTeam.BiomesIslands	Biomes! Islands
+C	BiomesTeam.Oasis	Biomes! Oasis
+C	BiomesTeam.BiomesPollutedLands	Biomes! Polluted Lands
+C	BiomesTeam.BiomesPrehistoric	Biomes! Prehistoric
+C	EL.BiotechMechRT	Biotech Mechanoid Retexture
+C	Orion.CashRegister	Cash Register (Continued)
+C	void.charactereditor	Character Editor
+C	CETeam.CombatExtended	Combat Extended
+C	CETeam.CombatExtendedArmors	Combat Extended Armors
+C	CETeam.CombatExtendedArmory	Combat Extended Armory
+C	CETeam.CombatExtendedAttachments	Combat Extended Attachments
+C	CETeam.CombatExtendedGuns	Combat Extended Guns
+C	CETeam.CombatExtendedMelee	Combat Extended Melee
+C	Blonc.ImplantModularityPatch	Compatibility Patch for Integrated Implants and Bionic Modularity
+C	Feliperathal.CustomizeWeaponExpanded	Custom Weapons Expanded
+C	Vortex.CustomizeWeapon	Customize Weapon
+C	argyuile.cyberpunk2020.roles	Cyberpunk 2020 Traits and Backstories
+C	Van.Beasts	Dark Ages : Beasts and Monsters
+C	det.avaloi	Det's Xenotypes - Avaloi
+C	det.boglegs	Det's Xenotypes - Boglegs
+C	det.brawnum	Det's Xenotypes - Brawnum
+C	det.buzzers	Det's Xenotypes - Buzzers
+C	det.halffoot	Det's Xenotypes - Half-foot
+C	det.keshig	Det's Xenotypes - Keshig
+C	det.stoneborn	Det's Xenotypes - Stoneborn
+C	det.venators	Det's Xenotypes - Venators
+C	local.moredoorvariants	[DG]More Door Variants
+C	Dubwise.DubsBadHygiene	Dubs Bad Hygiene
+C	EBSG.Framework	EBSG Framework
+C	Aelanna.EccentricTech.Core	Eccentric Tech - Core
+C	victor.eerilike	Eeri Alien Race
+C	rabiosus.emergencyforcefield	Emergency Force Field
+C	Aoba.Exosuit.Framework	Exosuit Framework
+C	vat.epoeforked	Expanded Prosthetics and Organ Engineering - Forked
+C	ICC.FOV.ORBITER	Faction - Orbiters
+C	V.Fairy	Fairy Xenotype
+C	ferny.featuresgapfix	Features Gap Fix
+C	lordfelix.FieldTents	Field Tents
+C	AOBA.Framework	Fortified Features Framework
+C	Sov.Tenmo	Geist Xenotype
+C	eclair155.genedatacenter	Gene Data Center
+C	m00nl1ght.GeologicalLandforms	Geological Landforms
+C	Harkon.HALO.UNSCFaction	HALO - UNSC Faction [Continued] + All Patches
+C	brrainz.harmony	Harmony
+C	shunter.hemophagewarcasket	Hemophage Warcasket
+C	ElSov.Highborn	Highborn Xenotype
+C	Orion.Hospitality	Hospitality (Continued)
+C	gatoviejo.hospitality.invitetostay	Hospitality - Invite to Stay
+C	Adamas.HospitalityCasino	Hospitality: Casino
+C	Adamas.HospitalitySpa	Hospitality: Spa
+C	Adamas.Storefront	Hospitality: Storefront
+C	Adamas.VendingMachines	Hospitality: Vending machines
+C	erdelf.HumanoidAlienRaces	Humanoid Alien Races
+C	detvisor.impactweaponryreloaded	Impact Weaponry - Reloaded
+C	luke.implantsalvage	Implant Salvage
+C	lts.I	Integrated Implants
+C	asunib.CBIICompat	Integrated Implants - Crypto Bionics Modular Compatibility
+C	asunib.EPOEIICompat	Integrated Implants - EPOE Modular Compatibility
+C	Jaxe.Bubbles	Interaction Bubbles
+C	saltgin.interactionbubbles.optimized	Interaction Bubbles Performance Patch
+C	Sovereign.ChipChipChip	Kabouter Xenotype
+C	Sovereign.Kork	Korg Xenotype
+C	Kaetie.DropPodRetexture	[KT] Drop Pod Retexture
+C	DerekBickley.LTOColonyGroupsFinal	[LTO] Colony Groups
+C	m00nl1ght.MapPreview	Map Preview
+C	OELS.MapVehicles	Map Vehicles
+C	xyzf.mechanoidmechanitor	[MAP]机械族机械师 Mechanoid Mechanitor (1.7)
+C	WindwardSnow.MechanitorWeapons	Mechanitor's Weapons
+C	am.mechanoidhivestyle	Mechanoid Hive Style
+C	am.mechanoidrepurposing	Mechanoid Repurposing
+C	GoGaTio.MechanoidUpgrades	Mechanoid Upgrades
+C	GoGaTio.MechanoidUpgrades.Anomaly	Mechanoid Upgrades - Anomaly
+C	GoGaTio.MechanoidUpgrades.Archotech	Mechanoid Upgrades - Archotech
+C	hyaukyuu.mechlinkreinforcement	Mechlink Reinforcement
+C	shunter.medicwarcasket	Medic Warcasket
+C	Seti.Medieval.Implants	Medieval Adventures: Implants
+C	DankPyon.Medieval.Overhaul	Medieval Overhaul
+C	Ancot.MiliraRace	Milira Race
+C	Ancot.MilianModification	Milira Tech: Milian Modification
+C	rabiosus.minesight	Mine Sight
+C	LegendaryMinuteman.MAI	More Archotech Implants
+C	zal.moremechanoids	More Mechanoids (Continued)
+C	pumpkin.morephytokinxenotypes	More Phytokin Xenotypes
+C	zylle.MoreVanillaBiomes	More Vanilla Biomes
+C	Sov.Nephilim	Nephilim Xenotype Reborn
+C	ObsidiaExpansion.Core	Obsidia Expansion
+C	ObsidiaExpansion.Xenos.Arachnas	Obsidia Expansion - Arachnas Xenotype
+C	ObsidiaExpansion.Xenos.Axotl	Obsidia Expansion - Axotl Xenotype
+C	ObsidiaExpansion.Xenos.Ceratons	Obsidia Expansion - Ceratons Xenotype
+C	ObsidiaExpansion.Modular.Genes	Obsidia Expansion - Gene Archive
+C	ObsidiaExpansion.Xenos.Liches	Obsidia Expansion - Liches Xenotype
+C	ObsidiaExpansion.Xenos.Mothoids	Obsidia Expansion - Mothoids Xenotype
+C	ObsidiaExpansion.Xenos.Nanomorph	Obsidia Expansion - Nanomorph Xenotype
+C	ObsidiaExpansion.Xenos.Slimes	Obsidia Expansion - Slimes Xenotype
+C	ObsidiaExpansion.Xenos.Tortle	Obsidia Expansion - Tortle Xenotype
+C	ObsidiaExpansion.HQ	Obsidia Expansion [HQ]
+C	det.odysseyadditions	Odyssey Additions
+C	Neronix17.OuterRim.Core	Outer Rim - Core
+C	Neronix17.OuterRim.GalacticEmpire	Outer Rim - Galactic Empire
+C	Neronix17.OuterRim.RebelAlliance	Outer Rim - Rebel Alliance
+C	shunter.overlordwarcasket	Overlord Warcasket
+C	pesky.bulwark	Pesky's Bulwark Xenotype
+C	pesky.petrikin	Pesky's Petrikin Xenotype
+C	det.phaseweaponry	Phase Weaponry
+C	Memegoddess.PickUpAndHaul	Pick Up And Haul - Continued
+C	obobqui.psionxenotype	Psion Xenotype
+C	cedaro.PsychicImplant	Psychic ♛ Implants
+C	qsx.hivequeen	[qsx] Insectoids: Lore Realized
+C	ReBuild.COTR.DoorsAndCorners	ReBuild: Doors and Corners
+C	ReGrowth.BOTR.Core	ReGrowth 2
+C	ReGrowth.BOTR.BoilingForest	ReGrowth: Boiling
+C	mbesh.ReplaceStuff	Replace Stuff
+C	Memegoddess.ReplaceStuff	Replace Stuff - Continued
+C	ferny.ReplaceLib	ReplaceLib
+C	ReSplice.XOTR.Charmweavers	ReSplice: Charmweavers
+C	ReSplice.XOTR.Core	ReSplice: Core
+C	rimsenal.EVP	Rimsenal - Augmented Vanilla Pack
+C	rimsenal.security	Rimsenal - Security Pack
+C	Rimsenal.Spacer	Rimsenal Faction Pack - Spacer
+C	Rimsenal.Askbarn	Rimsenal Xenotype Pack - Askbarn
+C	Rimsenal.Dioktri	Rimsenal Xenotype Pack - Dioktri
+C	Rimsenal.Harana	Rimsenal Xenotype Pack - Harana
+C	Rimsenal.Zohar	Rimsenal Xenotype Pack - Zohar
+C	HaiLuan.SPARTANII	RIMSPARTAN-II Augmentation Procedures(边缘斯巴达二期强化手术)
+C	V.Rooboid.Faun	Roo's Faun Xenotype
+C	tug.Minotaur	Roo's Minotaur Xenotype
+C	tug.Satyr	Roo's Satyr Xenotype
+C	MemeGoddess.RunAndGun	RunAndGun - Continued
+C	JGH.ArchotechBrain	[sbz] Archotech Brain
+C	sbz.MechanoidBench	[sbz] Mechanoid Bench
+C	sbz.NeatStorage	[sbz] Neat Storage
+C	Sovereign.SeraphimReborn	Seraphim Xenotype Reborn
+C	shunter.shipcrackerwarcasket	Shipcracker Warcasket
+C	dhultgren.smarterconstruction	Smarter Construction
+C	Manu30.SWRetheme.VFEDeserters.Continued	Star Wars Retheme: Vanilla Factions Expanded - Deserters
+C	Manu30.SWRetheme.VFEEmpire.Continued	Star Wars Retheme: Vanilla Factions Expanded - Empire
+C	Sovereign.bnuy	Starlet Xenotype
+C	Wailor.StoragePriorities	Storage Priorities
+C	syrchalis.processor.framework	[SYR] Processor Framework - Legacy Edition
+C	neronix17.toolbox	Tabula Rasa
+C	hyaukyuu.techapparel	Techwear
+C	Aoba.DeadManSwitch.Core	The Dead Man's Switch
+C	2jw2.DeadManSwitch.ADR2	The Dead Man's Switch - Advanced Rifles 2
+C	Aoba.DeadManSwitch.AncientCorps	The Dead Man's Switch - AncientCorps
+C	Srxf.DeadManSwitch.Legion	The Dead Man's Switch - Legion
+C	PolandBall.DeadManSwitch.MCMPAC	The Dead Man's Switch - Medium Caliber Multi-Purpose AutoCannon Program
+C	Aoba.DeadManSwitch.MobileDragoon	The Dead Man's Switch - MobileDragoon
+C	Aoba.DeadManSwitch.Motorized	The Dead Man's Switch - Motorized
+C	ZIRI.DeadManSwitch.PowerArmorExpanded	The Dead Man's Switch - Power Armor Expanded
+C	GoGaTio.DeadManSwitch.RenegadeClan	The Dead Man's Switch - Renegade Clan
+C	Aoba.DeadManSwitch.Synthetic	The Dead Man's Switch - Synthetic
+C	local.dms.syntheticpersonality	The Dead Man's Switch - Synthetic Become Human
+C	Cephalopod.DeadManSwitch.Synthriada	The Dead Man's Switch - Synthriada
+C	DMS.AssistanceCombatMechII	The Dead Man's Switch-Assistance Combat Mech II
+C	DMS.AutoCannonSeriesII	The Dead Man's Switch-AutoCannon Series II
+C	Drew.Thrumborn	Thrumborn
+C	shunter.toxinwarcasket	Toxin Warcasket
+C	shunter.uniquemeleeweapons	Unique Melee Weapons
+C	shunter.uniqueweaponsunbound	Unique Weapons Unbound
+C	Kilo.VacSlipsuit	VacSlipsuit
+C	vanxenotype.Ogrok	Van's Ogrok Xenotype
+C	VanillaExpanded.VanillaAnimalsExpanded	Vanilla Animals Expanded
+C	VanillaExpanded.VAEEndAndExt	Vanilla Animals Expanded — Endangered
+C	VanillaExpanded.VAERoy	Vanilla Animals Expanded — Royal Animals
+C	VanillaExpanded.VAEWaste	Vanilla Animals Expanded — Waste Animals
+C	VanillaExpanded.VAnomalyEInsanity	Vanilla Anomaly Expanded - Insanity
+C	VanillaExpanded.VAPPE	Vanilla Apparel Expanded
+C	VanillaExpanded.VAEAccessories	Vanilla Apparel Expanded — Accessories
+C	VanillaExpanded.VARME	Vanilla Armour Expanded
+C	det.vanillaarsenal	Vanilla Arsenal
+C	VanillaExpanded.VBrewE	Vanilla Brewing Expanded
+C	VanillaExpanded.VBrewECandT	Vanilla Brewing Expanded - Coffees and Teas
+C	VanillaExpanded.VChemfuelE	Vanilla Chemfuel Expanded
+C	VanillaExpanded.VCookE	Vanilla Cooking Expanded
+C	VanillaExpanded.VCookEHaute	Vanilla Cooking Expanded - Haute
+C	VanillaExpanded.VCookEStews	Vanilla Cooking Expanded - Stews
+C	VanillaExpanded.VCookESushi	Vanilla Cooking Expanded - Sushi
+C	OskarPotocki.VanillaFactionsExpanded.Core	Vanilla Expanded Framework
+C	OskarPotocki.VFE.Deserters	Vanilla Factions Expanded - Deserters
+C	OskarPotocki.VFE.Empire	Vanilla Factions Expanded - Empire
+C	OskarPotocki.VFE.Pirates	Vanilla Factions Expanded - Pirates
+C	VanillaExpanded.VCEF	Vanilla Fishing Expanded
+C	VanillaExpanded.VCEFAddon	Vanilla Fishing Expanded - Fishing Treasures AddOn
+C	VanillaExpanded.VanillaFoodVarietyExpanded	Vanilla Food Variety Expanded
+C	VanillaExpanded.VFECore	Vanilla Furniture Expanded
+C	VanillaExpanded.VFEArchitect	Vanilla Furniture Expanded - Architect
+C	VanillaExpanded.VFEArt	Vanilla Furniture Expanded - Art
+C	VanillaExpanded.VFEFactory	Vanilla Furniture Expanded - Factory
+C	VanillaExpanded.VFEFarming	Vanilla Furniture Expanded - Farming
+C	VanillaExpanded.VFEMedical	Vanilla Furniture Expanded - Medical Module
+C	VanillaExpanded.VFEPower	Vanilla Furniture Expanded - Power
+C	VanillaExpanded.VFEProduction	Vanilla Furniture Expanded - Production
+C	VanillaExpanded.VFEPropsandDecor	Vanilla Furniture Expanded - Props and Decor
+C	VanillaExpanded.VFESecurity	Vanilla Furniture Expanded - Security
+C	VanillaExpanded.VFESpacer	Vanilla Furniture Expanded - Spacer Module
+C	VanillaExpanded.VGeneticsE	Vanilla Genetics Expanded
+C	vanillaexpanded.gravship	Vanilla Gravship Expanded - Chapter 1
+C	vanillaexpanded.gravship2	Vanilla Gravship Expanded - Chapter 2
+C	VanillaExpanded.HelixienGas	Vanilla Helixien Gas Expanded
+C	VanillaExpanded.VIEAT	Vanilla Ideology Expanded - Anima Theme
+C	VanillaExpanded.Ideo.Dryads	Vanilla Ideology Expanded - Dryads
+C	VanillaExpanded.VIEHAR	Vanilla Ideology Expanded - Hats and Rags
+C	VanillaExpanded.Ideo.IconsandSymbols	Vanilla Ideology Expanded - Icons and Symbols
+C	VanillaExpanded.VMemesE	Vanilla Ideology Expanded - Memes and Structures
+C	VanillaExpanded.Ideo.RelicsAndArtifacts	Vanilla Ideology Expanded - Relics and Artifacts
+C	VanillaExpanded.Ideo.SophianStyle	Vanilla Ideology Expanded - Sophian Style
+C	VanillaExpanded.VIESAS	Vanilla Ideology Expanded - Splits and Schisms
+C	VanillaExpanded.VExplorationE	Vanilla Landmarks Expanded
+C	VanillaExpanded.VNutrientE	Vanilla Nutrient Paste Expanded
+C	vanillaexpanded.outposts	Vanilla Outposts Expanded
+C	VanillaExpanded.VPersonaWeaponsE	Vanilla Persona Weapons Expanded
+C	VanillaExpanded.VPlantsE	Vanilla Plants Expanded
+C	VanillaExpanded.VPEFlowers	Vanilla Plants Expanded - Flowers
+C	VanillaExpanded.VPlantsEMore	Vanilla Plants Expanded - More Plants
+C	VanillaExpanded.VPlantsEMushrooms	Vanilla Plants Expanded - Mushrooms
+C	VanillaExpanded.VPlantsESucculents	Vanilla Plants Expanded - Succulents
+C	VanillaExpanded.VPsycastsE	Vanilla Psycasts Expanded
+C	VanillaExpanded.VPE.Hemosage	Vanilla Psycasts Expanded - Hemosage
+C	VanillaExpanded.VPE.Puppeteer	Vanilla Psycasts Expanded - Puppeteer
+C	Chairheir.VPERunesmith	Vanilla Psycasts Expanded - Runesmith
+C	vanillaquestsexpanded.ancients	Vanilla Quests Expanded - Ancients
+C	vanillaquestsexpanded.cryptoforge	Vanilla Quests Expanded - Cryptoforge
+C	vanillaquestsexpanded.deadlife	Vanilla Quests Expanded - Deadlife
+C	vanillaquestsexpanded.dronefactory	Vanilla Quests Expanded - Drone Factory
+C	vanillaquestsexpanded.generator	Vanilla Quests Expanded - The Generator
+C	vanillaracesexpanded.archon	Vanilla Races Expanded - Archon
+C	vanillaracesexpanded.customicons	Vanilla Races Expanded - Custom Icons
+C	vanillaracesexpanded.genie	Vanilla Races Expanded - Genie
+C	vanillaracesexpanded.highmate	Vanilla Races Expanded - Highmate
+C	vanillaracesexpanded.hussar	Vanilla Races Expanded - Hussar
+C	vanillaracesexpanded.insector	Vanilla Races Expanded - Insector
+C	vanillaracesexpanded.lycanthrope	Vanilla Races Expanded - Lycanthrope
+C	vanillaracesexpanded.phytokin	Vanilla Races Expanded - Phytokin
+C	vanillaracesexpanded.pigskin	Vanilla Races Expanded - Pigskin
+C	vanillaracesexpanded.sanguophage	Vanilla Races Expanded - Sanguophage
+C	vanillaracesexpanded.saurid	Vanilla Races Expanded - Saurid
+C	vanillaracesexpanded.starjack	Vanilla Races Expanded - Starjack
+C	vanillaracesexpanded.waster	Vanilla Races Expanded - Waster
+C	vanillaexpanded.ranching	Vanilla Ranching Expanded
+C	VanillaExpanded.Recycling	Vanilla Recycling Expanded
+C	vanillaexpanded.skills	Vanilla Skills Expanded
+C	VanillaExpanded.VanillaSocialInteractionsExpanded	Vanilla Social Interactions Expanded
+C	zal.vseigorinvader	Vanilla Storytellers Expanded - Igor Invader (Continued)
+C	VanillaExpanded.VanillaTraitsExpanded	Vanilla Traits Expanded
+C	OskarPotocki.VanillaVehiclesExpanded	Vanilla Vehicles Expanded
+C	OskarPotocki.VanillaVehiclesExpandedTier3	Vanilla Vehicles Expanded - Tier 3
+C	OskarPotocki.VanillaVehiclesExpandedUpgrades	Vanilla Vehicles Expanded - Upgrades
+C	VanillaExpanded.VWE	Vanilla Weapons Expanded
+C	VanillaExpanded.VWEBF	Vanilla Weapons Expanded - Bioferrite
+C	VanillaExpanded.VWEC	Vanilla Weapons Expanded - Coilguns
+C	VanillaExpanded.VWEFT	Vanilla Weapons Expanded - Frontier
+C	VanillaExpanded.VWEG	Vanilla Weapons Expanded - Grenades
+C	VanillaExpanded.VWEHW	Vanilla Weapons Expanded - Heavy Weapons
+C	VanillaExpanded.VWEL	Vanilla Weapons Expanded - Laser
+C	VanillaExpanded.VWEMS	Vanilla Weapons Expanded - Makeshift
+C	VanillaExpanded.VWENL	Vanilla Weapons Expanded - Non-Lethal
+C	VanillaExpanded.VWEQ	Vanilla Weapons Expanded - Quickdraw
+C	VanillaExpanded.VWETB	Vanilla Weapons Expanded - Tribal
+C	hlx.VanometricGenerator	Vanometric Generator
+C	SmashPhil.VehicleFramework	Vehicle Framework
+C	OELS.VehicleMapFramework	Vehicle Map Framework
+C	CH4AcKO3.VehiclePhysics	Vehicle Physics
+C	gabrieel1482.raidvehicleframework	VehicleRaid Framework
+C	TheVerse.BigSmall.Pack	Verse Xenotypes - Core Worlders
+C	Farxmai2.VanillaDeconstructableVehicles	VVE - Deconstructable Vehicles Junk
+C	Kentrh.CyberneticaCohort	Wilhelm's Cybernetica Cohort
+C	psfdek.wootechmonowhip	WooTech Industries
+C	Kalaunu.WorldFeatureHighlighter	World Feature Highlighter
+C	wvc.sergkart.races.biotech	WVC - Xenotypes and Genes
+C	Anmon.Race.Arcns	Xenotype: Arcn
+C	NightKosh.ZeroCostImplants	ZeroCostImplants
+T	adaptive.storage.framework	Adaptive Storage Framework
+T	astryl.AsAboveSoBelow2	As above, So below II
+T	MrKociak.YABEMBionicModularity	Bionic modularity
+T	EchoTideFish.CryptoBionicsForked	Crypto Bionics [Forked]
+T	DwS.FunctionalAmmunition.Library	D-FunctionalAmmunition Library
+T	Aelanna.EccentricTech.FoxysArmory2	Eccentric Tech - Foxy's Armory 2.0
+T	kathanon.FollowTheVein	Follow the Vein
+T	EL.MOW	Machines of War
+T	EL.InvMech	Mechanoid Invaders
+T	Ancot.MiliraRaceGenePatch	Milira Race Gene Patch
+T	ReGrowth.BOTR.ExtinctAnimalsPack	ReGrowth: Extinct Animals
+T	MO.TechnicalMapVehicles	Technical map Vehicles
+T	WSP.deadmanswitch.upgrades	The Dead Man's Switch - Additional Upgrades
+T	domovoi.relic	The Relic - Digital Soul Chip
+T	ganjamannl.orbitaltradecolumn	Utility Columns (Continued)
+T	Kilo.VachunterPreview	Vachunter Pack

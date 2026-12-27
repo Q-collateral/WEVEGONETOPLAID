@@ -97,6 +97,7 @@ namespace GoneToPlaid
             ("Replace_Stuff.NewThing.TransferSettings::Prefix", Down, "Replace Stuff: only for a building put in the place of another"),
             ("Replace_Stuff.NewThing.TransferSettings::Postfix", Down, "Replace Stuff: the same"),
             ("VanillaFurnitureExpandedFactory.GenSpawn_Spawn_Patch::Postfix", Down, "Vanilla Furniture Expanded - Factory: only for items on a conveyor"),
+            ("VFEPirates.GenSpawn_Spawn_Patch::Prefix", Down, "Vanilla Factions Expanded - Pirates: only keeps its warcaskets from lying around"),
             ("VanillaGravshipExpanded2.GenSpawn_Spawn_Patch::Prefix", Down, "Vanilla Gravship Expanded 2: only for enemies in a vacuum"),
             ("DMSSR.Buildings.Patch_ReversalEngine_IncomingLanding::Prefix", Down, "The Dead Man's Switch - Synthriada: only for what comes from the sky"),
             ("FieldTents.TentShapeSpawnWipes::Prefix", Down, "Field Tents: only for tents"),

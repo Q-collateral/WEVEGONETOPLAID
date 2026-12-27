@@ -210,7 +210,7 @@ namespace GoneToPlaid.Benchmark
         public static void RunTimed(RuntimeTypeHandle handle)
         {
             long t = Stopwatch.GetTimestamp();
-            try { RuntimeHelpers.RunClassConstructor(handle); }
+            try { try { if (PlaidMod.Settings?.optimizationsOn == true) ModStarts.BeforeStart(Type.GetTypeFromHandle(handle)); } catch { } RuntimeHelpers.RunClassConstructor(handle); }
             finally
             {
                 double ms = (Stopwatch.GetTimestamp() - t) * 1000.0 / Stopwatch.Frequency;
@@ -229,7 +229,7 @@ namespace GoneToPlaid.Benchmark
             try { Optimizations.CheckCompat("at the main menu"); } catch { }
             try { Write(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Startup report: " + e); }
             try { h?.UnpatchAll(HarmonyId); } catch { }
-            StartAhead.End(); WarmCode.AtMenu(); try { Night.AtMenu(Now()); } catch { }
+            StartAhead.End(); ModStarts.End(); WarmCode.AtMenu(); try { Night.AtMenu(Now()); } catch { } KnownMods.AtMenu();
         }
         public static void Append(string line) { try { File.AppendAllText(ReportPath, line + "\n"); } catch { } }
 
@@ -300,7 +300,7 @@ namespace GoneToPlaid.Benchmark
             sb.AppendLine("  Garbage collector while loading: " + gcNote);
             sb.AppendLine($"  Garbage collector from the mod's start to the menu: {GC.CollectionCount(0) - g0} collections ({GC.CollectionCount(1) - g1} gen 1, {GC.CollectionCount(2) - g2} full), paused {(GC.GetTotalPauseDuration() - pause0).TotalMilliseconds:0} ms, allocated {(GC.GetTotalAllocatedBytes() - alloc0) >> 20:N0} MB, heap now {GC.GetGCMemoryInfo().HeapSizeBytes >> 20:N0} MB");
             var took = Optimizations.took; if (took.Count > 0) sb.AppendLine($"  This mod's patches: {took.Sum(x => x.ms):0} ms in {took.Count} groups; longest: " + string.Join(", ", took.OrderByDescending(x => x.ms).Take(8).Select(x => $"{x.name} {x.ms:0}")));
-            foreach (var x in new[] { SoundsAhead.Report(), FilesAhead.Report(), WarmCode.Report() }) if (x != "") sb.AppendLine("  " + char.ToUpper(x[0]) + x.Substring(1));
+            foreach (var x in new[] { SoundsAhead.Report(), FilesAhead.Report(), ModStarts.Report(), WarmCode.Report() }) if (x != "") sb.AppendLine("  " + char.ToUpper(x[0]) + x.Substring(1));
             sb.AppendLine($"  Code made while it was needed: main thread {WarmCode.MineMs:0} ms; all threads, improved versions included, {WarmCode.AllMs:0} ms for {WarmCode.AllMethods:N0} methods");
             if (notFound.Count > 0) sb.AppendLine("  Not timed (not found in this game version): " + string.Join(", ", notFound));
             if (recording.Length > 0) sb.AppendLine("  Recording: " + recording);

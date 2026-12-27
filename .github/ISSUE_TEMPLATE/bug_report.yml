@@ -41,7 +41,7 @@ body:
     attributes:
       label: Version of the mod
       description: You find it in the game's mod list.
-      placeholder: "0.9.4"
+      placeholder: "0.9.4.2"
     validations:
       required: true
   - type: input
