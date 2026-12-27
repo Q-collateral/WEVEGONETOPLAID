@@ -1,8 +1,10 @@
-# WE'VE GONE TO PLAID!!!
+# WE'VE GONE TO PLAID!!! (BETA)
+
+![WE'VE GONE TO PLAID!!! Beta. Faster RimWorld 1.7: map making, loading and play](About/Preview.png)
 
 **A performance mod for RimWorld 1.7.** It speeds up making maps, loading and saving, and playing large colonies. Fights, raids, mood, work and weather follow the same rules as before. The mod gets to the answers with less work.
 
-> **Status: beta, version 0.9.4.** Back up your saves before you try it. Making people and maps beside other mods is new in this version and has had the least testing.
+> **This mod is a beta (version 0.9.4).** It is still being tested and can have bugs. Back up your saves before you try it. Making people and maps beside other mods is new in this version and has had the least testing.
 
 > **AI generated, human directed.** The code, text and pictures were made with AI (Claude). A human decided what to build and tested it in the game.
 
