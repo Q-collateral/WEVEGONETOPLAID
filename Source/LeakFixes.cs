@@ -155,17 +155,17 @@ namespace GoneToPlaid
 
         // a game has ended: let go of everything of it the game's statics still hold
         // and once more when the main menu has been there for a moment: the last pictures of the old game (portraits, lists under the mouse) are taken after it ended
-        static int again; internal static void AtMenu() { if (again > 0 && Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting && --again == 0 && !keep) try { ForgetGame(); ForgetOldGames.ForgetAll(); } catch { } }
+        static int again; internal static void AtMenu() { if (again > 0 && Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.AnyEventNowOrWaiting && --again == 0 && !keep) { try { ForgetGame(); ForgetOldGames.ForgetAll(); } catch { } OldMaps.GiveBack(); } }
         public static void ForgetGame()
-        { MapPieces.Forget(); FarSounds.Forget(); BodiesCarried.Forget(); WhoRemembers.Forget(); LeaveInTurns.Forget(); PeopleKnown.Forget(); ReuseKnown.Forget(); PawnsListed.Forget();
-            PeopleList.Forget(); MapChanges.Forget(); OpenRoofNumbers.Forget(); FireMarks.Forget(); RegionItems.Forget(); StyleTiles.Forget(); RestingParts.Forget(); PawnTick.Forget(); Ahead.Forget(); Pockets.Forget(); SaveThings.Forget(); LessRubbish.Forget(); RegionDanger.Forget(); CarriedThings.Forget(); FleeFrom.End(); Wealth.Forget(); PlayWindow.End(); IngredientKinds.Forget(); DoorGraph.Forget(); StorageBits.Forget(); KeptLookups.Forget(); Mine(); LoaderRoom();
+        { EmptyTiles.Forget(); TileNumbers.Forget(); try { Floors.Forget(); PathMemory.LetGo(); } catch { } MapPieces.Forget(); FarSounds.Forget(); BodiesCarried.Forget(); WhoRemembers.Forget(); LeaveInTurns.Forget(); PeopleKnown.Forget(); ReuseKnown.Forget(); PawnsListed.Forget();
+            PeopleList.Forget(); MapChanges.Forget(); OpenRoofNumbers.Forget(); FireMarks.Forget(); RegionItems.Forget(); StyleTiles.Forget(); RestingParts.Forget(); PawnTick.Forget(); Ahead.Forget(); IdleTurns.Forget(); Pockets.Forget(); SaveThings.Forget(); LessRubbish.Forget(); RegionDanger.Forget(); CarriedThings.Forget(); FleeFrom.End(); Wealth.Forget(); PlayWindow.End(); IngredientKinds.Forget(); DoorGraph.Forget(); StorageBits.Forget(); KeptLookups.Forget(); Mine(); LoaderRoom();
             Resolve();
             games++;
             foreach (var f in fields) { try { Empty(f.GetValue(null)); } catch { } }
             try { findClear?.Invoke(null, null); } catch { }                       // the cached Anomaly component
             try
             {
-                foreach (var d in DefDatabase<StatDef>.AllDefsListForReading) { var w = statWorkerOf(d); if (w != null) w.TryClearCache(); }
+                StatCacheFixes.EmptyBig("a game ended"); foreach (var d in DefDatabase<StatDef>.AllDefsListForReading) { var w = statWorkerOf(d); if (w != null) w.TryClearCache(); }
             }
             catch { }
             try
@@ -225,7 +225,7 @@ namespace GoneToPlaid
         static void Mine()
         {
             if (ownFields == null) { ownFields = new List<FieldInfo>(); foreach (var (t, n) in own) { var f = t.GetField(n, SF); if (f == null) ownMissing += (ownMissing == "" ? "" : ", ") + t.Name + "." + n; else ownFields.Add(f); } }
-            PlantsFast.Stop(""); TileOrder.Forget(); GroupPlaces.Used.Forget(); PatchesForget.Now(); LightsFast.Forget(); RiverDepths.Forget(); FireMarks.Empty();
+            PlantsFast.Stop(""); TileOrder.Forget(); GroupPlaces.Used.Forget(); GroupsFast.Forget(); PatchesForget.Now(); LightsFast.Forget(); RiverDepths.Forget(); FireMarks.Empty();
             foreach (var f in ownFields) try { var v = f.GetValue(null); if (v == null) continue; if (v is BeautyTiles.Memo m) { Array.Clear(m.regs); Array.Clear(m.room); m.n = 0; m.rooms = -1; m.when = 0; m.since = -1; } else if (v is Array a) Array.Clear(a); else if (v is IList || Collection(v.GetType())) Empty(v); else if (!f.IsInitOnly) f.SetValue(null, null); } catch (Exception e) { ownMissing = f.DeclaringType.Name + "." + f.Name + ": " + e.Message; }
         }
         static readonly FieldInfo worldLayer = AccessTools.Field(typeof(GenWorld), "cachedLayer");
@@ -274,12 +274,22 @@ namespace GoneToPlaid
             try { if (meditation?.GetValue(null) is IDictionary d && d.Contains(p)) { d.Remove(p); pawnsDropped++; } } catch { }
         }
 
+        // Leaving a colony for the main menu ends its maps, so that they give back what they have outside of the .NET memory (path finding, light, snow, the pictures of the ground). "Save and quit to main menu", the only way with one save per
+        // colony (permadeath), leaves that out: the game forgets the maps without ending them, and that memory is gone for as long as the game runs (3.7 GB each time with 1300 x 20,832 tiles, 29 December). They are ended first now, the way the game does it elsewhere.
+        public static int endedLate; static void EndOldMaps()
+        {
+            var g = Current.Game; if (g == null || g.Maps == null) return; bool open = false; foreach (var m in g.Maps) if (m != null && !m.Disposed) open = true; if (!open) return;
+            var t = System.Diagnostics.Stopwatch.StartNew(); Exception wrong = null; foreach (var m in g.Maps) try { m?.Dispose(); } catch (Exception e) { wrong = e; }
+            try { g.Dispose(); } catch (Exception e) { wrong = e; } endedLate++; if (wrong != null) Log.Warning("[Gone to Plaid] Ending the maps of the colony that was left, one part of it: " + wrong);
+            Log.Message($"[Gone to Plaid] The maps of the colony that was left were ended, which the game leaves out with one save per colony ({t.Elapsed.TotalSeconds:0.0} s).");
+        }
+
         [HarmonyPatch(typeof(MemoryUtility), nameof(MemoryUtility.ClearAllMapsAndWorld))]
         static class Patch_GameEnds
         {
             static bool Prepare() => PlaidMod.Settings.speedForgetGames;
-            static void Prefix() => OldGames.Note();
-            static void Postfix() { if (!keep) { ForgetGame(); again = 180; } }
+            static void Prefix() { EndOldMaps(); OldGames.Note(); if (!keep) OldMaps.Note(); }
+            static void Postfix() { if (!keep) { OldMaps.Empty(); ForgetGame(); again = 180; } }
         }
 
         [HarmonyPatch(typeof(MapDeiniter), nameof(MapDeiniter.Deinit))]
@@ -296,8 +306,16 @@ namespace GoneToPlaid
             static void Postfix(Pawn __instance) { if (!keep) ForgetPawn(__instance); }
         }
 
+        [HarmonyPatch]
+        static class Patch_NextGame
+        {
+            static bool Prepare() => PlaidMod.Settings.speedForgetGames;
+            static IEnumerable<MethodBase> TargetMethods() { yield return AccessTools.Method(typeof(Game), nameof(Game.LoadGame)); yield return AccessTools.Method(typeof(Game), nameof(Game.InitNewGame)); }
+            [HarmonyPriority(Priority.First)] static void Prefix() { if (!keep) OldMaps.GiveBack(); }
+        }
+
         // for the memory benchmark: behave like the game (keep what its statics hold) while this is set
         public static bool keep;
-        public static string Describe() => fields == null ? "" : (ownMissing == "" ? "" : "PROBLEM: not let go of: " + ownMissing + "; ") + $"game statics emptied at game end: {games} games, {fieldsKnown} known + {fieldsSwept} scratch fields, {entries:N0} entries let go, {questFields} quest-node fields; maps dropped from caches {mapsDropped}, discarded pawns dropped {pawnsDropped}; other static collections still holding a game's objects after the last game ended: {stillHeld}";
+        public static string Describe() => fields == null ? "" : (ownMissing == "" ? "" : "PROBLEM: not let go of: " + ownMissing + "; ") + $"game statics emptied at game end: {games} games, {fieldsKnown} known + {fieldsSwept} scratch fields, {entries:N0} entries let go, {questFields} quest-node fields; {OldMaps.Report()}maps dropped from caches {mapsDropped}, discarded pawns dropped {pawnsDropped}; other static collections still holding a game's objects after the last game ended: {stillHeld}";
     }
 }

@@ -5,6 +5,7 @@
 //  3. Pick Up And Haul: its own search for a storage tile went through every tile of storage that is known to be full. Now that is passed over, as in the game's search (StorageRoom).
 //  4. Mechanoid Repurposing: goes through all implants of a mech for shields, looks and captives, many times a tick. Now it is remembered whether there is anything to find.
 //  5. Big and Small - Framework: collected all active genes of a person again for every body part whose picture is worked out. Now once per person.
+//  6. Vehicle Map Framework: for each "is this still free?" it copied the map's whole list of reservations and went through the copy. Now only those of the thing asked about (ReservationIndex): with 150 people 12% of a tick.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -32,6 +33,7 @@ namespace GoneToPlaid
             Part("Pick Up And Haul, full storage", "PickUpAndHaul.WorkGiver_HaulToInventory", Storage);
             Part("Mechanoid Repurposing, implants", "MechanoidRepurposing.ShieldBoostUtility", Mechs);
             Part("Big and Small, genes of a drawn person", "BigAndSmall.GeneHelpers", Genes);
+            Part("Vehicle Map Framework, who has reserved it", "VehicleMapFramework.ReservationAcrossMapsUtility", Reserved);
             VehicleRoom.Off = false; VehicleRoom.Install();
         }
         public static void Uninstall() { if (!on) return; on = false; VehicleRoom.Off = true; try { h.UnpatchAll(Id); } catch (Exception e) { Log.Warning("[Gone to Plaid] Taking out the parts for other mods: " + e.Message); } Forget(); }
@@ -74,6 +76,30 @@ namespace GoneToPlaid
 
         // ---- 3. Pick Up And Haul
         static readonly List<IntVec3> none = new List<IntVec3>(); static int swapped;
+        // both of its checks copy the list of one or two maps and then only look at entries whose target is the one asked about; the groups hold exactly those, in the order of the list
+        static void Reserved()
+        {
+            var t = T("VehicleMapFramework.ReservationAcrossMapsUtility"); var list = AccessTools.DeclaredField(t, "tmpReservations"); if (list?.FieldType != typeof(List<Verse.AI.ReservationManager.Reservation>)) throw new Exception("its list isn't there"); int n = 0;
+            foreach (var m in AccessTools.GetDeclaredMethods(t)) if (m.Name is "CanReserve" or "CanReserveStack")
+            {
+                var a = m.GetParameters(); if (!m.IsStatic || a.Length < 2 || a[1].ParameterType != typeof(LocalTargetInfo)) throw new Exception(m.Name + " takes other things than expected"); if (!OnlyThisTarget(PatchProcessor.GetOriginalInstructions(m), list)) throw new Exception(m.Name + " looks at its list in another way than expected");
+                swapped = 0; h.Patch(m, transpiler: H(nameof(SwapReserved))); if (swapped != 2) { h.Unpatch(m, HarmonyPatchType.All, Id); throw new Exception(m.Name + " looks different than expected (" + swapped + ")"); } n++;
+            }
+            if (n != 2) throw new Exception("found " + n + " of its 2 checks");
+        }
+        static readonly MethodInfo allReservations = AccessTools.PropertyGetter(typeof(Verse.AI.ReservationManager), "ReservationsReadOnly");
+        // every entry that is taken from the list is first compared with the target asked about, and that target isn't changed on the way
+        static bool OnlyThisTarget(List<CodeInstruction> l, FieldInfo list)
+        {
+            var target = AccessTools.PropertyGetter(typeof(Verse.AI.ReservationManager.Reservation), "Target"); var taken = l.Where(c => c.operand is MethodInfo q && q.DeclaringType != null && (q.Name == "get_Current" && q.ReturnType == typeof(Verse.AI.ReservationManager.Reservation) || q.Name == "get_Item" && q.DeclaringType == typeof(List<Verse.AI.ReservationManager.Reservation>))).Count(); int seen = 0;
+            if (l.Any(c => (c.opcode == OpCodes.Starg || c.opcode == OpCodes.Starg_S) && (c.operand is int i && i == 1 || c.operand is byte b && b == 1 || c.operand is short w && w == 1 || c.operand is ParameterInfo p && p.Position == 1))) return false;
+            for (int i = 0; i + 3 < l.Count; i++) if (l[i].Calls(target)) { if (l[i + 1].opcode != OpCodes.Ldarg_1 || !(l[i + 2].operand is MethodInfo q) || q.DeclaringType != typeof(LocalTargetInfo)) return false; bool eq = q.Name == "op_Equality" && (l[i + 3].opcode == OpCodes.Brfalse || l[i + 3].opcode == OpCodes.Brfalse_S), ne = q.Name == "op_Inequality" && (l[i + 3].opcode == OpCodes.Brtrue || l[i + 3].opcode == OpCodes.Brtrue_S); if (!eq && !ne) return false; seen++; }
+            return seen > 0 && seen == taken && l.Count(c => c.Calls(allReservations)) == 2;
+        }
+        static IEnumerable<CodeInstruction> SwapReserved(IEnumerable<CodeInstruction> code)
+        {
+            foreach (var c in code) { if (!c.Calls(allReservations)) { yield return c; continue; } var load = new CodeInstruction(OpCodes.Ldarg_1); load.labels.AddRange(c.labels); load.blocks.AddRange(c.blocks); yield return load; yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ReservationIndex), nameof(ReservationIndex.ForTarget))); swapped++; }
+        }
         static void Storage()
         {
             var m = M("PickUpAndHaul.WorkGiver_HaulToInventory", "TryFindBestBetterStoreCellFor"); Returns(m, typeof(bool)); var a = m.GetParameters(); if (!m.IsStatic || a.Length != 6 || a[0].ParameterType != typeof(Thing) || a[2].ParameterType != typeof(Map)) throw new Exception("its search takes other things than expected");

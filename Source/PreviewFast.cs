@@ -25,7 +25,7 @@ namespace GoneToPlaid
                 if (a != Known[0] || b != Known[1]) { why = $"this version of Map Preview isn't known ({a:x16} {b:x16})"; return; }
                 resultOf = AccessTools.FieldRefAccess<object>(s, "_result"); trueColors = AccessTools.FieldRefAccess<bool>(s, "_useTrueTerrainColors"); pixels = AccessTools.Field(r, "Pixels"); size = AccessTools.PropertyGetter(r, "MapSize"); wide = AccessTools.PropertyGetter(r, "TextureSize"); invalidGet = AccessTools.PropertyGetter(r, "InvalidCells"); invalidSet = AccessTools.PropertySetter(r, "InvalidCells");
                 var f = AccessTools.Field(t, "DefaultColors"); plain = () => (IReadOnlyDictionary<string, Color>)f.GetValue(null); real = AccessTools.MethodDelegate<Func<IReadOnlyDictionary<string, Color>>>(AccessTools.PropertyGetter(t, "TrueColors")); Color C(string n) => (Color)AccessTools.Field(g, n).GetValue(null); missing = C("MissingTerrainColor"); stone = C("SolidStoneColor"); light = C("SolidStoneHighlightColor"); shadow = C("SolidStoneShadowColor"); cave = C("CaveColor");
-                if (pixels == null || size == null || wide == null || invalidGet == null || invalidSet == null) throw new Exception("its result looks different"); h.Patch(draw, prefix: new HarmonyMethod(typeof(PreviewFast), nameof(DrawAll))); h.Patch(edges, prefix: new HarmonyMethod(typeof(PreviewFast), nameof(EdgesAll))); inside = true;
+                if (pixels == null || size == null || wide == null || invalidGet == null || invalidSet == null) throw new Exception("its result looks different"); h.Patch(draw, prefix: new HarmonyMethod(typeof(PreviewFast), nameof(DrawAll))); h.Patch(edges, prefix: new HarmonyMethod(typeof(PreviewFast), nameof(EdgesAll))); inside = true; var whole = AccessTools.DeclaredMethod(g, "GeneratePreview"); var hand = AccessTools.DeclaredMethod(r, "CopyToTexture", new[] { typeof(Texture2D) }); if (hand != null && !Optimizations.OthersPatch(hand)) h.Patch(hand, prefix: new HarmonyMethod(typeof(PreviewFast), nameof(Hand))); if (whole != null) h.Patch(whole, prefix: new HarmonyMethod(typeof(MapTimes), nameof(MapTimes.PreviewStarts)), finalizer: new HarmonyMethod(typeof(MapTimes), nameof(MapTimes.PreviewEnds)));
             }
             catch (Exception e) { inside = false; why = (e.InnerException ?? e).Message; Log.Warning("[Gone to Plaid] Pictures of Map Preview: " + why + ". It draws them itself."); }
         }
@@ -34,10 +34,10 @@ namespace GoneToPlaid
         static bool DrawAll(object __instance, Map __0)
         {
             if (Making.OffHere || __0.Size.y != 1) return true; var sw = Stopwatch.StartNew(); var r = resultOf(__instance); var p = (Color[])pixels.GetValue(r); int row = ((IntVec2)wide.Invoke(r, null)).x, w = __0.Size.x, h = __0.Size.z; if (p == null || row < w || (long)row * h > p.Length) return true;
-            var colors = trueColors(__instance) ? real() : plain(); var ground = __0.terrainGrid; var high = MapGenerator.Elevation; var caves = MapGenerator.Caves; int bad = 0; Color none = Color.black;
-            WorkScheduler.For(h, 4, (a, b) =>
+            if (PreviewRows.Seen(w, h, out int first, out int behind)) { first = Math.Max(0, first - 1); behind = Math.Min(h, behind + 1); } var colors = trueColors(__instance) ? real() : plain(); var ground = __0.terrainGrid; var high = MapGenerator.Elevation; var caves = MapGenerator.Caves; int bad = 0; Color none = Color.black;
+            WorkScheduler.For(behind - first, 4, (a, b) =>
             {
-                TerrainDef last = null; Color c = default; bool river = false; int empty = 0; for (int z = a; z < b; z++) for (int x = 0, i = z * row; x < w; x++, i++)
+                a += first; b += first; TerrainDef last = null; Color c = default; bool river = false; int empty = 0; for (int z = a; z < b; z++) for (int x = 0, i = z * row; x < w; x++, i++)
                 {
                     var at = new IntVec3(x, 0, z); var t = ground.TerrainAt(at); if (t == null) { p[i] = none; empty++; continue; }
                     if (!ReferenceEquals(t, last)) { last = t; river = t.IsRiver; if (!colors.TryGetValue(t.defName, out c)) c = missing; }
@@ -47,11 +47,18 @@ namespace GoneToPlaid
             });
             if (bad > 0) invalidSet.Invoke(r, new object[] { (int)invalidGet.Invoke(r, null) + bad }); ms += sw.Elapsed.TotalMilliseconds; return false;
         }
+        // handing the picture to the window, on the game's own thread: of a map with floors only the rows that are shown
+        static Color32[] part; static bool Hand(object __instance, Texture2D __0)
+        {
+            if (Making.Off || __0 == null) return true; var p = (Color[])pixels.GetValue(__instance); var s = (IntVec2)size.Invoke(__instance, null); if (p == null || __0.width < s.x || p.Length != __0.width * __0.height || !PreviewRows.Seen(s.x, s.z, out int first, out int behind) || behind > __0.height) return true;
+            int row = __0.width, rows = behind - first; if (part == null || part.Length != rows * row) part = new Color32[rows * row]; var q = part; WorkScheduler.For(rows, 16, (a, b) => { for (int i = a * row, e = b * row, j = (first + a) * row; i < e; i++, j++) q[i] = p[j]; }); __0.SetPixels32(0, first, row, rows, q); return false;
+        }
         static bool EdgesAll(object __0)
         {
             if (Making.Off) return true; var sw = Stopwatch.StartNew(); var p = (Color[])pixels.GetValue(__0); var s = (IntVec2)size.Invoke(__0, null); int row = ((IntVec2)wide.Invoke(__0, null)).x, w = s.x, h = s.z; if (p == null || row < w || (long)row * h > p.Length) return true;
+            PreviewRows.Seen(w, h, out int first, out int behind); int low = Math.Max(1, first), high = Math.Min(h - 1, behind);
             // up through the rows in stripes of columns: each column in the same order as before
-            WorkScheduler.For((w + 63) / 64, 1, (a, b) => { int x0 = a * 64, x1 = Math.Min(w, b * 64); for (int z = 1; z < h - 1; z++) for (int x = x0, i = z * row + x0; x < x1; x++, i++) if (p[i] == stone) { if (!(p[i + row] == stone)) p[i] = light; else { var u = p[i - row]; if (!(u == stone || u == light || u == shadow)) p[i] = shadow; } } });
+            WorkScheduler.For((w + 63) / 64, 1, (a, b) => { int x0 = a * 64, x1 = Math.Min(w, b * 64); for (int z = low; z < high; z++) for (int x = x0, i = z * row + x0; x < x1; x++, i++) if (p[i] == stone) { if (!(p[i + row] == stone)) p[i] = light; else { var u = p[i - row]; if (!(u == stone || u == light || u == shadow)) p[i] = shadow; } } });
             pictures++; ms += sw.Elapsed.TotalMilliseconds; return false;
         }
     }

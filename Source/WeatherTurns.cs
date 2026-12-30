@@ -19,7 +19,7 @@ namespace GoneToPlaid
         static string TurnReport() => turns == 0 ? "" : $"in turn order {turns:N0} times: {turnLooks / (double)turns:N0} tiles looked at for the weather and {iceLooks / (double)turns:N0} for ice each time, {looksSaved / (double)turns:N0} passed by; ";
         static bool TurnsOn(Map m, State s)
         {
-            if (NoTurns || !MapWork.Has(MapWork.Turns) || !MapWork.Has(MapWork.Outside) || !TileOrder.On || !TileOrder.Fits(m) || m.cellsInRandomOrder.randomizedCells != null) { s.look = s.ice = s.wet = null; s.order = null; return false; }
+            if (NoTurns || !MapWork.Has(MapWork.Turns) || !MapWork.Has(MapWork.Outside) || !TileOrder.On || !TileOrder.Fits(m)) { s.look = s.ice = s.wet = null; s.order = null; return false; }
             var o = TileOrder.Of(m.cellsInRandomOrder); if (ReferenceEquals(o, s.order) && s.look != null) return true; int n = (s.cells >> 6) + 1; s.order = o; s.look = new ulong[n]; s.ice = new ulong[n]; s.wet = new ulong[n]; Array.Fill(s.look, ~0UL); s.fill = true; return true;
         }
         static void Again(State s, int x, int z) { var l = s.look; if (l == null) return; int p = s.order.Number(x, z); l[p >> 6] |= 1UL << (p & 63); }
@@ -108,6 +108,36 @@ namespace GoneToPlaid
         static bool IceNear(Map m, State s, int cx, int cz) { var g = m.terrainGrid; var ice = TerrainDefOf.ThinIce; int h = s.cells / s.width; for (int z = Math.Max(0, cz - 3); z <= cz + 3 && z < h; z++) for (int x = Math.Max(0, cx - 3); x <= cx + 3 && x < s.width; x++) if (ReferenceEquals(g.TerrainAt(z * s.width + x), ice)) return true; return false; }
     }
 
+    // Before a wild plant grows, the game looks how far away the plants are that like to stand in groups: it reads what lies on each of about 800 tiles around the place, whatever that is. That was
+    // more than half of the time of growing. The map's regions (pieces of up to 12 x 12 tiles) keep a list of their plants by kind; only the kinds that could grow here now are asked for in the regions around.
+    // The middle one of the squared distances of each kind is the same as the game's. While a map is made, PlantsFast and PlantClusterGrid do this.
+    [HarmonyPatch(typeof(WildPlantSpawner), "CalculateDistancesToNearbyClusters")]
+    public static class ClustersNear
+    {
+        public static bool Off; public static long asks, own; public static void Zero() => asks = own = 0;
+        static readonly List<Region> near = new List<Region>(64); static readonly Dictionary<ThingDef, bool> single = new Dictionary<ThingDef, bool>(); static float[] far = new float[256];
+        static bool Prepare() => PlaidMod.Settings.speedPlantClusters;
+        [HarmonyPriority(-90)]
+        static bool Prefix(WildPlantSpawner __instance, IntVec3 c, bool __runOriginal)
+        {
+            if (!__runOriginal || Off || !MapWork.Has(MapWork.Wild)) return true; var s = __instance; var m = s.map; if (Current.ProgramState != ProgramState.Playing || MapGenerator.mapBeingGenerated != null || !UnityData.IsInMainThread) return true;
+            if (!PlantsFast.FloorTick(m, s, out var on) && PlantsFast.SlotOf(m) > 0 || m.regionAndRoomUpdater.AnythingToRebuild || !m.regionAndRoomUpdater.Enabled) { own++; return true; }
+            float r = MapGenUtility.BiomeAt(m, c).MaxWildAndCavePlantsClusterRadius * 2; if (r >= GenRadial.MaxRadialPatternRadius) { own++; return true; }
+            foreach (var d in WildPlantSpawner.tmpPossiblePlants) if (d.plant.GrowsInClusters) { if (!single.TryGetValue(d, out bool ok)) single[d] = ok = d.size.x == 1 && d.size.z == 1 && d.passability != Traversability.Impassable; if (!ok) { own++; return true; } }
+            var to = WildPlantSpawner.distanceSqToNearbyClusters; to.Clear(); int reach = Mathf.FloorToInt(r), w = m.Size.x, x0 = Math.Max(on.minX, c.x - reach), x1 = Math.Min(on.maxX, c.x + reach), z0 = Math.Max(on.minZ, c.z - reach), z1 = Math.Min(on.maxZ, c.z + reach); var grid = m.regionGrid.regionGrid; var stone = m.edificeGrid.innerArray; near.Clear();   // (no region and no building: deep water, where a plant would be in no list)
+            for (int z = z0; z <= z1; z++) { Region last = null; for (int i = z * w + x0, e = z * w + x1; i <= e; i++) { var g = grid[i]; if (g == null) { if (stone[i] == null) { near.Clear(); own++; return true; } continue; } if (ReferenceEquals(g, last)) continue; last = g; if (g.valid && !Has(g)) near.Add(g); } }
+            asks++; foreach (var d in WildPlantSpawner.tmpPossiblePlants)
+            {
+                if (!d.plant.GrowsInClusters || to.ContainsKey(d)) continue; int n = 0;
+                for (int k = 0; k < near.Count; k++)   /* (what lies at the edge of a region is in its neighbor's list too) */ { var l = near[k].ListerThings.ThingsOfDef(d); for (int i = 0; i < l.Count; i++) { var p = l[i].Position; int dx = p.x - c.x, dz = p.z - c.z, q = dx * dx + dz * dz; if (p.z < z0 || p.z > z1 || p.x < x0 || p.x > x1 || GenMath.Sqrt(q) > r || !ReferenceEquals(grid[p.z * w + p.x], near[k])) continue; if (n == far.Length) Array.Resize(ref far, n * 2); far[n++] = q; } }
+                if (n > 0) { Array.Sort(far, 0, n); to.Add(d, far[n / 2]); }
+            }
+            near.Clear(); return false;
+        }
+        static bool Has(Region g) { for (int i = near.Count - 1; i >= 0; i--) if (ReferenceEquals(near[i], g)) return true; return false; }
+        public static string Report() => asks == 0 ? "" : $"plants in groups close by asked of the regions {asks:N0} times{(own > 0 ? $", the game's way {own:N0} times" : "")}";
+    }
+
     // Wild plants growing back. In every tick the game picks one of every 10,000 tiles (4,900 on a 7000 x 7000 map), adds up how many plants it wants (a sum over the whole map that is ready after 10,000 ticks), and throws dice twice about whether something grows there now. That was 2.9 ms a tick, most of
     // it waiting for memory: the tiles lie all over the map.
     //  - The sum is the same in any order once all tiles were counted, so it is made row by row: the next tile lies beside the last one, and is mostly like it.
@@ -115,12 +145,14 @@ namespace GoneToPlaid
     [HarmonyPatch(typeof(WildPlantSpawner), "WildPlantSpawnerTickInternal")]
     public static class WildGrowth
     {
-        public static bool Off; public static long ticks, tiles, tries, alike; public static string why = ""; public static void Zero() => ticks = tiles = tries = alike = 0; static int looked = -1; static bool others;
+        public static bool Off; public static long ticks, tiles, tries, alike; public static string why = ""; public static void Zero() { ticks = tiles = tries = alike = 0; ClustersNear.Zero(); } static int looked = -1, first; static bool others; static WildPlantSpawner floorOf;
         static bool Others() { int t = GenTicks.TicksGame / 5000; if (looked != t) { looked = t; others = false; foreach (var n in new[] { "GetDesiredPlantsCountAt", "GetBaseDesiredPlantsCountAt", "GoodRoofForCavePlant", "CanRegrowAt" }) foreach (var x in AccessTools.GetDeclaredMethods(typeof(WildPlantSpawner))) if (x.Name == n) others |= Optimizations.OthersPatch(x); others |= Optimizations.OthersPatch(AccessTools.Method(typeof(FertilityGrid), "FertilityAt")) || Optimizations.OthersPatch(AccessTools.Method(typeof(Rand), nameof(Rand.MTBEventOccurs))); } return others; }
         static bool Prefix(WildPlantSpawner __instance)
         {
-            var s = __instance; var m = s.map; if (Off || !MapWork.Has(MapWork.Wild) || !MapWork.Has(MapWork.Weather) || !TileOrder.On || !TileOrder.Fits(m) || m.cellsInRandomOrder.randomizedCells != null || Others()) return true;
-            int area = m.Area, n = Mathf.CeilToInt(area * 0.0001f), check = Mathf.CeilToInt(10000f); float factor = s.CurrentPlantDensityFactor; s.CacheWholeMapNumDesiredPlants(); float plain = s.CachedChanceFromDensity; ticks++; tiles += n; bool mixed = MapGenUtility.IsMixedBiome(m); var one = mixed ? null : MapGenUtility.BiomeAt(m, m.Center); var curve = s.OverrideDensityForFertilityCurve;
+            var s = __instance; var m = s.map; if (Off || !MapWork.Has(MapWork.Wild) || !MapWork.Has(MapWork.Weather) || Others()) return true;
+            // As above, So below II: every floor has its own plants and takes its turn in every tick; the floor is the whole map then, and that mod says in which order its tiles come
+            bool floors = PlantsFast.FloorTick(m, s, out var on); if (!floors && (PlantsFast.SlotOf(m) > 0 || !TileOrder.On || !TileOrder.Fits(m))) return true; first = on.minZ * m.Size.x; floorOf = floors ? s : null;
+            int area = floors ? on.Area : m.Area, n = Mathf.CeilToInt(area * 0.0001f), check = Mathf.CeilToInt(10000f); float factor = s.CurrentPlantDensityFactor; s.CacheWholeMapNumDesiredPlants(); float plain = s.CachedChanceFromDensity; ticks++; tiles += n; bool mixed = MapGenUtility.IsMixedBiome(m); var one = mixed ? null : MapGenUtility.BiomeAt(m, floors ? on.CenterCell : m.Center); var curve = s.OverrideDensityForFertilityCurve;
             // the most likely a tile can be: only so often a tile is really looked at, and then it still has to get through by its own chance
             float days = 130f; if (one != null) days = Math.Min(days, one.wildPlantRegrowDays); else foreach (var b in DefDatabase<BiomeDef>.AllDefsListForReading) days = Math.Min(days, b.wildPlantRegrowDays); float top = Math.Max(0f, plain); foreach (var p in curve) top = Math.Max(top, p.y); top = Math.Min(1f, top); if (float.IsNaN(top)) return true; double most = days <= 0f ? 1.0 : Math.Min(1.0, top * (check / (double)(days * 60000f)));
             int from = s.cycleIndex, left = n; while (left > 0)
@@ -132,8 +164,8 @@ namespace GoneToPlaid
         }
         static void Sum(WildPlantSpawner s, Map m, int from, int to, float factor, bool mixed)
         {
-            var ground = m.terrainGrid; var inner = m.edificeGrid.innerArray; var roofs = m.roofGrid.roofGrid; var dirt = m.pollutionGrid; int w = m.Size.x; TerrainDef g0 = null; RoofDef r0 = null; bool p0 = false, known = false; float want = 0f; int good = 0; double sum = 0; int count = 0;
-            for (int i = from; i < to; i++)
+            var ground = m.terrainGrid; var inner = m.edificeGrid.innerArray; var roofs = TileNumbers.Roofs(m); var dirt = m.pollutionGrid; int w = m.Size.x; TerrainDef g0 = null; RoofDef r0 = null; bool p0 = false, known = false; float want = 0f; int good = 0; double sum = 0; int count = 0;
+            for (int i = from + first, end = to + first; i < end; i++)
             {
                 var g = ground.TerrainAt(i); var r = roofs[i]; var c = new IntVec3(i % w, 0, i / w); bool p = dirt != null && dirt.IsPolluted(c); if (inner[i] == null && known && !mixed && ReferenceEquals(g, g0) && ReferenceEquals(r, r0) && p == p0) { sum += want; count += good; alike++; continue; }
                 float x = s.GetDesiredPlantsCountAt(c, factor); int y = m.fertilityGrid.FertilityAt(c) > 0f ? 1 : 0; sum += x; count += y; if (inner[i] != null) continue; g0 = g; r0 = r; p0 = p; known = true; want = x; good = y;
@@ -142,13 +174,13 @@ namespace GoneToPlaid
         }
         static void Grow(WildPlantSpawner s, Map m, int from, int to, float factor, float plain, SimpleCurve curve, BiomeDef one, double most, int check)
         {
-            var order = TileOrder.Of(m.cellsInRandomOrder); double none = most >= 1.0 ? 0.0 : Math.Log(1.0 - most); for (long p = from; ; p++)
+            var order = floorOf != null ? null : TileOrder.Of(m.cellsInRandomOrder); double none = most >= 1.0 ? 0.0 : Math.Log(1.0 - most); for (long p = from; ; p++)
             {
-                if (most < 1.0) { double jump = Math.Floor(Math.Log(1.0 - Rand.Value) / none); if (jump > to) return; p += (long)jump; } if (p >= to) return; int t = order.One((int)p); var c = new IntVec3(t & 0xffff, 0, t >>> 16);
+                if (most < 1.0) { double jump = Math.Floor(Math.Log(1.0 - Rand.Value) / none); if (jump > to) return; p += (long)jump; } if (p >= to) return; IntVec3 c; if (order == null) c = PlantsFast.FloorCell(m.cellsInRandomOrder, (int)p, floorOf); else { int t = order.One((int)p); c = new IntVec3(t & 0xffff, 0, t >>> 16); }
                 float days = s.GoodRoofForCavePlant(c) ? 130f : (one ?? MapGenUtility.BiomeAt(m, c)).wildPlantRegrowDays, own = curve.Evaluate(m.fertilityGrid.FertilityAt(c)), chance = own > 0f ? own : plain; double real = Math.Min(1.0, Math.Max(0.0, chance)) * Math.Min(1.0, days <= 0f ? 1.0 : check / (double)(days * 60000f)); if (real < most && Rand.Value * most >= real) continue;
                 tries++; if (s.CanRegrowAt(c)) s.CheckSpawnWildPlantAt(c, factor, s.calculatedWholeMapNumDesiredPlants, false);
             }
         }
-        public static string Report() => ticks == 0 ? "" : $"wild plants growing back: {tiles / (double)ticks:N0} tiles a tick counted row by row ({alike * 100.0 / Math.Max(1, tiles):0}% like the one before), {tries / (double)ticks:0.0} a tick looked at for a new plant";
+        public static string Report() => ticks == 0 ? "" : $"wild plants growing back: {tiles / (double)ticks:N0} tiles a tick counted row by row ({alike * 100.0 / Math.Max(1, tiles):0}% like the one before), {tries / (double)ticks:0.0} a tick looked at for a new plant{(ClustersNear.asks > 0 ? "; " + ClustersNear.Report() : "")}";
     }
 }

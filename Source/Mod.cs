@@ -42,7 +42,7 @@ namespace GoneToPlaid
         public bool gcNoCollectStartup = true;
         public bool speedStorageRoom = true, speedNoAllocChecks = true;
         // round 6
-        public bool speedPathData = true, speedOpenRoof = true, speedYoungsters = true, speedLoadFast = true, speedLoadPieces = true, speedMaking = true;
+        public bool speedPathData = true, speedOpenRoof = true, speedYoungsters = true, speedLoadFast = true, speedLoadPieces = true, speedMaking = true, speedBuried = true, speedEmptyTiles = true, speedTileNumbers = true, bigMapSeen = false;
         public bool speedForgetGames = true;
         public long partsOff = 0;      // parts of the mod found not worth it by the benchmark's own decision, as bits of MapWork
         public int purgeAtGb = 0;      // free memory by itself at this many GB; 0: at three quarters of the PC's memory, -1: never
@@ -60,7 +60,7 @@ namespace GoneToPlaid
         // memory clean-ups on several cores: .NET takes that in only while the game starts (see CleanUpCores)
         public bool cleanUpCores = false;
         // round 10: what only the benchmark switched on until now, and what a crowd makes the game ask over and over
-        public bool speedPeople = true, speedSleepers = true, speedLooks = true, speedMapSearch = true, speedEvents = true, speedBeliefs = true, speedEnemyNear = true, speedDeaths = true, speedMapPieces = true, speedMapPieceMemory = true, speedBaking = true, speedPortraits = true, speedTurning = true, speedKeptDraws = true, speedKeptLookups = true, speedSteps = true, speedPartMarks = true, speedRanges = true, speedSmoke = true, speedPlaces = true, speedDepth = true, speedWalk = true, peopleList = true; public int peopleListFrom = 30; public bool learningButton = true;
+        public bool fastMods = true, speedPeople = true, speedSleepers = true, speedLooks = true, speedMapSearch = true, speedEvents = true, speedBeliefs = true, speedEnemyNear = true, speedDeaths = true, speedMapPieces = true, speedMapPieceMemory = true, speedBaking = true, speedPortraits = true, speedTurning = true, speedKeptDraws = true, speedKeptLookups = true, speedSteps = true, speedPartMarks = true, speedRanges = true, speedSmoke = true, speedPlaces = true, speedDepth = true, speedWalk = true, peopleList = true; public int peopleListFrom = 30; public bool learningButton = true;
         // the game's limits (see Limits): speed 1 = the game's own, 2 and 4 times, 0 = none
         public int limitSpeed = 1, limitPictures = 30, limitTickMs = 45; public bool limitNoSlow = false, limitView = false;
         // how much there is of everything, in percent of the game's own amount (see Density)
@@ -143,7 +143,7 @@ namespace GoneToPlaid
             Scribe_Values.Look(ref speedOpenRoof, "speedOpenRoof", true);
             Scribe_Values.Look(ref speedYoungsters, "speedYoungsters", true);
             Scribe_Values.Look(ref speedLoadFast, "speedLoadFast", true);
-            Scribe_Values.Look(ref speedLoadPieces, "speedLoadPieces", true); Scribe_Values.Look(ref speedMaking, "speedMaking", true);
+            Scribe_Values.Look(ref speedLoadPieces, "speedLoadPieces", true); Scribe_Values.Look(ref speedMaking, "speedMaking", true); Scribe_Values.Look(ref speedBuried, "speedBuried", true); Scribe_Values.Look(ref speedEmptyTiles, "speedEmptyTiles", true); Scribe_Values.Look(ref speedTileNumbers, "speedTileNumbers", true); Scribe_Values.Look(ref bigMapSeen, "bigMapSeen", false);
             Scribe_Values.Look(ref speedForgetGames, "speedForgetGames", true);
             Scribe_Values.Look(ref purgeAtGb, "purgeAtGb", 0); Scribe_Values.Look(ref partsOff, "partsOff", 0L);
             Scribe_Values.Look(ref speedFriendlyFire, "speedFriendlyFire", true);
@@ -171,7 +171,7 @@ namespace GoneToPlaid
             Scribe_Values.Look(ref cleanUpCores, "cleanUpCores", false); Scribe_Values.Look(ref speedPawnStates, "speedPawnStates", true);
             Scribe_Values.Look(ref speedMapSearch, "speedMapSearch", true); Scribe_Values.Look(ref speedEvents, "speedEvents", true); Scribe_Values.Look(ref speedBeliefs, "speedBeliefs", true); Scribe_Values.Look(ref speedEnemyNear, "speedEnemyNear", true); Scribe_Values.Look(ref speedDeaths, "speedDeaths", true);
             Scribe_Values.Look(ref speedListCopies, "speedListCopies", true);
-            Scribe_Values.Look(ref speedLooks, "speedLooks", true); Scribe_Values.Look(ref speedSleepers, "speedSleepers", true); Scribe_Values.Look(ref speedPeople, "speedPeople", true); Scribe_Values.Look(ref speedKeptDraws, "speedKeptDraws", true); Scribe_Values.Look(ref speedKeptLookups, "speedKeptLookups", true); Scribe_Values.Look(ref speedSteps, "speedSteps", true); Scribe_Values.Look(ref speedPartMarks, "speedPartMarks", true); Scribe_Values.Look(ref speedRanges, "speedRanges", true); Scribe_Values.Look(ref speedSmoke, "speedSmoke", true); Scribe_Values.Look(ref speedPlaces, "speedPlaces", true); Scribe_Values.Look(ref speedDepth, "speedDepth", true); Scribe_Values.Look(ref speedWalk, "speedWalk", true); Scribe_Values.Look(ref peopleList, "peopleList", true); Scribe_Values.Look(ref peopleListFrom, "peopleListFrom", 30); Scribe_Values.Look(ref learningButton, "learningButton", true); Scribe_Values.Look(ref speedMapPieces, "speedMapPieces", true); Scribe_Values.Look(ref speedMapPieceMemory, "speedMapPieceMemory", true); Scribe_Values.Look(ref speedBaking, "speedBaking", true); Scribe_Values.Look(ref speedPortraits, "speedPortraits", true); Scribe_Values.Look(ref speedTurning, "speedTurning", true);
+            Scribe_Values.Look(ref fastMods, "fastMods", true); Scribe_Values.Look(ref speedLooks, "speedLooks", true); Scribe_Values.Look(ref speedSleepers, "speedSleepers", true); Scribe_Values.Look(ref speedPeople, "speedPeople", true); Scribe_Values.Look(ref speedKeptDraws, "speedKeptDraws", true); Scribe_Values.Look(ref speedKeptLookups, "speedKeptLookups", true); Scribe_Values.Look(ref speedSteps, "speedSteps", true); Scribe_Values.Look(ref speedPartMarks, "speedPartMarks", true); Scribe_Values.Look(ref speedRanges, "speedRanges", true); Scribe_Values.Look(ref speedSmoke, "speedSmoke", true); Scribe_Values.Look(ref speedPlaces, "speedPlaces", true); Scribe_Values.Look(ref speedDepth, "speedDepth", true); Scribe_Values.Look(ref speedWalk, "speedWalk", true); Scribe_Values.Look(ref peopleList, "peopleList", true); Scribe_Values.Look(ref peopleListFrom, "peopleListFrom", 30); Scribe_Values.Look(ref learningButton, "learningButton", true); Scribe_Values.Look(ref speedMapPieces, "speedMapPieces", true); Scribe_Values.Look(ref speedMapPieceMemory, "speedMapPieceMemory", true); Scribe_Values.Look(ref speedBaking, "speedBaking", true); Scribe_Values.Look(ref speedPortraits, "speedPortraits", true); Scribe_Values.Look(ref speedTurning, "speedTurning", true);
             Scribe_Values.Look(ref storageMode, "storageMode", 0);
             Scribe_Values.Look(ref speedModStarts, "speedModStarts", true); Scribe_Values.Look(ref speedModPlay, "speedModPlay", true); Scribe_Values.Look(ref limitSpeed, "limitSpeed", 1); Scribe_Values.Look(ref limitPictures, "limitPictures", 30); Scribe_Values.Look(ref limitTickMs, "limitTickMs", 45); Scribe_Values.Look(ref limitNoSlow, "limitNoSlow", false); Scribe_Values.Look(ref limitView, "limitView", false); Scribe_Values.Look(ref densityPlants, "densityPlants", 100); Scribe_Values.Look(ref densityAnimals, "densityAnimals", 100); Scribe_Values.Look(ref densityRocks, "densityRocks", 100); Scribe_Values.Look(ref densityRuins, "densityRuins", 100); Scribe_Values.Look(ref densityFilth, "densityFilth", 100); Scribe_Values.Look(ref densitySmoke, "densitySmoke", 100); Scribe_Values.Look(ref speedSoundsAhead, "speedSoundsAhead", true); Scribe_Values.Look(ref speedFilesAhead, "speedFilesAhead", true); Scribe_Values.Look(ref speedWarmCode, "speedWarmCode", true); Scribe_Values.Look(ref speedSmallTicks, "speedSmallTicks", true); Scribe_Values.Look(ref speedSquares, "speedSquares", true); Scribe_Values.Look(ref speedLabels, "speedLabels", true); Scribe_Values.Look(ref speedPawnDraws, "speedPawnDraws", true);
             Scribe_Values.Look(ref storagePriorityCells, "storagePriorityCells", 40);
@@ -206,9 +206,10 @@ namespace GoneToPlaid
         {
             PawnNumber.AddFieldIfAsked(System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + content.FolderName + "_" + nameof(PlaidMod) + ".xml")));      // first of all, before the game's pawns are in use
             Instance = this;
-            Settings = GetSettings<PlaidSettings>(); CleanUpCores.AtStart(Settings.cleanUpCores);
+            Settings = GetSettings<PlaidSettings>(); if (Settings.optimizationsOn && Settings.fastMods) FastMods.Begin(); CleanUpCores.AtStart(Settings.cleanUpCores);
             if (Settings.optimizationsOn) PeopleCores.Mark();      // as early as can be: before the functions around these have run often enough to have them built in
             MapWork.Parts = MapWork.Usual; try { BenchQueue.Begin(); Night.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Night run: " + e.Message); } try { TestMonitor.Begin(); } catch (Exception e) { Log.Warning("[Gone to Plaid] The monitor for tests: " + e.Message); }
+            if (Settings.speedTileNumbers) try { if (TileNumbers.Wanted) { TileNumbers.Early(); SparseTiles.Early(); } } catch (Exception e) { Settings.speedTileNumbers = false; Log.Warning("[Gone to Plaid] The layout of very big maps stays as the game keeps it: " + e.Message); }     // (before anything is compiled ahead)
             StartupReport.Begin(); StartAhead.Begin(); WarmCode.Begin(); if (Settings.optimizationsOn && Settings.speedModStarts) ModStarts.Begin(); if (Settings.optimizationsOn) CodeScan.Ahead();
             SpeedCaches.mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;   // a guess; Root.Update sets the real one
         }
@@ -221,7 +222,7 @@ namespace GoneToPlaid
         static Vector2 benchScroll; static float benchHeight = 900f;
         internal void BenchmarkPage(Rect rect)
         {
-            var s = Settings; var l = new Listing_Standard(); var view = new Rect(0f, 0f, rect.width - 20f, benchHeight); Widgets.BeginScrollView(rect, ref benchScroll, view); l.Begin(view); bool atMenu = Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.ShouldWaitForEvent;
+            var s = Settings; var l = new Listing_Standard { maxOneColumn = true }; var view = new Rect(0f, 0f, rect.width - 20f, benchHeight); Widgets.BeginScrollView(rect, ref benchScroll, view); l.Begin(view); bool atMenu = Current.ProgramState == ProgramState.Entry && Current.Game == null && !LongEventHandler.ShouldWaitForEvent;
             l.Label("Compares the game with and without this mod. It makes its own test games. Nothing starts until you click one of the buttons."); l.Gap(6f);
             l.Label("Map size: " + s.benchMapSize); s.benchMapSize = Mathf.RoundToInt(l.Slider(s.benchMapSize, 250, 1500) / 50f) * 50;
             l.Label("Runs each way: " + s.benchRunsEach); s.benchRunsEach = Mathf.RoundToInt(l.Slider(s.benchRunsEach, 1, 5));
@@ -291,7 +292,7 @@ namespace GoneToPlaid
         public override void DoSettingsWindowContents(Rect rect)
         {
             var s = Settings;
-            var l = new Listing_Standard();
+            var l = new Listing_Standard { maxOneColumn = true };
             var view = new Rect(0f, 0f, rect.width - 20f, viewHeight);
             Widgets.BeginScrollView(rect, ref scroll, view);
             l.Begin(view);
@@ -409,6 +410,9 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Loading and new maps: objects made through the cached constructor, thing IDs read without a regular expression, section grids written in one go, spawn checks without list copies", ref s.speedLoadFast);
             l.CheckboxLabeled("Loading in pieces: the save is read by all cores at once, plants and dirt are built straight from its text, and placing and setting up the map is shared out", ref s.speedLoadPieces);
             l.CheckboxLabeled("Making maps: rock, rivers, lava, caves, ruins, hives and pollution from lists and bitmaps, and on maps over 500 the caskets of all shrines together, their people by all cores (a change needs a restart)", ref s.speedMaking);
+            l.CheckboxLabeled("Very big maps: rock with rock on all sides is one thing for each kind instead of one for each tile (a change needs a restart)", ref s.speedBuried);
+            l.CheckboxLabeled("Very big maps: lists of zones, plans, orders, storage, power and blueprints without room for the tiles where nothing is (a change needs a restart)", ref s.speedEmptyTiles);
+            l.CheckboxLabeled("Very big maps: ground, paint and roof of a tile as one small number, floors nobody has opened are packed, areas only where there is something (a change needs a restart)", ref s.speedTileNumbers);
             l.CheckboxLabeled("Memory: the game's own caches and scratch lists let go of a game when it ends (they kept old maps alive)", ref s.speedForgetGames);
             l.CheckboxLabeled("Choosing targets: the friendly-fire score worked out without LINQ (same cells, same order, same score)", ref s.speedFriendlyFire);
             l.CheckboxLabeled("Hostility checks: traits that can't turn hostility off are passed over without asking whether they're suppressed", ref s.speedHostility);
@@ -419,7 +423,7 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Lighting: each changed cell only checks the lights that can reach it (same lights, same order)", ref s.speedGlowGrid);
             l.CheckboxLabeled("Nearest-thing searches: the walk that checks \"can the pawn reach it?\" carries on from thing to thing instead of starting over (same answers)", ref s.speedClosestThing);
             l.CheckboxLabeled("Job searches: that walk is shared by all of a pawn's work givers in one search (same answers)", ref s.speedFloodJobSearch);
-            l.CheckboxLabeled("Auto-attack: enemies beyond the weapon's range are left out before the hostility checks, and the list isn't copied (same target)", ref s.speedAutoAttack);
+            l.CheckboxLabeled("Auto-attack: enemies beyond the weapon's range are left out before the hostility checks, and the list isn't copied (same target); with As above, So below II, only floors that can be seen are searched, and a turret under a roof doesn't look up. Turrets with nobody in range don't search at all", ref s.speedAutoAttack);
             l.CheckboxLabeled("Family and relation questions (deaths, opinions) answered without throwaway iterators", ref s.speedRelationsNoAlloc);
             l.CheckboxLabeled("Map sections: texture coordinates handed to the engine in one pass", ref s.speedMeshArrays);
             l.CheckboxLabeled("Visual effects (smoke, dust) set up in their list without extra copies", ref s.speedFleckCreate);
@@ -437,6 +441,7 @@ namespace GoneToPlaid
             l.CheckboxLabeled("\"Is an enemy near?\": distance first (same answer, from the next start)", ref s.speedEnemyNear);
             l.CheckboxLabeled("Deaths: the list of everybody alive isn't put together to look for the dead one's animals when he had none (from the next start)", ref s.speedDeaths);
             l.CheckboxLabeled("Lists no longer copied over and over: moods, bill ingredients, the map's list of things, draw commands (from the next start)", ref s.speedListCopies);
+            l.CheckboxLabeled("Mods published as debug builds run at full speed (from the next start)", ref s.fastMods);
             l.CheckboxLabeled("Map graphics drawn up when they come into view instead of all while loading (faster loading, from the next start)", ref s.speedMapPieces);
             l.CheckboxLabeled("Map graphics kept once instead of four times (memory; matters on big maps)", ref s.speedMapPieceMemory);
             l.CheckboxLabeled("Small pictures of people (portraits, zoomed-out pawns) sent to the graphics card together (from the next start)", ref s.speedBaking);
@@ -459,7 +464,7 @@ namespace GoneToPlaid
             l.CheckboxLabeled("Hold off memory clean-ups while the game loads (from the next start; uses up to 2 GB more memory while loading)", ref s.gcNoCollectStartup);
             l.CheckboxLabeled("The game's sounds opened by other threads while the data files are read (from the next start)", ref s.speedSoundsAhead);
             l.CheckboxLabeled("Mods' pictures and sounds read ahead by more threads, with more room (from the next start)", ref s.speedFilesAhead);
-            l.CheckboxLabeled("Slow steps that some other mods add to the start, shortened (from the next start): Adaptive Storage Framework, Custom Weapons Expanded, Alpha Implants, Armor Platform Framework, Combat Extended, Synthriada, Exosuit Framework, Character Editor", ref s.speedModStarts);
+            l.CheckboxLabeled("Steps of the start that get slow with many mods, shortened (from the next start): types looked up by name, numbers for think trees and changed functions, data files opened ahead; and in Adaptive Storage Framework, Custom Weapons Expanded, Alpha Implants, Armor Platform Framework, Combat Extended, Synthriada, Exosuit Framework, Character Editor", ref s.speedModStarts);
             l.CheckboxLabeled("Code that a start and the first load need is noted once and made ready by other threads at every later start", ref s.speedWarmCode); if (WarmCode.Problem != "") l.Label("    " + WarmCode.Problem);
             l.CheckboxLabeled("Weapons, stun, stagger and stance of pawns passed by while nothing goes on in them", ref s.speedResting);
             l.CheckboxLabeled("Pawns: parts with nothing to do (ropes, flight, abilities, genes, effects ...) passed by each tick, and the questions whether a job should stop asked directly (from the next start)", ref s.speedPawnTick);
@@ -506,19 +511,20 @@ namespace GoneToPlaid
         static IEnumerable<Type> PatchTypes() => AccessTools.GetTypesFromAssembly(typeof(Optimizations).Assembly)
             .Where(t => t.Namespace == "GoneToPlaid" && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0);
 
+        static int depthOfSet;
         public static void Set(bool on)
         {
             if (on == Applied) return;
             if (!on)
             {
                 LaterRemovals.Tidy(); LaterRemovals.Ready = false; PawnStates.Uninstall(); MapSearch.Uninstall(); Floors.Uninstall(); ModPlay.Uninstall(); try { CostMaps.GiveUp(); PathMemory.GiveUp(); } catch (Exception e) { MapWork.Fail("switching the path parts off", e); } try { OneColour.GiveUp(); } catch (Exception e) { Log.Warning("[Gone to Plaid] giving the light back to the game: " + e.Message); }
-                SmallPictures.Stop(); Making.NobodyMourns.Reset(); Making.RoomNotes.Reset(); harmony.UnpatchAll(Id); FireMarks.Stop(); PathSearch.Gone();
-                Applied = false;
+                SmallPictures.Stop(); Making.NobodyMourns.Reset(); Making.RoomNotes.Reset(); Buried.GiveBack(); harmony.UnpatchAll(Id); FireMarks.Stop(); PathSearch.Gone(); EmptyTiles.GiveBack(); TileNumbers.GiveBack(); SparseTiles.GiveBack(); Applied = false;
                 ForgetOldGames.ForgetAll();
                 Log.Message("[Gone to Plaid] Optimizations off.");
                 return;
             }
-            classes = 0; failed = 0; failures.Clear(); Together.Begin(); ModCompat.Early();
+            classes = 0; failed = 0; failures.Clear(); Buried.On = S.speedBuried; EmptyTiles.On = S.speedEmptyTiles; TileNumbers.On = SparseTiles.On = S.speedTileNumbers && TileNumbers.Wanted; Together.Begin(); ModCompat.Early();
+            bool together = ChangesTogether.On && depthOfSet == 0; if (together) ChangesTogether.Begin();
             foreach (var t in PatchTypes())
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -526,22 +532,23 @@ namespace GoneToPlaid
                 catch (Exception e) { failed++; failures.Add(t.Name + ": " + (e.InnerException ?? e).Message); Together.Failed(t); }
                 if (!timed) took.Add(((t.DeclaringType != null ? t.DeclaringType.Name + "." : "") + t.Name, System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds));
             }
-            timed = true; LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony);
+            timed = true; LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony); PreviewGone.PutIn(harmony); PreviewRows.PutIn(harmony); SkyFloors.PutIn(harmony); CaveFungusFast.PutIn(harmony); RockSwap.PutIn(harmony); ShipWays.PutIn(harmony);
             try { ReservationIndex.Apply(harmony); } catch (Exception e) { failed++; failures.Add("ReservationIndex: " + e.Message); }
             try { LaterRemovals.Install(harmony); } catch (Exception e) { LaterRemovals.Ready = false; failed++; failures.Add("LaterRemovals: " + e.Message); }
             if (S.speedPawnStates) try { PawnStates.Install(); Log.Message("[Gone to Plaid] The table of pawn states: " + PawnStates.Summary() + "."); } catch (Exception e) { PawnStates.Problem = e.Message; failed++; failures.Add("PawnStates: " + e.Message); }
             if (S.speedMapSearch) { MapSearch.Install(); if (MapSearch.Problem != "") { failed++; failures.Add("MapSearch: " + MapSearch.Problem); } } if (S.speedMapSearch) { Floors.Install(); if (Floors.Problem != "") { failed++; failures.Add("Floors: " + Floors.Problem); } } ModPlay.Install();
+            // at the start all of it is swapped and compiled at once. If one can't be compiled: everything out and in again one by one, so that only that part is left out
+            if (together) { var e = ChangesTogether.End(); if (e != null) { Log.Warning("[Gone to Plaid] Putting the parts in at once didn't work (" + ChangesTogether.firstError + "); one by one."); Applied = true; depthOfSet++; try { Set(false); Set(true); } finally { depthOfSet--; } return; } }
             try { MapGenBulkDespawn.SelfTest(); } catch { }
-            Applied = true; Together.Settle(harmony);
-            CompatReport.Run(harmony, "optimizations put in");
+            Applied = true; if (together) ChangesTogether.Begin(); try { Together.Settle(harmony); CompatReport.Run(harmony, "optimizations put in"); } finally { if (together) { var e = ChangesTogether.End(); if (e != null) Log.Error("[Gone to Plaid] Taking out what other mods do as well: " + e.Message); } }
             Log.Message("[Gone to Plaid] Version " + KnownMods.Number + ", optimizations on: " + classes + " patch groups" + (ReservationIndex.patched.Count > 0 ? ", reservation checks in " + ReservationIndex.patched.Count + " methods" : "")
                 + (failed > 0 ? "; " + failed + " could not be applied: " + string.Join("; ", failures) : "") + ".");
         }
 
         // patches on a method that aren't this mod's own (its optimizations, benchmark or startup timers)
-        public static void CheckCompat(string when) { if (!Applied) return; ModCompat.Again(); PlantsOwn.Forget(); LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony); CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
+        public static void CheckCompat(string when) { if (!Applied) return; ModCompat.Again(); GroupsFast.Again(); PlantsOwn.Forget(); PathFloors.PutIn(harmony); PlantsFast.PutInFlora(harmony); SaveCells.PutIn(harmony); EmptyTiles.PutIn(harmony); TileNumbers.PutIn(harmony); SparseTiles.PutIn(harmony); IdleTurns.Again(); LandformsFast.PutIn(harmony); IslandsFast.PutIn(harmony); PreviewFast.PutIn(harmony); PreviewGone.PutIn(harmony); PreviewRows.PutIn(harmony); SkyFloors.PutIn(harmony); CaveFungusFast.PutIn(harmony); RockSwap.PutIn(harmony); ShipWays.PutIn(harmony); CompatReport.Run(harmony, when); try { StepAside.Look(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Looking for other mods' drawing: " + e.Message); } }
         // every name this mod's own patches go by; nobody else's, however much it looks like one
-        static readonly HashSet<string> own = new HashSet<string>(new[] { "", ".ahead", ".bench", ".costprobe", ".floors", ".framesplit", ".kinds", ".known", ".mapsearch", ".maptiles", ".modplay", ".modstarts", ".modstarts.menu", ".monitor", ".nightmore", ".pawnstates", ".pawntable", ".pawnwatch", ".people", ".probe", ".randwatch", ".roots", ".sleepers", ".startup", ".trace" }.Select(x => Id + x));
+        static readonly HashSet<string> own = new HashSet<string>(new[] { "", ".ahead", ".bench", ".costprobe", ".floors", ".framesplit", ".idle", ".kinds", ".known", ".loadtimes", ".mapsearch", ".maptiles", ".modplay", ".modstarts", ".modstarts.menu", ".monitor", ".nightmore", ".pawnstates", ".pawntable", ".pawnwatch", ".people", ".probe", ".randwatch", ".roots", ".sleepers", ".startup", ".trace" }.Select(x => Id + x));
         public static bool IsMine(string owner) => owner != null && own.Contains(owner);
         public static List<string> OtherOwners(MethodBase m)
         {
@@ -549,8 +556,10 @@ namespace GoneToPlaid
             if (m == null) return r;
             var info = Harmony.GetPatchInfo(m);
             if (info != null) foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)) if (!IsMine(p.owner) && !r.Contains(p.owner) && !ModCompat.OnlyPreviews(p)) r.Add(p.owner);
-            return r;
+            if (r.Count > 0) lock (Plain) Plain[(m.DeclaringType?.Name ?? "?") + "." + m.Name] = string.Join(", ", r.Take(6)) + (r.Count > 6 ? " and " + (r.Count - 6) + " more" : ""); return r;
         }
+        // functions other mods change, where any change at all makes this mod leave the work to the game (for the report)
+        public static readonly SortedDictionary<string, string> Plain = new SortedDictionary<string, string>(StringComparer.Ordinal);
         public static bool OthersPatch(MethodBase m) => OtherOwners(m).Count > 0;
         // the same for one place in this mod: changes of other mods that don't matter there don't count (ModCompat)
         public static bool OthersPatch(MethodBase m, ModCompat.For what) => ModCompat.Others(m, what);
@@ -564,8 +573,8 @@ namespace GoneToPlaid
     {
         static Startup()
         {
-            new Harmony(Benchmark.Bench.HarmonyId).PatchAll(AccessTools.GetTypesFromAssembly(typeof(Startup).Assembly)
-                .Where(t => t.Namespace == "GoneToPlaid.Benchmark" && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0 && t.GetCustomAttributes(typeof(BenchOnlyAttribute), false).Length == 0));
+            ChangesTogether.Begin(); try { new Harmony(Benchmark.Bench.HarmonyId).PatchAll(AccessTools.GetTypesFromAssembly(typeof(Startup).Assembly)
+                .Where(t => t.Namespace == "GoneToPlaid.Benchmark" && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0 && t.GetCustomAttributes(typeof(BenchOnlyAttribute), false).Length == 0)); } finally { var e = ChangesTogether.End(); if (e != null) Log.Error("[Gone to Plaid] measuring: " + e.Message); }
             KeptApart.Startup();
             // put in even when they are off, and taken out again: otherwise some of them wouldn't be reached when they are switched on later (see KeptApart)
             Sleepers.Install(); Optimizations.Set(true); if (!PlaidMod.Settings.optimizationsOn) Optimizations.Set(false);

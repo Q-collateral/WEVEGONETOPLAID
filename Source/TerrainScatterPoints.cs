@@ -115,7 +115,7 @@ namespace GoneToPlaid
         // the points are kept under the numbers of the world and the map alone: a map of another size with the same numbers would get the points of the first one
         sealed class Size { public int x, z; } static readonly System.Runtime.CompilerServices.ConditionalWeakTable<List<IntVec3>, Size> madeFor = new System.Runtime.CompilerServices.ConditionalWeakTable<List<IntVec3>, Size>(); static readonly FieldInfo kept = AccessTools.Field(typeof(SectionLayer_TerrainScatter), "cachedScatterablePoints");
         static List<IntVec3> For(Map map) { var all = Points(map); var s = madeFor.GetValue(all, _ => new Size { x = map.Size.x, z = map.Size.z }); if (s.x == map.Size.x && s.z == map.Size.z || !(kept?.GetValue(null) is System.Collections.IDictionary d)) return all; d.Clear(); all = Points(map); madeFor.GetValue(all, _ => new Size { x = map.Size.x, z = map.Size.z }); return all; }
-        static List<IntVec3> Own(Map map, SectionLayer layer) { var all = For(map); return MapPieces.OnDemand && UnityData.IsInMainThread ? Of(all, SectionOf(layer).CellRect, map.Size.x, map.Size.z) : all; }
+        static List<IntVec3> Own(Map map, SectionLayer layer) { var all = For(map); return (MapPieces.OnDemand || MapPieces.Quiet) && UnityData.IsInMainThread ? Of(all, SectionOf(layer).CellRect, map.Size.x, map.Size.z) : all; }
         public static List<IntVec3> Of(List<IntVec3> all, CellRect r, int sx, int sz)
         {
             const int S = Section.Size; if (r.minX % S != 0 || r.minZ % S != 0 || r.Width > S || r.Height > S) return all;

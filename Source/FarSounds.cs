@@ -65,8 +65,11 @@ namespace GoneToPlaid
     public static class SeenPawns
     {
         public static long pictures, seen, inTurn; static Pawn[] got = new Pawn[4096]; static int turn; const int Turns = 16; public static void Zero() => pictures = seen = inTurn = 0;
-        static readonly MethodInfo each = AccessTools.Method(typeof(Pawn), nameof(Pawn.ProcessPostTickVisuals)); static bool others; static int othersAt = -1;
-        static bool Others() { int t = UnityEngine.Time.frameCount / 600; if (othersAt != t) { othersAt = t; others = Optimizations.OthersPatch(each); } return others; }
+        static readonly Type plain = typeof(Pawn); static readonly MethodInfo each = AccessTools.Method(typeof(Pawn), nameof(Pawn.ProcessPostTickVisuals)); static bool others; static int othersAt = -1;
+        static bool Others() { int t = UnityEngine.Time.frameCount / 600; if (othersAt != t) { othersAt = t; others = Optimizations.OthersPatch(each, ModCompat.For.Moving); } return others; }
+        // As above, So below II draws the floors below the one looked at as well: whoever is over or under the view counts as in view
+        static int slot, from, to; static void Lane(Map m, CellRect view) { slot = PlantsFast.SlotOf(m); if (slot <= 0) return; int f = Math.Max(0, view.CenterCell.z) / slot; from = view.minZ - f * slot; to = view.maxZ - f * slot; }
+        static bool Below(IntVec3 c, CellRect view) => slot > 0 && c.x >= view.minX && c.x <= view.maxX && c.z % slot >= from && c.z % slot <= to;
         [HarmonyPatch(typeof(PostTickVisuals), nameof(PostTickVisuals.ProcessPostTickVisuals))]
         static class Patch_After
         {
@@ -76,8 +79,10 @@ namespace GoneToPlaid
             {
                 if (!MapWork.Has(MapWork.Turning) || !MapWork.Has(MapWork.View) || Others()) return true; int ticks = Find.TickManager.TicksThisFrame; if (ticks <= 0) return false; var all = ___map.mapPawns.AllPawnsSpawned; int n = all.Count; if (n < 200) return true;
                 var view = Find.CameraDriver.CurrentViewRect.ExpandedBy(3); int k = PawnStates.Around(___map, view.minX, view.minZ, view.maxX, view.maxZ, got, int.MaxValue); if (k < 0) { if (got.Length < n) got = new Pawn[n * 2]; k = 0; for (int i = 0; i < n; i++) { var p = all[i]; if (view.Contains(p.Position)) got[k++] = p; } }
-                pictures++; seen += k; for (int i = 0; i < k; i++) { got[i].ProcessPostTickVisuals(ticks, view); got[i] = null; }
-                turn = (turn + 1) % Turns; for (int i = turn; i < n; i += Turns) { var p = all[i]; if (!view.Contains(p.Position)) { p.ProcessPostTickVisuals(ticks, view); inTurn++; } } return false;
+                pictures++; seen += k; Lane(___map, view); for (int i = 0; i < k; i++) { got[i].ProcessPostTickVisuals(ticks, view); got[i] = null; }
+                turn = (turn + 1) % Turns; for (int i = turn; i < n; i += Turns) { var p = all[i]; if (!view.Contains(p.Position) && p.GetType() == plain && !Below(p.Position, view)) { p.ProcessPostTickVisuals(ticks, view); inTurn++; } }
+                // (vehicles turn in a way of their own, and people on other floors may be seen: all of them in every picture)
+                for (int i = 0; i < n; i++) { var p = all[i]; if (p.GetType() == plain && (slot <= 0 || !Below(p.Position, view)) || view.Contains(p.Position)) continue; p.ProcessPostTickVisuals(ticks, view); seen++; } return false;
             }
         }
         public static string Report() => pictures == 0 ? "" : $"pawns made ready for a picture: {pictures:N0} pictures, {seen / (double)pictures:N0} in view each time, {inTurn / (double)pictures:N0} others in turn";

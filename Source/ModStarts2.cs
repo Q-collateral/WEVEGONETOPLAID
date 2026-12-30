@@ -22,6 +22,35 @@ using Verse;
 namespace GoneToPlaid
 {
     // ---- 5. /Defs/TraderKindDef[defName = /Defs/FactionDef[...]/defName]: the inner path doesn't depend on the trader that is looked at, yet XPath works it out again for each one
+    // The game's own .NET keeps an index of the entries of a document by what is in them (System.Xml.XmlChildKeyIndex), so the thousands of searches of the patch files don't go through all of them.
+    // Entries that were put in, taken out or moved since the last search are given their place in the order again one by one, and for each of them it looks through the entries around it: after a
+    // few thousand new ones, or when all were put back (28 s with 40,000 entries), that takes far longer than numbering all of them anew once. So with more than a few it is told to do that.
+    // Where .NET has no such index, or it looks different, nothing is done.
+    public static class EntryIndex
+    {
+        const int Few = 8; const BindingFlags A = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        static readonly FieldInfo index = typeof(XmlDocument).GetField("ChildKeyIndex", A); static readonly FieldInfo parents = index?.FieldType.GetField("_parents", A); static readonly Type place = index?.FieldType.GetNestedType("Parent", BindingFlags.Public | BindingFlags.NonPublic);
+        static readonly FieldInfo moved = place?.GetField("_moved", A); static readonly Action<object> renumber = Renumber(); public static bool Known => moved != null && moved.FieldType == typeof(HashSet<XmlElement>) && parents != null && renumber != null;
+        static Action<object> Renumber()
+        {
+            var m = place?.GetMethod("Renumber", A, null, Type.EmptyTypes, null); if (m == null || m.ReturnType != typeof(void)) return null;
+            try { return (Action<object>)typeof(EntryIndex).GetMethod(nameof(Open), BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(place).Invoke(null, new object[] { m }); } catch { return null; }
+        }
+        static Action<object> Open<T>(MethodInfo m) where T : class { var d = (Action<T>)Delegate.CreateDelegate(typeof(Action<T>), m); return o => d((T)o); }
+        static object of; static HashSet<XmlElement> waiting; static object at; public static int times; public static long entries;
+        // before a search
+        public static void Tidy(XmlDocument doc)
+        {
+            if (!Known || doc == null) return; var x = index.GetValue(doc); if (x == null) return;
+            if (!ReferenceEquals(x, of) || at == null) { of = x; at = null; waiting = null; var root = doc.DocumentElement; if (root == null || !(parents.GetValue(x) is System.Collections.IDictionary d) || !(d[root] is object p)) return; at = p; waiting = (HashSet<XmlElement>)moved.GetValue(p); }
+            if (waiting == null || waiting.Count <= Few) return; times++; entries += waiting.Count; lock (x) { renumber(at); waiting.Clear(); }
+        }
+        // the whole document was put together anew: the index is made again by the next search
+        public static void Drop(XmlDocument doc) { if (!Known || doc == null) return; index.SetValue(doc, null); of = at = null; waiting = null; }
+        public static void Forget() { of = at = null; waiting = null; }
+        internal static bool Put(Harmony h) { if (!Known) return false; h.Patch(AccessTools.Method(typeof(PatchOperation), nameof(PatchOperation.Apply)), prefix: new HarmonyMethod(typeof(EntryIndex), nameof(Before)) { priority = Priority.First }); return true; }
+        static void Before(XmlDocument __0) => Tidy(__0);
+    }
     public static class Paths
     {
         public static long asked, taken; static int swapped;
@@ -36,12 +65,12 @@ namespace GoneToPlaid
             var all = AccessTools.Method(typeof(XmlNode), nameof(XmlNode.SelectNodes), new[] { typeof(string) }); var one = AccessTools.Method(typeof(XmlNode), nameof(XmlNode.SelectSingleNode), new[] { typeof(string) });
             foreach (var c in code) { if (c.Calls(all)) { c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(Paths), __originalMethod?.DeclaringType == typeof(PatchOperationInsert) || __originalMethod?.DeclaringType == typeof(PatchOperationReplace) ? nameof(NodesInside) : nameof(Nodes)); swapped++; } else if (c.Calls(one)) { c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(Paths), nameof(Node)); swapped++; } yield return c; }
         }
-        public static XmlNodeList Nodes(XmlNode n, string path) { var e = Prepare(n, path); return e == null ? n.SelectNodes(path) : new Found(n.CreateNavigator().Select(e)); }
+        public static XmlNodeList Nodes(XmlNode n, string path) { EntryIndex.Tidy(n as XmlDocument); var e = Prepare(n, path); return e == null ? n.SelectNodes(path) : new Found(n.CreateNavigator().Select(e)); }
         // these two put whole new entries beside or in place of what was found. If that is an entry itself, the new one can be of any kind, so there the game does it
-        public static XmlNodeList NodesInside(XmlNode n, string path) => Whole(path) ? n.SelectNodes(path) : Nodes(n, path);
-        static bool Whole(string s) { if (s == null) return true; int deep = 0, steps = 0; for (int i = 0; i < s.Length; i++) { char c = s[i]; if (c == '\'' || c == '"') { int e = s.IndexOf(c, i + 1); if (e < 0) return true; i = e; } else if (c == '[') deep++; else if (c == ']') deep--; else if (c == '/' && deep == 0) steps++; } return steps < 3; }
+        public static XmlNodeList NodesInside(XmlNode n, string path) => Whole(path, n) ? n.SelectNodes(path) : Nodes(n, path);
+        static bool Whole(string s, XmlNode n) { EntryIndex.Tidy(n as XmlDocument); if (s == null) return true; int deep = 0, steps = 0; for (int i = 0; i < s.Length; i++) { char c = s[i]; if (c == '\'' || c == '"') { int e = s.IndexOf(c, i + 1); if (e < 0) return true; i = e; } else if (c == '[') deep++; else if (c == ']') deep--; else if (c == '/' && deep == 0) steps++; } return steps < 3; }
         // the game's own way to get one node: the first of all
-        public static XmlNode Node(XmlNode n, string path) { var e = Prepare(n, path); if (e == null) return n.SelectSingleNode(path); var i = n.CreateNavigator().Select(e); return i.MoveNext() ? ((IHasXmlNode)i.Current).GetNode() : null; }
+        public static XmlNode Node(XmlNode n, string path) { EntryIndex.Tidy(n as XmlDocument); var e = Prepare(n, path); if (e == null) return n.SelectSingleNode(path); var i = n.CreateNavigator().Select(e); return i.MoveNext() ? ((IHasXmlNode)i.Current).GetNode() : null; }
 
         // null: nothing to gain, or not sure that it is the same
         static XPathExpression Prepare(XmlNode n, string path)
@@ -182,7 +211,11 @@ namespace GoneToPlaid
         }
         public static bool Distance(Dictionary<string, float> __0, Dictionary<string, float> __1, ref float __result)
         {
-            if (__0 == null || __1 == null || Environment.CurrentManagedThreadId != SpeedCaches.mainThread) return true;
+            if (__0 == null || __1 == null || !System.Threading.Monitor.TryEnter(ids0)) return true; try { return Measure(__0, __1, ref __result); } finally { System.Threading.Monitor.Exit(ids0); }
+        }
+        static readonly object ids0 = new object();
+        static bool Measure(Dictionary<string, float> __0, Dictionary<string, float> __1, ref float __result)
+        {
             Row a, b; if (ReferenceEquals(__0, lastA) && rowA.version == versionOf(__0)) a = rowA; else { a = rowA = Of(__0); lastA = __0; } b = Of(__1);
             float s = 0f; var by = b.by; for (int i = 0; i < a.key.Length; i++) { int k = a.key[i]; float y = k < by.Length ? by[k] : 0f; float x = a.val[i] - y; s += x * x; }
             var has = a.has; for (int i = 0; i < b.key.Length; i++) { int k = b.key[i]; if ((k >> 5) < has.Length && (has[k >> 5] >> (k & 31) & 1) != 0) continue; s += b.val[i] * b.val[i]; }

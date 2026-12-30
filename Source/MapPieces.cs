@@ -46,7 +46,7 @@ namespace GoneToPlaid
 
         sealed class Of
         {
-            public Section[,] s; public int nx, nz; public byte[] made; public int[] seen, loadedAt; public readonly List<int> list = new List<int>(); public int sweep, drop; public CellRect around; public int ring, reach; public bool whole;
+            public Section[,] s; public int nx, nz; public byte[] made; public int[] seen, loadedAt; public readonly List<int> list = new List<int>(); public int sweep, drop; public CellRect around; public int ring, reach, floor; public bool whole, floorsDone;
             public int At(int x, int z) => z * nx + x; public Section this[int i] => s[i % nx, i / nx];
         }
         static readonly ConditionalWeakTable<MapDrawer, Of> all = new ConditionalWeakTable<MapDrawer, Of>(); static readonly HashSet<Type> shared = new HashSet<Type>(); static bool looked;
@@ -63,12 +63,12 @@ namespace GoneToPlaid
         static class Patch_Floors
         {
             static MethodBase at; static bool Prepare() { if (!PlaidMod.Settings.speedMapPieces || floors == null) return false; at ??= AccessTools.Method(floors, "Decide"); return at != null && at.GetParameters().Length > 0 && at.GetParameters()[0].ParameterType == typeof(Section); }
-            static MethodBase TargetMethod() => at; static void Prefix(Section __0) { if (__0 != null && Bare(__0)) Fill(__0); }
+            static MethodBase TargetMethod() => at; static void Prefix(Section __0) { if (__0 == null) return; if (Bare(__0)) Fill(__0); Looked(__0); }
         }
 
         public static bool OnDemand => MapWork.Has(MapWork.Pieces) && PlaidMod.Settings.speedMapPieces; public static bool LetGo => MapWork.Has(MapWork.PieceMemory) && PlaidMod.Settings.speedMapPieceMemory;
         public static bool Check; public static long compared, wrong; public static long later, now, ahead, past, again, dropped, small, jumps, notReady; public static double nowMs, worstMs, aheadMs, smallMs; public static int worstOf, most; static string problem = "";
-        public static void Zero() { unneeded = asked = stays = empty = filled = asksSaved = missed = later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
+        public static void Zero() { unneeded = asked = stays = empty = filled = asksSaved = missed = later = now = ahead = past = again = dropped = small = jumps = notReady = compared = wrong = 0; floorsAhead = 0; floorViews = 0; floorsDropped = layersDropped = 0; nowMs = worstMs = aheadMs = smallMs = 0; worstOf = most = 0; }
         static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1e3 / Stopwatch.Frequency;
 
         static Of Get(MapDrawer d)
@@ -192,6 +192,7 @@ namespace GoneToPlaid
         static readonly List<int> need = new List<int>(), few = new List<int>();
         static void Frame(MapDrawer d)
         {
+            { long nowAt = Stopwatch.GetTimestamp(); if (lastFrame != 0) { double f = (nowAt - lastFrame) * 1e3 / Stopwatch.Frequency; if (f < 1000) frameMs += (f - frameMs) * 0.1; } lastFrame = nowAt; }
             bool demand = Demand(MapOf(d)), letGo = LetGo; if (!demand && !letGo || ModCompat.Small(MapOf(d))) return; var o = Get(d); if (o == null) return; var map = MapOf(d); int time = Environment.TickCount;
             var view = View(d); var sun = SunView(map, view); SunFrame() = -1;      // the game asks again when it draws, perhaps for a wider view
             int x0 = Math.Max(0, Math.Min(view.minX - Over, sun.minX)) / Section.Size, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + Over, sun.maxX) / Section.Size), z0 = Math.Max(0, Math.Min(view.minZ - Over, sun.minZ)) / Section.Size, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + Over, sun.maxZ) / Section.Size);
@@ -203,9 +204,10 @@ namespace GoneToPlaid
                 if (need.Count > 0)
                 {
                     long t = Stopwatch.GetTimestamp(); Make(o, map, need, need.Count >= 3); double ms = Ms(t); now += need.Count; nowMs += ms; if (need.Count > 20) jumps++; if (ms > worstMs) { worstMs = ms; worstOf = need.Count; }
+                    if (ms < 3) Ahead(o, map, x0, x1, z0, z1, time);      // (in a busy colony something changes in view in nearly every picture)
                 }
                 else Ahead(o, map, x0, x1, z0, z1, time);
-                if (OnDemand && o.list.Count > Keep) Drop(o, x0, x1, z0, z1, time);
+                if (OnDemand && o.list.Count > Keep) Drop(o, x0, x1, z0, z1, time); else if (Quiet && o.list.Count > FloorsKeep) DropFloors(o, map, time);
             }
             else if (need.Count > 0) foreach (int i in need) Made(o, i);
             if (letGo) Sweep(o, time);
@@ -223,8 +225,8 @@ namespace GoneToPlaid
         // the squares around the view, ring by ring
         static void Ahead(Of o, Map map, int x0, int x1, int z0, int z1, int time)
         {
-            var around = CellRect.FromLimits(x0, z0, x1, z1); if (around != o.around) { o.around = around; o.ring = 1; o.whole = false; o.reach = Reach(o, x0, x1, z0, z1); } if (o.whole) return;
-            long t = Stopwatch.GetTimestamp(); few.Clear(); int want = 1;
+            var around = CellRect.FromLimits(x0, z0, x1, z1); if (around != o.around) { o.around = around; o.ring = 1; o.floor = 0; o.floorsDone = false; o.whole = false; o.reach = Reach(o, x0, x1, z0, z1); } if (o.whole) return;
+            long t = Stopwatch.GetTimestamp(); if (!o.floorsDone && NextFloors(o, map, time, t, CellRect.FromLimits(x0 * Section.Size, z0 * Section.Size, x1 * Section.Size + Section.Size - 1, z1 * Section.Size + Section.Size - 1))) return; few.Clear(); int want = 1;
             while (true)
             {
                 int r = o.ring; if (r > o.reach) { o.whole = true; return; }
@@ -239,6 +241,30 @@ namespace GoneToPlaid
                 }
                 o.ring++;
             }
+        }
+
+        // As above, So below II: the same place one floor up and one floor down, before anything else. A change of floors asks for everything in view at once (126 squares, 0.3 to 1.1 s in one picture); made ahead, it only has to be drawn.
+        // While the game runs slowly a picture takes 100 ms and more: a small part of that is given to it, so it is ready after seconds and not after a minute.
+        static readonly int[] toFloor = { 1, -1 }; public static long floorsAhead; public static int floorViews; static long lastFrame; static double frameMs;
+        static bool NextFloors(Of o, Map map, int time, long t, CellRect v)
+        {
+            if (!Quiet) { o.floorsDone = true; return false; } var p = Floors.Of(map); if (p == null || p.count < 2) { o.floorsDone = true; return false; }
+            int band = p.BandOf(View(map.mapDrawer).CenterCell.z), n = 0; double most = Math.Min(6.0, Math.Max(AheadMs, frameMs * 0.06));
+            while (o.floor < toFloor.Length)
+            {
+                int b = band + toFloor[o.floor]; if (b >= 0 && b < p.count && Floors.Shown(p, b))
+                {
+                    int dz = (b - band) * p.slot, lo = b * p.slot, hi = lo + p.slot - 1, x0 = Math.Max(0, v.minX) / Section.Size, x1 = Math.Min(o.nx - 1, v.maxX / Section.Size), z0 = Math.Max(lo, v.minZ + dz) / Section.Size, z1 = Math.Min(o.nz - 1, Math.Min(hi, v.maxZ + dz) / Section.Size);
+                    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
+                        {
+                            int i = o.At(x, z); if (!AnyDirty(o.s[x, z])) { if (o.made[i] == 0) { Made(o, i); past++; } continue; }
+                            few.Clear(); few.Add(i); Make(o, map, few, false); o.seen[i] = time; few.Clear(); ahead++; floorsAhead++; n++; double ms = Ms(t); if (ms >= most) { aheadMs += ms; return true; }
+                        }
+                    floorViews++;
+                }
+                o.floor++;
+            }
+            o.floorsDone = true; return n > 0;
         }
 
         // ---------------- making squares ----------------
@@ -338,6 +364,31 @@ namespace GoneToPlaid
                 o.made[i] = 0; o.list[at] = o.list[o.list.Count - 1]; o.list.RemoveAt(o.list.Count - 1); dropped++; done++;
             }
         }
+        // Beside As above, So below II nothing was let go of: every square ever looked at stayed, on every floor, with 1 to 1.5 MB each. After 9,000 squares (20 minutes of looking around) that was more than 10 GB.
+        // Now squares that nobody has looked at for a minute go once there are more than FloorsKeep, except on the floor in view and right beside it. Only the pictures of layers that are nothing but pictures go; layers of other mods that hold on to their parts stay as they are.
+        // A square let go of is marked as changed, so whoever wants to draw it makes it first, and that mod is told that it changed.
+        public static int FloorsKeep = 1200; const int Minute = 60000; public static long floorsDropped, layersDropped;
+        static readonly Dictionary<Type, bool> justPicture = new Dictionary<Type, bool>();
+        static bool JustPicture(SectionLayer l)
+        {
+            var t = l.GetType(); if (justPicture.TryGetValue(t, out bool b)) return b; b = Plain(l);
+            for (var c = t; b && c != null && c != typeof(SectionLayer) && c != typeof(MapDrawLayer); c = c.BaseType) if (c.Assembly != typeof(Section).Assembly) foreach (var f in c.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) if (Holds(f.FieldType)) { b = false; break; }
+            return justPicture[t] = b;
+        }
+        // could this field keep a part of a picture?
+        static bool Holds(Type f) { if (f.IsPrimitive || f.IsEnum || f == typeof(string) || typeof(Def).IsAssignableFrom(f) || f == typeof(CellRect) || f == typeof(IntVec3) || f == typeof(IntVec2)) return false; if (f == typeof(Map) || f == typeof(Section)) return false; if (f.IsArray) return Holds(f.GetElementType()); if (f.IsGenericType) return f.GetGenericArguments().Any(Holds); return true; }
+        static void Looked(Section s) { var d = s.map?.mapDrawer; if (d == null || !all.TryGetValue(d, out var o)) return; int i = o.At(s.botLeft.x / Section.Size, s.botLeft.z / Section.Size); if ((uint)i >= (uint)o.seen.Length) return; o.seen[i] = Environment.TickCount; Made(o, i); }
+        static void DropFloors(Of o, Map map, int time)
+        {
+            var p = Floors.Of(map); if (p == null) return; int band = p.BandOf(View(map.mapDrawer).CenterCell.z);
+            for (int k = 0, done = 0; k < 64 && done < 3 && o.list.Count > FloorsKeep; k++)
+            {
+                if (o.drop >= o.list.Count) o.drop = 0; int at = o.drop, i = o.list[at]; if (time - o.seen[i] < Minute) { o.drop++; continue; } var s = o[i]; int b = p.BandOf(s.botLeft.z + Section.Size / 2);
+                if (Math.Abs(b - band) <= 1 && time - o.seen[i] < 5 * Minute || AnyDirty(s) && s.dirtyFlags != 0) { o.drop++; continue; }
+                int n = 0; foreach (var l in Layers(s)) if (l.Visible && l.subMeshes.Count > 0 && JustPicture(l)) { l.Dispose(); l.Dirty = true; n++; }
+                if (n > 0) { AnyDirty(s) = true; floorsTold?.Invoke(s); floorsDropped++; layersDropped += n; done++; } o.made[i] = 0; o.list[at] = o.list[o.list.Count - 1]; o.list.RemoveAt(o.list.Count - 1);
+            }
+        }
         // everything out of view, now; made again when it comes into view
         internal static int LetGoNow(MapDrawer d, bool shown)
         {
@@ -404,7 +455,7 @@ namespace GoneToPlaid
         public static string Report()
         {
             var sb = new System.Text.StringBuilder("map squares: "); if (problem != "") sb.Append("PROBLEM " + problem + "; "); if (!OnDemand && !LetGo && !Quiet) return sb.Append("the game's way").ToString(); if (Quiet) sb.Append("beside As above, So below II, on maps with more than " + QuietFrom + " squares: ");
-            return sb.Append($"{later:N0} only marked while loading ({empty:N0} without layers, {filled:N0} given theirs later); {asksSaved:N0} questions whether something changed not asked ({asked:N0} squares asked, {missed:N0} of them marked without a word, {stays:N0} kept for the next picture, {unneeded:N0} marks not needed for squares without layers);  {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms, {past:N0} by the game itself; at most {most:N0} there at once, {dropped:N0} let go again; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
+            return sb.Append($"{later:N0} only marked while loading ({empty:N0} without layers, {filled:N0} given theirs later); {asksSaved:N0} questions whether something changed not asked ({asked:N0} squares asked, {missed:N0} of them marked without a word, {stays:N0} kept for the next picture, {unneeded:N0} marks not needed for squares without layers);  {now:N0} made when they came into view ({again:N0} of them had changed out of view) in {nowMs:0.0} ms ({jumps} times more than 20 at once, the longest {worstMs:0.0} ms for {worstOf}), {ahead:N0} made ahead in {aheadMs:0} ms{(floorsAhead > 0 ? $" ({floorsAhead:N0} of them one floor up or down, {floorViews:N0} views ready)" : "")}, {past:N0} by the game itself; at most {most:N0} there at once, {dropped + floorsDropped:N0} let go again{(floorsDropped > 0 ? $" ({floorsDropped:N0} of floors, {layersDropped:N0} pictures)" : "")}; {small:N0} made small in {smallMs:0.0} ms; left for the main thread {notReady}" + (compared > 0 ? $"; compared {compared:N0}, wrong {wrong}" : "")).ToString();
         }
     }
 }

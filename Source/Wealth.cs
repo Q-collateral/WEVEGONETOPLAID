@@ -105,7 +105,7 @@ namespace GoneToPlaid
             [HarmonyPriority(Priority.Last)]
             static bool Prefix(WealthWatcher __instance, ref float __result, bool __runOriginal)
             {
-                if (!__runOriginal || !On || !Main) return true; var m = __instance.map; var top = m.terrainGrid.topGrid; var under = m.terrainGrid.foundationGrid; var fog = m.fogGrid.FogGrid_Unsafe; if (!fog.IsCreated) return true; int n = m.Size.x * m.Size.z; var worth = WealthWatcher.cachedTerrainMarketValue; if (n < 40000 || top.Length < n || under.Length < n || worth == null) return true;
+                if (!__runOriginal || !On || !Main) return true; var m = __instance.map; var top = TileNumbers.Tops(m); var under = TileNumbers.Founds(m); var fog = m.fogGrid.FogGrid_Unsafe; if (!fog.IsCreated) return true; int n = m.Size.x * m.Size.z; var worth = WealthWatcher.cachedTerrainMarketValue; if (n < 40000 || top.Length < n || under.Length < n || worth == null) return true;
                 const int unit = 1 << 14; int pieces = (n + unit - 1) / unit; if (found.Length < pieces) { int was = found.Length; Array.Resize(ref found, pieces); for (int i = was; i < pieces; i++) found[i] = new List<float>(); }
                 WorkScheduler.For(pieces, 1, (a, b) => { for (int c = a; c < b; c++) { var l = found[c]; l.Clear(); for (int i = c * unit, to = Math.Min(n, i + unit); i < to; i++) { var t = top[i]; var u = under[i]; if (t != null) { float v = worth[t.index]; if (v != 0f && !fog.IsSet(i)) l.Add(v); } if (u != null) { float v = worth[u.index]; if (v != 0f) l.Add(v); } } } });
                 float sum = 0f; for (int c = 0; c < pieces; c++) { var l = found[c]; for (int i = 0; i < l.Count; i++) sum += l[i]; l.Clear(); } __result = sum;

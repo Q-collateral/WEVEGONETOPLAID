@@ -147,13 +147,15 @@ namespace GoneToPlaid
                 oneByOne++;
             }
             else whole++;
-            deltas.Clear();
+            deltas.Clear(); if (n < Usual && deltas.Capacity > Roomy) { deltas.Capacity = 0; given += 12; }
         }
+        // both are made with room for every tile of the map: 0.93 GB on a map of 27 million tiles. After the first time only some thousands are ever in them
+        const int Usual = 65536, Roomy = 1 << 20; public static long given;
 
         public static void ClearSet(HashSet<IntVec3> set)
         {
-            if (set.Count == 0) return;   // already empty; nothing to wipe
-            set.Clear();
+            int n = set.Count; if (n > 0) set.Clear();   // already empty: nothing to wipe
+            if (n < Usual && set.EnsureCapacity(0) > Roomy) { set.TrimExcess(); given += 24; }
         }
     }
 }

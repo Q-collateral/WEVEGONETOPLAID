@@ -55,14 +55,16 @@ namespace GoneToPlaid
 
         // ---------------------------------------------------------------- one empty list for each tile
         // The game gives every tile a list with room for four things: 88 bytes a tile, also where nothing lies. Here an empty tile has no room (32 bytes), and the first thing gets room for one: 56 bytes less for an empty tile, 24 for one with a single thing.
-        static void AddSmall(List<Thing> l, Thing t) { if (l.Capacity == 0) l.Capacity = 1; l.Add(t); }
+        static void AddSmall(List<Thing> l, Thing t, ThingGrid g, IntVec3 c) { if (ReferenceEquals(l, nothing)) g.thingGrid[g.map.cellIndices.CellToIndex(c)] = l = new List<Thing>(1); if (l.Capacity == 0) l.Capacity = 1; l.Add(t); }
+        // (a preview of a map puts hardly anything anywhere: all its tiles share one empty list, and a tile gets its own with the first thing)
+        static readonly List<Thing> nothing = new List<Thing>(0); static bool shares;
         [HarmonyPatch(typeof(ThingGrid), "RegisterInCell")]
         static class Patch_First
         {
             static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
             {
-                var add = AccessTools.Method(typeof(List<Thing>), nameof(List<Thing>.Add)); int n = 0; var l = code.ToList(); foreach (var c in l) if (c.Calls(add)) { n++; c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(LoadMap), nameof(AddSmall)); }
+                var add = AccessTools.Method(typeof(List<Thing>), nameof(List<Thing>.Add)); int n = 0; var l = new List<CodeInstruction>(); foreach (var c in code) { if (c.Calls(add)) { n++; l.Add(new CodeInstruction(OpCodes.Ldarg_0) { labels = c.labels, blocks = c.blocks }); l.Add(new CodeInstruction(OpCodes.Ldarg_2)); l.Add(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(LoadMap), nameof(AddSmall)))); } else l.Add(c); } shares = n == 1;
                 if (n != 1) Log.Warning("[Gone to Plaid] ThingGrid.RegisterInCell looks different in this game version; lists of things grow the usual way."); return l;
             }
         }
@@ -72,6 +74,7 @@ namespace GoneToPlaid
             static bool Prepare() => PlaidMod.Settings.speedLoadPieces;
             static bool Prefix(ThingGrid __instance, Map __0)
             {
+                if (shares && ModCompat.Preview) { int k = __0.cellIndices.NumGridCells; __instance.map = __0; var e = new List<Thing>[k]; Array.Fill(e, nothing); __instance.thingGrid = e; PreviewRows.listsLeft += k; return false; }
                 if (!LoadWork.Has(LoadWork.Setup)) return true; int n = __0.cellIndices.NumGridCells; if (n < 40000) return true; var sw = Stopwatch.StartNew(); __instance.map = __0; var g = new List<Thing>[n];
                 WorkScheduler.For(n, 16384, (a, b) => { for (int i = a; i < b; i++) g[i] = new List<Thing>(); }); __instance.thingGrid = g; grids++; gridMs += sw.Elapsed.TotalMilliseconds; return false;
             }

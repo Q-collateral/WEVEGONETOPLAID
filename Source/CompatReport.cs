@@ -36,6 +36,16 @@ namespace GoneToPlaid
             foreach (var mod in LoadedModManager.RunningModsListForReading) { by.TryGetValue(mod.Name, out var x); by.Remove(mod.Name); sb.AppendLine($"{mod.Name}\t{mod.PackageIdPlayerFacing}\t{x.pieces?.Count ?? 0}\t{x.off?.Count ?? 0}\t{(x.off == null ? "" : string.Join("; ", x.off.OrderBy(q => q)))}\t{(x.pieces == null ? "" : string.Join("; ", x.pieces.OrderBy(q => q)))}"); }
             foreach (var kv in by) sb.AppendLine($"{kv.Key}\t?\t{kv.Value.pieces.Count}\t{kv.Value.off.Count}\t{string.Join("; ", kv.Value.off)}\t{string.Join("; ", kv.Value.pieces)}"); return sb.ToString();
         }
+        // for each code file of another mod: how many of the functions this mod changes it changes too
+        public static Dictionary<Assembly, int> Shared()
+        {
+            var r = new Dictionary<Assembly, int>(); foreach (var m in Harmony.GetAllPatchedMethods().ToList())
+            {
+                var info = Harmony.GetPatchInfo(m); if (info == null || !info.Owners.Any(Optimizations.IsMine)) continue; var here = new HashSet<Assembly>();
+                foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)) if (!Optimizations.IsMine(p.owner) && p.PatchMethod?.DeclaringType?.Assembly is Assembly a && here.Add(a)) r[a] = r.TryGetValue(a, out int n) ? n + 1 : 1;
+            }
+            return r;
+        }
         public static int overlaps;
 
         static string ModOf(MethodInfo m)
@@ -82,7 +92,7 @@ namespace GoneToPlaid
                     foreach (var p in info.Finalizers.Where(p => !Optimizations.IsMine(p.owner) && !ModCompat.OnlyPreviews(p))) theirs.Add(ModOf(p.PatchMethod) + " finalizer");
                     // a prefix of ours that can stand in for the method keeps a code change of theirs from running, and
                     // a prefix of theirs that can skip the method wouldn't stop ours: both matter; their postfixes don't
-                    bool theirsMatter = info.Prefixes.Any(p => !Optimizations.IsMine(p.owner) && !ModCompat.OnlyPreviews(p) && p.PatchMethod.ReturnType == typeof(bool))
+                    bool theirsMatter = info.Prefixes.Any(p => !Optimizations.IsMine(p.owner) && !ModCompat.OnlyPreviews(p) && p.PatchMethod.ReturnType == typeof(bool) && !(p.priority > Priority.Normal && GroupsFast.Harmless(p.PatchMethod)))
                         || info.Transpilers.Any(p => !Optimizations.IsMine(p.owner) && !ModCompat.OnlyPreviews(p));
                     var ourStandIns = info.Prefixes.Where(p => p.owner == mine.Id && p.PatchMethod.ReturnType == typeof(bool)).ToList();
                     string what = "";

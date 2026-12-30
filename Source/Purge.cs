@@ -40,8 +40,15 @@ namespace GoneToPlaid
             var (c, _, _) = Benchmark.PeakMemory.Now(); double limit = Limit; if (c < limit) return;
             // not again and again: only if it is five minutes ago and at least a twentieth more than what was left over then
             if (lastDone != 0 && (now - lastDone < 300 * Stopwatch.Frequency || c < lastAfter * 1.05)) return;
+            // Packing a heap of 30 GB stands still for 9 to 11 s. When nearly all of it is in use that gives next to nothing back (29 December: 1.4 GB and 0.4 GB of 50), so the game only stands still when there is something to gain; otherwise only what can be put together again is let go.
+            try { double gain = Gain(); if (gain < Math.Max(3072, c * 0.1)) { LetGoSoft(); lastDone = now; lastAfter = c; soft++; Log.Message($"[Gone to Plaid] Memory near the limit of {limit / 1024:0.#} GB ({c:N0} MB in use), but nearly all of it is needed: a clean-up would give back about {gain:N0} MB, so the game isn't stopped for it."); return; } } catch (Exception e) { Log.Warning("[Gone to Plaid] Freeing memory: " + e); return; }
             try { Now($"by itself, near the limit of {limit / 1024:0.#} GB"); Log.Message("[Gone to Plaid] Freed memory " + last); } catch (Exception e) { Log.Warning("[Gone to Plaid] Freeing memory: " + e); }
         }
+
+        // what a clean-up could give back, in MB: gaps and room held but empty, as of the last clean-up of the whole heap
+        public static int soft;
+        static double Gain() { var i = GC.GetGCMemoryInfo(GCKind.Any); return (Math.Max(0, i.FragmentedBytes) + Math.Max(0, i.TotalCommittedBytes - i.HeapSizeBytes)) / 1048576.0; }
+        static void LetGoSoft() { if (Current.ProgramState == ProgramState.Playing && Find.Maps != null) foreach (var m in Find.Maps) try { MapPieces.LetGoNow(m.mapDrawer, m == Find.CurrentMap); } catch { } try { PathMemory.LessSoon(); CostMaps.LessSoon(); } catch { } }
 
         public static One Now(string why)
         {

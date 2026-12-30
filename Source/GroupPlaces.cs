@@ -24,7 +24,7 @@ namespace GoneToPlaid
     public static class GroupPlaces
     {
         static bool On => (PlaidMod.Settings?.speedMapPieces ?? true) && MapGenerator.mapBeingGenerated != null && !Making.Off; public static long reused, asked, answered, areas, calculated;
-        public static string Report() => calculated == 0 ? "" : $"groups of junk and ruins: {calculated:N0} worked out, {reused:N0} used twice, conditions asked {asked:N0} times instead of {asked + answered:N0}"; public static void Zero() => reused = asked = answered = areas = calculated = 0;
+        public static string Report() => calculated == 0 ? "" : (GroupsFast.Report() is var r && r != "" ? r + "; " : "") + $"groups of junk and ruins: {calculated:N0} worked out, {reused:N0} used twice, conditions asked {asked:N0} times instead of {asked + answered:N0}"; public static void Zero() => reused = asked = answered = areas = calculated = 0;
 
         // ---------------- the first result is used
         static GenStep_Scatterer foundBy; static IntVec3 foundAt; static CellRect foundRect; static readonly List<GenStep_ScatterGroup.ThingSpawn> foundThings = new List<GenStep_ScatterGroup.ThingSpawn>(); static object foundPrefab; static int looking, putting; static GenStep_Scatterer puttingBy; static IntVec3 puttingAt;
@@ -39,13 +39,13 @@ namespace GoneToPlaid
         static class Patch_Putting
         {
             static IEnumerable<MethodBase> TargetMethods() { yield return AccessTools.DeclaredMethod(typeof(GenStep_ScatterGroup), "ScatterAt"); yield return AccessTools.DeclaredMethod(typeof(GenStep_ScatterGroupPrefabs), "ScatterAt"); }
-            static void Prefix(GenStep_Scatterer __instance, IntVec3 __0) { putting++; puttingBy = __instance; puttingAt = __0; } static void Finalizer() { putting--; puttingBy = null; Forget(); }
+            static void Prefix(GenStep_Scatterer __instance, IntVec3 __0) { putting++; puttingBy = __instance; puttingAt = __0; } static void Finalizer() { putting--; puttingBy = null; Forget(); GroupsFast.Changed(); }
         }
         static bool Known(GenStep_Scatterer by, IntVec3 at) => On && putting == 1 && looking == 0 && foundBy != null && ReferenceEquals(foundBy, by) && foundAt == at && ReferenceEquals(puttingBy, by) && puttingAt == at;
         [HarmonyPatch(typeof(GenStep_ScatterGroup), "CalculateScatterInformation")]
         static class Patch_Things
         {
-            static bool Prefix(GenStep_ScatterGroup __instance, IntVec3 __0, ref CellRect __2, List<GenStep_ScatterGroup.ThingSpawn> __3, ref bool __result) { answers.Clear(); if (!Known(__instance, __0) || foundThings.Count == 0) { calculated++; return true; } __2 = foundRect; __3.AddRange(foundThings); __result = true; reused++; Forget(); return false; }
+            static bool Prefix(GenStep_ScatterGroup __instance, IntVec3 __0, Map __1, ref CellRect __2, List<GenStep_ScatterGroup.ThingSpawn> __3, ref bool __result) { answers.Clear(); if (!Known(__instance, __0) || foundThings.Count == 0) { calculated++; if (!On || !GroupsFast.Can(__instance, __1)) return true; var map = __1; __result = GroupsFast.Work(__instance, __0, map, ref __2, __3, () => AllAllow(__instance, __0, map)); return false; } __2 = foundRect; __3.AddRange(foundThings); __result = true; reused++; Forget(); return false; }
             static void Postfix(GenStep_ScatterGroup __instance, IntVec3 __0, CellRect __2, List<GenStep_ScatterGroup.ThingSpawn> __3, bool __result) { if (looking == 0 || !__result || __3.Count == 0) return; foundBy = __instance; foundAt = __0; foundRect = __2; foundThings.Clear(); foundThings.AddRange(__3); }
         }
         [HarmonyPatch(typeof(GenStep_ScatterGroupPrefabs), "CalculateScatterInformation")]
@@ -58,6 +58,8 @@ namespace GoneToPlaid
         // ---------------- conditions once for each place, used areas as bits
         static readonly List<(ScattererValidator who, IntVec3 at, bool yes)> answers = new List<(ScattererValidator, IntVec3, bool)>();
         static bool Allows(ScattererValidator v, IntVec3 at, Map map) { if (!On) return v.Allows(at, map); foreach (var a in answers) if (ReferenceEquals(a.who, v) && a.at == at) { answered++; return a.yes; } bool yes = v.Allows(at, map); asked++; answers.Add((v, at, yes)); return yes; }
+        static readonly AccessTools.FieldRef<GenStep_Scatterer, bool> fallback = AccessTools.FieldRefAccess<GenStep_Scatterer, bool>("useFallback");
+        internal static bool AllAllow(GenStep_Scatterer s, IntVec3 at, Map map) { var l = fallback(s) ? s.fallbackValidators : s.validators; if (l != null) foreach (var v in l) if (!Allows(v, at, map)) return false; return true; }
         static readonly List<CellRect> none = new List<CellRect>(0), one = new List<CellRect> { default };
         static List<CellRect> Overlapping(List<CellRect> used, CellRect r) { if (!On || used.Count < 8) return used; areas++; if (!Used.Any(used, r, MapGenerator.mapBeingGenerated)) return none; one[0] = r; return one; }
         public static class Used

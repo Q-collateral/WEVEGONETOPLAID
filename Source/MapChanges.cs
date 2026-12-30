@@ -81,7 +81,12 @@ namespace GoneToPlaid
     {
         public sealed class Walk { public int region, regions, since, x0, z0, x1, z1; }
         public static long asked, calm, kept, compared, differ; public static bool Off, Every; internal static int turn;
-        internal static void Wrong(Pawn p) { if (differ++ == 0) Log.Warning("[Gone to Plaid] An enemy near " + p + " was missed; enemies nearby are looked for the game's way from now on."); if (!Every) Off = true; }
+        internal static void Wrong(Pawn p, int regions, Thing enemy)
+        {
+            if (differ++ == 0) { string more = ""; try { var root = p.Position.GetRegion(p.Map, (RegionType)14); var w = root == null ? null : MapChanges.Of(p.Map)?.walks is Walk[] all ? all[(root.id * 31 + regions) & all.Length - 1] : null; more = $" ({p.def.defName} of {p.Faction?.def.defName ?? "nobody"} at {p.Position}: {Benchmark.PawnStates.Seen(p)}; the enemy: {enemy} ({enemy?.def.defName}, {enemy?.def.size}) of {enemy?.Faction?.def.defName ?? "nobody"} at {enemy?.Position}: {Benchmark.PawnStates.Seen(enemy)}; {regions} regions, tiles looked at {w?.x0},{w?.z0} to {w?.x1},{w?.z1})"; } catch (Exception e) { more = " (" + e.Message + ")"; }
+                Log.Warning("[Gone to Plaid] An enemy near " + p + " was missed" + more + "; enemies nearby are looked for the game's way from now on."); }
+            if (!Every) Off = true;
+        }
         public static void Zero() => asked = calm = kept = compared = differ = 0;
         public static bool Calm(Pawn pawn, int regions)
         {
@@ -112,7 +117,7 @@ namespace GoneToPlaid
         public static void Changed(Map m, IntVec3 c) { if (!used || m?.regionGrid == null) return; var r = m.regionGrid.regionGrid[c.z * m.cellIndices.SizeX + c.x]; if (r != null && who[r.id & Slots - 1] == r.id + 1) who[r.id & Slots - 1] = 0; }
         public static int Open(Region r)
         {
-            int s = r.id & Slots - 1; if (who[s] == r.id + 1) return open[s]; var m = r.Map; var g = m.regionGrid.regionGrid; var roofs = m.roofGrid.roofGrid; int w = m.cellIndices.SizeX, n = 0; var e = r.extentsClose; for (int z = e.minZ; z <= e.maxZ; z++) for (int i = z * w + e.minX, k = z * w + e.maxX; i <= k; i++) if (ReferenceEquals(g[i], r) && roofs[i] == null) n++;
+            int s = r.id & Slots - 1; if (who[s] == r.id + 1) return open[s]; var m = r.Map; var g = m.regionGrid.regionGrid; var roofs = TileNumbers.Roofs(m); int w = m.cellIndices.SizeX, n = 0; var e = r.extentsClose; for (int z = e.minZ; z <= e.maxZ; z++) for (int i = z * w + e.minX, k = z * w + e.maxX; i <= k; i++) if (ReferenceEquals(g[i], r) && roofs[i] == null) n++;
             counted++; used = true; who[s] = r.id + 1; open[s] = (short)n; return n;
         }
         // (for the snapshots: is a number kept for this region, and which?)

@@ -196,7 +196,10 @@ namespace GoneToPlaid.Benchmark
         // settle it are asked about one by one. (All positions lie in one row, four are looked at in one go.)
         public static int CalmIn(Pawn me, int x0, int z0, int x1, int z1)
         {
-            if (!On || number == null || relationsOld) return 0; int n = number(me); if (n == 0 || !Mine(me, n)) return 0; int g = G[n], left = 48; bool plain = (B[n] & Special) == 0 && g != 0; var a = slots[n >> 16]; int s = a.Start, i = s + 1, end = s + a.end; x0 = Math.Max(x0, 0); z0 = Math.Max(z0, 0); var low = Vector128.Create((ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0); ushort w = (ushort)Math.Max(0, x1 - x0), h = (ushort)Math.Max(0, z1 - z0); var most = Vector128.Create(w, h, w, h, w, h, w, h);
+            if (!On || number == null || relationsOld) return 0; int n = number(me); if (n == 0 || !Mine(me, n)) return 0; int g = G[n], left = 48; bool plain = (B[n] & Special) == 0 && g != 0; var a = slots[n >> 16];
+            // somebody who takes up more than one tile reaches into these tiles from further away, and somebody who isn't in the table can't be found in it: both are asked about one by one (a troll's enemy was missed, 29 December)
+            if (a.bigs.Count > 0 && !CalmAmong(a.bigs, me, x0, z0, x1, z1, ref left)) return 0; if (Strangers(a, me.Map.listerThings.ThingsInGroup(ThingRequestGroup.Pawn)) is List<Pawn> odds && !CalmAmong(odds, me, x0, z0, x1, z1, ref left)) return 0;
+            int s = a.Start, i = s + 1, end = s + a.end; x0 = Math.Max(x0, 0); z0 = Math.Max(z0, 0); var low = Vector128.Create((ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0, (ushort)x0, (ushort)z0); ushort w = (ushort)Math.Max(0, x1 - x0), h = (ushort)Math.Max(0, z1 - z0); var most = Vector128.Create(w, h, w, h, w, h, w, h);
             for (; i <= end; i += 4)
             {
                 var v = Vector128.Load((ushort*)(P + i)) - low; uint m = Vector128.Equals(Vector128.Equals(Vector128.Min(v, most), v).AsInt32(), Vector128<int>.AllBitsSet).ExtractMostSignificantBits();
@@ -204,6 +207,12 @@ namespace GoneToPlaid.Benchmark
             }
             return 1;
         }
+        static bool CalmAmong(List<Pawn> l, Pawn me, int x0, int z0, int x1, int z1, ref int left)
+        {
+            for (int i = 0; i < l.Count; i++) { var p = l[i]; if (ReferenceEquals(p, me) || !p.Spawned) continue; var c = p.Position; int r = Math.Max(p.def.size.x, p.def.size.z); if (c.x + r < x0 || c.x - r > x1 || c.z + r < z0 || c.z - r > z1) continue; if (--left < 0 || GenHostility.HostileTo(p, me)) return false; }
+            return true;
+        }
+        internal static string Seen(Thing t) { if (t is not Pawn p) return "not a pawn"; int n = number == null ? 0 : number(p); bool mine = n != 0 && Mine(p, n); return $"in the table {mine}{(mine ? $", here {(A[n] & Here) != 0}, special {(B[n] & Special) != 0}, noted at {(ushort)P[n]}, {P[n] >> 16}, faction's number {G[n]}" : "")}"; }
         // Is there an active threat among the plain enemies of this pawn's faction? Yes is an answer; no only means that the others have to be looked at.
         public static bool PlainThreat(Pawn me)
         {
@@ -250,7 +259,7 @@ namespace GoneToPlaid.Benchmark
         public static int Around(Map m, int x0, int z0, int x1, int z1, Pawn[] got, int upTo = 8000)
         {
             if (!On || number == null || !main || !(Find(m.mapPawns) is Area a) || a.end > upTo) return -1; var all = m.listerThings.ThingsInGroup(ThingRequestGroup.Pawn); if (a.bigs.Count > 0 && Close(a.bigs, x0, z0, x1, z1)) return -1;
-            if (all.Count != a.end - a.holes) { if (a.strangersAt != moves + odd || a.strangersThere != all.Count) { a.strangers.Clear(); for (int i = 0; i < all.Count; i++) { var p = (Pawn)all[i]; int n = number(p); if (n == 0 || !Mine(p, n)) a.strangers.Add(p); } a.strangersAt = moves + odd; a.strangersThere = all.Count; } if (a.strangers.Count > 64 || Close(a.strangers, x0, z0, x1, z1)) return -1; }
+            if (Strangers(a, all) is List<Pawn> odds && (odds.Count > 64 || Close(odds, x0, z0, x1, z1))) return -1;
             x0 = Math.Max(x0, 0); z0 = Math.Max(z0, 0); if (x1 < x0 || z1 < z0) return 0; int s = a.Start, end = s + a.end, h = 0; int low = z0 << 16 | x0, most = z1 - z0 << 16 | x1 - x0;
             if (!Vector256.IsHardwareAccelerated) { for (int i = s + 1; i <= end; i++) { int p = P[i]; if ((ushort)((ushort)p - x0) <= x1 - x0 && (ushort)((p >> 16) - z0) <= z1 - z0 && a.who[i - s] is Pawn w) { if (h == got.Length) return -1; got[h++] = w; } } return h; }
             var lo = Vector256.Create(low).AsUInt16(); var hi = Vector256.Create(most).AsUInt16();
@@ -262,6 +271,12 @@ namespace GoneToPlaid.Benchmark
                 while (b != 0) { int k = i + System.Numerics.BitOperations.TrailingZeroCount(b); b &= b - 1; if (k > end || (A[k] & Here) == 0 || a.who[k - s] is not Pawn w) continue; if (h == got.Length) return -1; got[h++] = w; }
             }
             return h;
+        }
+        // those on the map who aren't in the table; null when there is nobody
+        static List<Pawn> Strangers(Area a, List<Thing> all)
+        {
+            if (all.Count == a.end - a.holes) return null; if (a.strangersAt != moves + odd || a.strangersThere != all.Count) { a.strangers.Clear(); for (int i = 0; i < all.Count; i++) { var p = (Pawn)all[i]; int n = number(p); if (n == 0 || !Mine(p, n)) a.strangers.Add(p); } a.strangersAt = moves + odd; a.strangersThere = all.Count; }
+            return a.strangers.Count == 0 ? null : a.strangers;
         }
         static void ForgetSides() { Array.Clear(sides); Array.Clear(near); }
         static bool Close(List<Pawn> l, int x0, int z0, int x1, int z1) { for (int i = 0; i < l.Count; i++) { var p = l[i]; var c = p.Position; int r = Math.Max(p.def.size.x, p.def.size.z); if (c.x + r >= x0 && c.x - r <= x1 && c.z + r >= z0 && c.z - r <= z1) return true; } return false; }

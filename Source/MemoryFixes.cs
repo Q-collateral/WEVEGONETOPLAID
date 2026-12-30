@@ -56,6 +56,7 @@ namespace GoneToPlaid
 
         static void Postfix(Map __result)
         {
+            try { StatCacheFixes.EmptyBig("a map was made"); } catch { }
             if (__result?.listerThings == null || MapGenPresize.grown == 0) return;
             try
             {

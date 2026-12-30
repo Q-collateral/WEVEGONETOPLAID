@@ -1,347 +1,141 @@
 # Mod compatibility
 
-For RimWorld 1.7. The mod is a beta: back up your saves.
+For RimWorld 1.7.5041, with the mods as they were on 27 December 2026. The mod is a beta: back up your saves.
 
-- 🔵 **Blue, compatible:** played together with this mod, and no problem is known.
-- 🟡 **Yellow, in testing:** its code was looked at. It can work, but problems are possible.
-- 🔴 **Red, not tested or not compatible:** a mod that isn't on this list, or one with a known problem.
+- 🔴 **Red:** not tested or not compatible.
+- 🟡 **Yellow:** in testing, problems are possible.
+- 🔵 **Blue:** compatible.
 
-The mod's own window uses the same colors. No mod counts as compatible yet: they haven't been played with for long enough.
+The mod's own window uses the same colors. The mods in testing haven't been played with for long enough yet.
+
+**Updates:** the mod recognizes when another mod has changed since this list was made. It then says so and doesn't count it as compatible any more. It also looks at the code of mods that aren't on this list and tells you how much they share with it.
+
+Each name is a link to the mod on the Steam Workshop. Mods that get special treatment are explained [on the main page](README.md#mods-with-work-of-their-own).
 
 You can [send in your mod list](https://github.com/Q-collateral/WEVEGONETOPLAID/issues/new?template=mod_list.yml).
 
-## 🟡 In testing (333)
+## 🟡 In testing (232)
 
-- Achtung!
-- Achtung! Expanded
-- Adaptive Storage Framework
-- Advanced Mechanitor Implants/Equipment
-- Advanced Mechanoids
-- Alpha Animals
-- Alpha Animals Retextured
-- Alpha Armoury
-- Alpha Biomes
-- Alpha Books
-- Alpha Crafts
-- Alpha Genes
-- Alpha Genes Facial Animation
-- Alpha Implants
-- Alpha Mechs
-- Alpha Memes
-- Alpha Prefabs
-- Alpha Props - Parks and Gardens
-- Alpha Skills
-- Altered Carbon 2: ReSleeved
-- Ancient Mech Armors
-- Ancot Library
-- Apex Mechanoids
-- Archotech Expanded Prosthetics
-- Archotech Genetics
-- Archotech Weaponry (Continued)
-- Archotech+ (Continued)
-- Armor Platform Framework
-- Arsenal - Orbital Security
-- Arsenal - The Juggernaut
-- As above, So below II
-- \[AV\] Framework
-- \[AV\] Kosmian Xenotype
-- Beliar Xenotype
-- Better Map Sizes
-- Big and Small - Framework
-- Big and Small - Genes & More
-- Big and Small - More Xenotypes
-- Big and Small - Races
-- Big and Small - Unique Weapons
-- Big and Small - Visible Pants Framework
-- Big and Small - Weapons
-- Big and Small Furniture
-- Biomes! Bees
-- Biomes! Caverns
-- Biomes! Core
-- Biomes! Fossils
-- Biomes! Framework
-- Biomes! Islands
-- Biomes! Oasis
-- Biomes! Polluted Lands
-- Biomes! Prehistoric
-- Bionic modularity
-- Biotech Mechanoid Retexture
-- Cash Register (Continued)
-- Character Editor
-- Combat Extended
-- Combat Extended Armors
-- Combat Extended Armory
-- Combat Extended Attachments
-- Combat Extended Guns
-- Combat Extended Melee
-- Compatibility Patch for Integrated Implants and Bionic Modularity
-- Crypto Bionics \[Forked\]
-- Custom Weapons Expanded
-- Customize Weapon
-- Cyberpunk 2020 Traits and Backstories
-- D-FunctionalAmmunition Library
-- Dark Ages : Beasts and Monsters
-- Det's Xenotypes - Avaloi
-- Det's Xenotypes - Boglegs
-- Det's Xenotypes - Brawnum
-- Det's Xenotypes - Buzzers
-- Det's Xenotypes - Half-foot
-- Det's Xenotypes - Keshig
-- Det's Xenotypes - Stoneborn
-- Det's Xenotypes - Venators
-- \[DG\]More Door Variants
-- Dubs Bad Hygiene
-- EBSG Framework
-- Eccentric Tech - Core
-- Eccentric Tech - Foxy's Armory 2.0
-- Eeri Alien Race
-- Emergency Force Field
-- Exosuit Framework
-- Expanded Prosthetics and Organ Engineering - Forked
-- Faction - Orbiters
-- Fairy Xenotype
-- Features Gap Fix
-- Field Tents
-- Follow the Vein
-- Fortified Features Framework
-- Geist Xenotype
-- Gene Data Center
-- Geological Landforms
-- HALO - UNSC Faction \[Continued\] + All Patches
-- Harmony
-- Hemophage Warcasket
-- Highborn Xenotype
-- Hospitality (Continued)
-- Hospitality - Invite to Stay
-- Hospitality: Casino
-- Hospitality: Spa
-- Hospitality: Storefront
-- Hospitality: Vending machines
-- Humanoid Alien Races
-- Impact Weaponry - Reloaded
-- Implant Salvage
-- Integrated Implants
-- Integrated Implants - Crypto Bionics Modular Compatibility
-- Integrated Implants - EPOE Modular Compatibility
-- Interaction Bubbles
-- Interaction Bubbles Performance Patch
-- Kabouter Xenotype
-- Korg Xenotype
-- \[KT\] Drop Pod Retexture
-- \[LTO\] Colony Groups
-- Machines of War
-- Map Preview
-- Map Vehicles
-- \[MAP\]机械族机械师 Mechanoid Mechanitor (1.7)
-- Mechanitor's Weapons
-- Mechanoid Hive Style
-- Mechanoid Invaders
-- Mechanoid Repurposing
-- Mechanoid Upgrades
-- Mechanoid Upgrades - Anomaly
-- Mechanoid Upgrades - Archotech
-- Mechlink Reinforcement
-- Medic Warcasket
-- Medieval Adventures: Implants
-- Medieval Overhaul
-- Milira Race
-- Milira Race Gene Patch
-- Milira Tech: Milian Modification
-- Mine Sight
-- More Archotech Implants
-- More Mechanoids (Continued)
-- More Phytokin Xenotypes
-- More Vanilla Biomes
-- Nephilim Xenotype Reborn
-- Obsidia Expansion
-- Obsidia Expansion - Arachnas Xenotype
-- Obsidia Expansion - Axotl Xenotype
-- Obsidia Expansion - Ceratons Xenotype
-- Obsidia Expansion - Gene Archive
-- Obsidia Expansion - Liches Xenotype
-- Obsidia Expansion - Mothoids Xenotype
-- Obsidia Expansion - Nanomorph Xenotype
-- Obsidia Expansion - Slimes Xenotype
-- Obsidia Expansion - Tortle Xenotype
-- Obsidia Expansion \[HQ\]
-- Odyssey Additions
-- Outer Rim - Core
-- Outer Rim - Galactic Empire
-- Outer Rim - Rebel Alliance
-- Overlord Warcasket
-- Pesky's Bulwark Xenotype
-- Pesky's Petrikin Xenotype
-- Phase Weaponry
-- Pick Up And Haul - Continued
-- Psion Xenotype
-- Psychic ♛ Implants
-- \[qsx\] Insectoids: Lore Realized
-- ReBuild: Doors and Corners
-- ReGrowth 2
-- ReGrowth: Boiling
-- ReGrowth: Extinct Animals
-- Replace Stuff
-- Replace Stuff - Continued
-- ReplaceLib
-- ReSplice: Charmweavers
-- ReSplice: Core
-- Rimsenal - Augmented Vanilla Pack
-- Rimsenal - Security Pack
-- Rimsenal Faction Pack - Spacer
-- Rimsenal Xenotype Pack - Askbarn
-- Rimsenal Xenotype Pack - Dioktri
-- Rimsenal Xenotype Pack - Harana
-- Rimsenal Xenotype Pack - Zohar
-- RIMSPARTAN-II Augmentation Procedures(边缘斯巴达二期强化手术)
-- Roo's Faun Xenotype
-- Roo's Minotaur Xenotype
-- Roo's Satyr Xenotype
-- RunAndGun - Continued
-- \[sbz\] Archotech Brain
-- \[sbz\] Mechanoid Bench
-- \[sbz\] Neat Storage
-- Seraphim Xenotype Reborn
-- Shipcracker Warcasket
-- Smarter Construction
-- Star Wars Retheme: Vanilla Factions Expanded - Deserters
-- Star Wars Retheme: Vanilla Factions Expanded - Empire
-- Starlet Xenotype
-- Storage Priorities
-- \[SYR\] Processor Framework - Legacy Edition
-- Tabula Rasa
-- Technical map Vehicles
-- Techwear
-- The Dead Man's Switch
-- The Dead Man's Switch - Additional Upgrades
-- The Dead Man's Switch - Advanced Rifles 2
-- The Dead Man's Switch - AncientCorps
-- The Dead Man's Switch - Legion
-- The Dead Man's Switch - Medium Caliber Multi-Purpose AutoCannon Program
-- The Dead Man's Switch - MobileDragoon
-- The Dead Man's Switch - Motorized
-- The Dead Man's Switch - Power Armor Expanded
-- The Dead Man's Switch - Renegade Clan
-- The Dead Man's Switch - Synthetic
-- The Dead Man's Switch - Synthetic Become Human
-- The Dead Man's Switch - Synthriada
-- The Dead Man's Switch-Assistance Combat Mech II
-- The Dead Man's Switch-AutoCannon Series II
-- The Relic - Digital Soul Chip
-- Thrumborn
-- Toxin Warcasket
-- Unique Melee Weapons
-- Unique Weapons Unbound
-- Utility Columns (Continued)
-- Vachunter Pack
-- VacSlipsuit
-- Van's Ogrok Xenotype
-- Vanilla Animals Expanded
-- Vanilla Animals Expanded — Endangered
-- Vanilla Animals Expanded — Royal Animals
-- Vanilla Animals Expanded — Waste Animals
-- Vanilla Anomaly Expanded - Insanity
-- Vanilla Apparel Expanded
-- Vanilla Apparel Expanded — Accessories
-- Vanilla Armour Expanded
-- Vanilla Arsenal
-- Vanilla Brewing Expanded
-- Vanilla Brewing Expanded - Coffees and Teas
-- Vanilla Chemfuel Expanded
-- Vanilla Cooking Expanded
-- Vanilla Cooking Expanded - Haute
-- Vanilla Cooking Expanded - Stews
-- Vanilla Cooking Expanded - Sushi
-- Vanilla Expanded Framework
-- Vanilla Factions Expanded - Deserters
-- Vanilla Factions Expanded - Empire
-- Vanilla Factions Expanded - Pirates
-- Vanilla Fishing Expanded
-- Vanilla Fishing Expanded - Fishing Treasures AddOn
-- Vanilla Food Variety Expanded
-- Vanilla Furniture Expanded
-- Vanilla Furniture Expanded - Architect
-- Vanilla Furniture Expanded - Art
-- Vanilla Furniture Expanded - Factory
-- Vanilla Furniture Expanded - Farming
-- Vanilla Furniture Expanded - Medical Module
-- Vanilla Furniture Expanded - Power
-- Vanilla Furniture Expanded - Production
-- Vanilla Furniture Expanded - Props and Decor
-- Vanilla Furniture Expanded - Security
-- Vanilla Furniture Expanded - Spacer Module
-- Vanilla Genetics Expanded
-- Vanilla Gravship Expanded - Chapter 1
-- Vanilla Gravship Expanded - Chapter 2
-- Vanilla Helixien Gas Expanded
-- Vanilla Ideology Expanded - Anima Theme
-- Vanilla Ideology Expanded - Dryads
-- Vanilla Ideology Expanded - Hats and Rags
-- Vanilla Ideology Expanded - Icons and Symbols
-- Vanilla Ideology Expanded - Memes and Structures
-- Vanilla Ideology Expanded - Relics and Artifacts
-- Vanilla Ideology Expanded - Sophian Style
-- Vanilla Ideology Expanded - Splits and Schisms
-- Vanilla Landmarks Expanded
-- Vanilla Nutrient Paste Expanded
-- Vanilla Outposts Expanded
-- Vanilla Persona Weapons Expanded
-- Vanilla Plants Expanded
-- Vanilla Plants Expanded - Flowers
-- Vanilla Plants Expanded - More Plants
-- Vanilla Plants Expanded - Mushrooms
-- Vanilla Plants Expanded - Succulents
-- Vanilla Psycasts Expanded
-- Vanilla Psycasts Expanded - Hemosage
-- Vanilla Psycasts Expanded - Puppeteer
-- Vanilla Psycasts Expanded - Runesmith
-- Vanilla Quests Expanded - Ancients
-- Vanilla Quests Expanded - Cryptoforge
-- Vanilla Quests Expanded - Deadlife
-- Vanilla Quests Expanded - Drone Factory
-- Vanilla Quests Expanded - The Generator
-- Vanilla Races Expanded - Archon
-- Vanilla Races Expanded - Custom Icons
-- Vanilla Races Expanded - Genie
-- Vanilla Races Expanded - Highmate
-- Vanilla Races Expanded - Hussar
-- Vanilla Races Expanded - Insector
-- Vanilla Races Expanded - Lycanthrope
-- Vanilla Races Expanded - Phytokin
-- Vanilla Races Expanded - Pigskin
-- Vanilla Races Expanded - Sanguophage
-- Vanilla Races Expanded - Saurid
-- Vanilla Races Expanded - Starjack
-- Vanilla Races Expanded - Waster
-- Vanilla Ranching Expanded
-- Vanilla Recycling Expanded
-- Vanilla Skills Expanded
-- Vanilla Social Interactions Expanded
-- Vanilla Storytellers Expanded - Igor Invader (Continued)
-- Vanilla Traits Expanded
-- Vanilla Vehicles Expanded
-- Vanilla Vehicles Expanded - Tier 3
-- Vanilla Vehicles Expanded - Upgrades
-- Vanilla Weapons Expanded
-- Vanilla Weapons Expanded - Bioferrite
-- Vanilla Weapons Expanded - Coilguns
-- Vanilla Weapons Expanded - Frontier
-- Vanilla Weapons Expanded - Grenades
-- Vanilla Weapons Expanded - Heavy Weapons
-- Vanilla Weapons Expanded - Laser
-- Vanilla Weapons Expanded - Makeshift
-- Vanilla Weapons Expanded - Non-Lethal
-- Vanilla Weapons Expanded - Quickdraw
-- Vanilla Weapons Expanded - Tribal
-- Vanometric Generator
-- Vehicle Framework
-- Vehicle Map Framework
-- Vehicle Physics
-- VehicleRaid Framework
-- Verse Xenotypes - Core Worlders
-- VVE - Deconstructable Vehicles Junk
-- Wilhelm's Cybernetica Cohort
-- WooTech Industries
-- World Feature Highlighter
-- WVC - Xenotypes and Genes
-- Xenotype: Arcn
-- ZeroCostImplants
+|   |   |   |
+|---|---|---|
+| [Achtung!](https://steamcommunity.com/sharedfiles/filedetails/?id=730936602) | [Achtung! Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3828714435) | [Adaptive Storage Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3033901359) |
+| [Advanced Mechanitor Implants/Equipment](https://steamcommunity.com/sharedfiles/filedetails/?id=3783295069) | [Advanced Mechanoids](https://steamcommunity.com/sharedfiles/filedetails/?id=3271746828) | [Alpha Animals](https://steamcommunity.com/sharedfiles/filedetails/?id=1541721856) |
+| [Alpha Armoury](https://steamcommunity.com/sharedfiles/filedetails/?id=3622294464) | [Alpha Biomes](https://steamcommunity.com/sharedfiles/filedetails/?id=1841354677) | [Alpha Books](https://steamcommunity.com/sharedfiles/filedetails/?id=3403180654) |
+| [Alpha Crafts](https://steamcommunity.com/sharedfiles/filedetails/?id=3382446150) | [Alpha Genes](https://steamcommunity.com/sharedfiles/filedetails/?id=2891845502) | [Alpha Genes Facial Animation](https://steamcommunity.com/sharedfiles/filedetails/?id=3751293981) |
+| [Alpha Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3275091331) | [Alpha Mechs](https://steamcommunity.com/sharedfiles/filedetails/?id=2973169158) | [Alpha Memes](https://steamcommunity.com/sharedfiles/filedetails/?id=2661356814) |
+| [Alpha Prefabs](https://steamcommunity.com/sharedfiles/filedetails/?id=3070780021) | [Alpha Skills](https://steamcommunity.com/sharedfiles/filedetails/?id=3448953006) | [Altered Carbon 2: ReSleeved](https://steamcommunity.com/sharedfiles/filedetails/?id=2196278117) |
+| [Ancient Mech Armors](https://steamcommunity.com/sharedfiles/filedetails/?id=2899467256) | [Ancot Library](https://steamcommunity.com/sharedfiles/filedetails/?id=2988801276) | [Apex Mechanoids](https://steamcommunity.com/sharedfiles/filedetails/?id=3792325789) |
+| [Archotech+ (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=2270493883) | [Archotech Expanded Prosthetics](https://steamcommunity.com/sharedfiles/filedetails/?id=1467604976) | [Archotech Genetics](https://steamcommunity.com/sharedfiles/filedetails/?id=2995858859) |
+| [Archotech Weaponry (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3312021019) | [Armor Platform Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3793330491) | [As above, So below II](https://steamcommunity.com/sharedfiles/filedetails/?id=3776015553) |
+| [\[AV\] Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3237129936) | [\[AV\] Kosmian Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3774474578) | [Better Map Sizes](https://steamcommunity.com/sharedfiles/filedetails/?id=2099101052) |
+| [Big and Small - Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=2925432336) | [Big and Small - Unique Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3832260439) | [Big and Small - Visible Pants Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3821202322) |
+| [Big and Small Furniture](https://steamcommunity.com/sharedfiles/filedetails/?id=3024478368) | [Biomes! Bees](https://steamcommunity.com/sharedfiles/filedetails/?id=3745522952) | [Biomes! Caverns](https://steamcommunity.com/sharedfiles/filedetails/?id=2969748433) |
+| [Biomes! Core](https://steamcommunity.com/sharedfiles/filedetails/?id=2038000893) | [Biomes! Fossils](https://steamcommunity.com/sharedfiles/filedetails/?id=3100958580) | [Biomes! Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3709492514) |
+| [Biomes! Islands](https://steamcommunity.com/sharedfiles/filedetails/?id=2038001322) | [Biomes! Oasis](https://steamcommunity.com/sharedfiles/filedetails/?id=2538518381) | [Biomes! Polluted Lands](https://steamcommunity.com/sharedfiles/filedetails/?id=3390196656) |
+| [Biomes! Prehistoric](https://steamcommunity.com/sharedfiles/filedetails/?id=2860715703) | [Bionic modularity](https://steamcommunity.com/sharedfiles/filedetails/?id=3589154549) | [Cash Register (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3509487668) |
+| [Character Editor](https://steamcommunity.com/sharedfiles/filedetails/?id=1874644848) | [Combat Extended](https://steamcommunity.com/sharedfiles/filedetails/?id=3495749827) | [Crypto Bionics \[Forked\]](https://steamcommunity.com/sharedfiles/filedetails/?id=3587732096) |
+| [Custom Weapons Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3560528949) | [Customize Weapon](https://steamcommunity.com/sharedfiles/filedetails/?id=3550585103) | [Dark Ages : Beasts and Monsters](https://steamcommunity.com/sharedfiles/filedetails/?id=3472275628) |
+| [Det's Xenotypes - Avaloi](https://steamcommunity.com/sharedfiles/filedetails/?id=3199692643) | [Det's Xenotypes - Boglegs](https://steamcommunity.com/sharedfiles/filedetails/?id=3146564944) | [Det's Xenotypes - Stoneborn](https://steamcommunity.com/sharedfiles/filedetails/?id=2888722722) |
+| [D-FunctionalAmmunition Library](https://steamcommunity.com/sharedfiles/filedetails/?id=3460442482) | [\[DG\]More Door Variants](https://steamcommunity.com/sharedfiles/filedetails/?id=3832293718) | [Dubs Bad Hygiene](https://steamcommunity.com/sharedfiles/filedetails/?id=836308268) |
+| [EBSG Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3112549163) | [Eccentric Tech - Core](https://steamcommunity.com/sharedfiles/filedetails/?id=2552623545) | [Eccentric Tech - Foxy's Armory 2.0](https://steamcommunity.com/sharedfiles/filedetails/?id=2552628608) |
+| [Eeri Alien Race](https://steamcommunity.com/sharedfiles/filedetails/?id=3861251497) | [Emergency Force Field](https://steamcommunity.com/sharedfiles/filedetails/?id=3856635872) | [Exosuit Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3352894993) |
+| [Expanded Prosthetics and Organ Engineering - Forked](https://steamcommunity.com/sharedfiles/filedetails/?id=1949064302) | [Features Gap Fix](https://steamcommunity.com/sharedfiles/filedetails/?id=3753339482) | [Field Tents](https://steamcommunity.com/sharedfiles/filedetails/?id=3823513030) |
+| [Follow the Vein](https://steamcommunity.com/sharedfiles/filedetails/?id=2923356196) | [Fortified Features Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3498575851) | [Gene Data Center](https://steamcommunity.com/sharedfiles/filedetails/?id=3861825968) |
+| [Geological Landforms](https://steamcommunity.com/sharedfiles/filedetails/?id=2773943594) | [HALO - UNSC Faction \[Continued\] + All Patches](https://steamcommunity.com/sharedfiles/filedetails/?id=3861780903) | [Hemophage Warcasket](https://steamcommunity.com/sharedfiles/filedetails/?id=3844425399) |
+| [Highborn Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3380776687) | [Hospitality - Invite to Stay](https://steamcommunity.com/sharedfiles/filedetails/?id=3783522506) | [Hospitality: Casino](https://steamcommunity.com/sharedfiles/filedetails/?id=2939292644) |
+| [Hospitality (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3509486825) | [Hospitality: Spa](https://steamcommunity.com/sharedfiles/filedetails/?id=2971831654) | [Hospitality: Storefront](https://steamcommunity.com/sharedfiles/filedetails/?id=2952321484) |
+| [Hospitality: Vending machines](https://steamcommunity.com/sharedfiles/filedetails/?id=3014885065) | [Humanoid Alien Races](https://steamcommunity.com/sharedfiles/filedetails/?id=839005762) | [Implant Salvage](https://steamcommunity.com/sharedfiles/filedetails/?id=3790499628) |
+| [Integrated Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3223443793) | [Interaction Bubbles](https://steamcommunity.com/sharedfiles/filedetails/?id=1516158345) | [Interaction Bubbles Performance Patch](https://steamcommunity.com/sharedfiles/filedetails/?id=3859512990) |
+| [\[KT\] Drop Pod Retexture](https://steamcommunity.com/sharedfiles/filedetails/?id=3862860067) | [\[LTO\] Colony Groups](https://steamcommunity.com/sharedfiles/filedetails/?id=2345493945) | [Machines of War](https://steamcommunity.com/sharedfiles/filedetails/?id=2853559638) |
+| [\[MAP\]机械族机械师 Mechanoid Mechanitor (1.7)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811415429) | [Map Preview](https://steamcommunity.com/sharedfiles/filedetails/?id=2800857642) | [Mechanoid Hive Style](https://steamcommunity.com/sharedfiles/filedetails/?id=3844916996) |
+| [Mechanoid Invaders](https://steamcommunity.com/sharedfiles/filedetails/?id=3418853181) | [Mechanoid Repurposing](https://steamcommunity.com/sharedfiles/filedetails/?id=3799572082) | [Mechanoid Upgrades](https://steamcommunity.com/sharedfiles/filedetails/?id=3365118555) |
+| [Medic Warcasket](https://steamcommunity.com/sharedfiles/filedetails/?id=3835096426) | [Medieval Overhaul](https://steamcommunity.com/sharedfiles/filedetails/?id=3219596926) | [Milira Race](https://steamcommunity.com/sharedfiles/filedetails/?id=3256974620) |
+| [Milira Tech: Milian Modification](https://steamcommunity.com/sharedfiles/filedetails/?id=3496629836) | [Mine Sight](https://steamcommunity.com/sharedfiles/filedetails/?id=3769804600) | [More Archotech Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=2646064233) |
+| [More Mechanoids (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3557972474) | [More Phytokin Xenotypes](https://steamcommunity.com/sharedfiles/filedetails/?id=3813857865) | [More Vanilla Biomes](https://steamcommunity.com/sharedfiles/filedetails/?id=1931453053) |
+| [Outer Rim - Core](https://steamcommunity.com/sharedfiles/filedetails/?id=2919227155) | [Outer Rim - Galactic Empire](https://steamcommunity.com/sharedfiles/filedetails/?id=2919248699) | [Overlord Warcasket](https://steamcommunity.com/sharedfiles/filedetails/?id=3841078351) |
+| [Pesky's Bulwark Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3521016438) | [Pesky's Petrikin Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3760366318) | [Phase Weaponry](https://steamcommunity.com/sharedfiles/filedetails/?id=3222694245) |
+| [Pick Up And Haul - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3526273433) | [Psion Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3860333074) | [Psychic ♛ Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3042844700) |
+| [\[qsx\] Insectoids: Lore Realized](https://steamcommunity.com/sharedfiles/filedetails/?id=3831266112) | [ReBuild: Doors and Corners](https://steamcommunity.com/sharedfiles/filedetails/?id=3262718980) | [ReGrowth 2](https://steamcommunity.com/sharedfiles/filedetails/?id=2260097569) |
+| [Replace Stuff](https://steamcommunity.com/sharedfiles/filedetails/?id=3821974777) | [Replace Stuff - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3526354009) | [ReplaceLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3417393194) |
+| [ReSplice: Charmweavers](https://steamcommunity.com/sharedfiles/filedetails/?id=3131996691) | [ReSplice: Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3236303965) | [Rimsenal - Security Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=736139206) |
+| [Rimsenal Xenotype Pack - Dioktri](https://steamcommunity.com/sharedfiles/filedetails/?id=3823256718) | [RIMSPARTAN-II Augmentation Procedures(边缘斯巴达二期强化手术)](https://steamcommunity.com/sharedfiles/filedetails/?id=3814544293) | [Roo's Faun Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3547220635) |
+| [Roo's Minotaur Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3548423129) | [Roo's Satyr Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3548322381) | [RunAndGun - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3562365100) |
+| [\[sbz\] Archotech Brain](https://steamcommunity.com/sharedfiles/filedetails/?id=2117372066) | [Seraphim Xenotype Reborn](https://steamcommunity.com/sharedfiles/filedetails/?id=3773065414) | [Shipcracker Warcasket](https://steamcommunity.com/sharedfiles/filedetails/?id=3814428597) |
+| [Smarter Construction](https://steamcommunity.com/sharedfiles/filedetails/?id=2202185773) | [Storage Priorities](https://steamcommunity.com/sharedfiles/filedetails/?id=3863791225) | [\[SYR\] Processor Framework - Legacy Edition](https://steamcommunity.com/sharedfiles/filedetails/?id=3818640415) |
+| [Tabula Rasa](https://steamcommunity.com/sharedfiles/filedetails/?id=1660622094) | [The Dead Man's Switch](https://steamcommunity.com/sharedfiles/filedetails/?id=3819799478) | [The Dead Man's Switch - AncientCorps](https://steamcommunity.com/sharedfiles/filedetails/?id=3469398006) |
+| [The Dead Man's Switch - Legion](https://steamcommunity.com/sharedfiles/filedetails/?id=3666117000) | [The Dead Man's Switch - Medium Caliber Multi-Purpose AutoCannon Program](https://steamcommunity.com/sharedfiles/filedetails/?id=3461990389) | [The Dead Man's Switch - Power Armor Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3654511371) |
+| [The Dead Man's Switch - Renegade Clan](https://steamcommunity.com/sharedfiles/filedetails/?id=3659590639) | [The Dead Man's Switch - Synthetic Become Human](https://steamcommunity.com/sharedfiles/filedetails/?id=3860536419) | [The Dead Man's Switch - Synthriada](https://steamcommunity.com/sharedfiles/filedetails/?id=3835512735) |
+| [The Dead Man's Switch-Assistance Combat Mech II](https://steamcommunity.com/sharedfiles/filedetails/?id=3859607862) | [The Dead Man's Switch-AutoCannon Series II](https://steamcommunity.com/sharedfiles/filedetails/?id=3841845797) | [The Relic - Digital Soul Chip](https://steamcommunity.com/sharedfiles/filedetails/?id=3790880787) |
+| [Thrumborn](https://steamcommunity.com/sharedfiles/filedetails/?id=3862158914) | [Toxin Warcasket](https://steamcommunity.com/sharedfiles/filedetails/?id=3821100591) | [Unique Melee Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3776637622) |
+| [Unique Weapons Unbound](https://steamcommunity.com/sharedfiles/filedetails/?id=3707263149) | [Utility Columns (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3498826641) | [Vanilla Animals Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2871933948) |
+| [Vanilla Animals Expanded — Endangered](https://steamcommunity.com/sharedfiles/filedetails/?id=2366589898) | [Vanilla Animals Expanded — Royal Animals](https://steamcommunity.com/sharedfiles/filedetails/?id=2858079457) | [Vanilla Animals Expanded — Waste Animals](https://steamcommunity.com/sharedfiles/filedetails/?id=2962126499) |
+| [Vanilla Anomaly Expanded - Insanity](https://steamcommunity.com/sharedfiles/filedetails/?id=3342412435) | [Vanilla Apparel Expanded — Accessories](https://steamcommunity.com/sharedfiles/filedetails/?id=2521176396) | [Vanilla Brewing Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2186560858) |
+| [Vanilla Chemfuel Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2792917473) | [Vanilla Cooking Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2134308519) | [Vanilla Cooking Expanded - Haute](https://steamcommunity.com/sharedfiles/filedetails/?id=3455694362) |
+| [Vanilla Cooking Expanded - Sushi](https://steamcommunity.com/sharedfiles/filedetails/?id=2158539170) | [Vanilla Expanded Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=2023507013) | [Vanilla Factions Expanded - Deserters](https://steamcommunity.com/sharedfiles/filedetails/?id=3025493377) |
+| [Vanilla Factions Expanded - Empire](https://steamcommunity.com/sharedfiles/filedetails/?id=2938820380) | [Vanilla Factions Expanded - Pirates](https://steamcommunity.com/sharedfiles/filedetails/?id=2723801948) | [Vanilla Fishing Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1914064942) |
+| [Vanilla Food Variety Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3334272487) | [Vanilla Furniture Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1718190143) | [Vanilla Furniture Expanded - Architect](https://steamcommunity.com/sharedfiles/filedetails/?id=2608762624) |
+| [Vanilla Furniture Expanded - Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=3686924415) | [Vanilla Furniture Expanded - Farming](https://steamcommunity.com/sharedfiles/filedetails/?id=1957158779) | [Vanilla Furniture Expanded - Medical Module](https://steamcommunity.com/sharedfiles/filedetails/?id=1718191613) |
+| [Vanilla Furniture Expanded - Power](https://steamcommunity.com/sharedfiles/filedetails/?id=2062943477) | [Vanilla Furniture Expanded - Props and Decor](https://steamcommunity.com/sharedfiles/filedetails/?id=2102143149) | [Vanilla Furniture Expanded - Security](https://steamcommunity.com/sharedfiles/filedetails/?id=1845154007) |
+| [Vanilla Furniture Expanded - Spacer Module](https://steamcommunity.com/sharedfiles/filedetails/?id=2028381079) | [Vanilla Genetics Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2801160906) | [Vanilla Gravship Expanded - Chapter 1](https://steamcommunity.com/sharedfiles/filedetails/?id=3609835606) |
+| [Vanilla Gravship Expanded - Chapter 2](https://steamcommunity.com/sharedfiles/filedetails/?id=3799737423) | [Vanilla Helixien Gas Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2877699803) | [Vanilla Ideology Expanded - Anima Theme](https://steamcommunity.com/sharedfiles/filedetails/?id=2666998627) |
+| [Vanilla Ideology Expanded - Dryads](https://steamcommunity.com/sharedfiles/filedetails/?id=2720631512) | [Vanilla Ideology Expanded - Memes and Structures](https://steamcommunity.com/sharedfiles/filedetails/?id=2636329500) | [Vanilla Ideology Expanded - Splits and Schisms](https://steamcommunity.com/sharedfiles/filedetails/?id=2573138902) |
+| [Vanilla Landmarks Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3656316229) | [Vanilla Nutrient Paste Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2920385763) | [Vanilla Outposts Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2688941031) |
+| [Vanilla Persona Weapons Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2826922787) | [Vanilla Plants Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2134308522) | [Vanilla Plants Expanded - Flowers](https://steamcommunity.com/sharedfiles/filedetails/?id=3748351639) |
+| [Vanilla Plants Expanded - More Plants](https://steamcommunity.com/sharedfiles/filedetails/?id=2748889667) | [Vanilla Plants Expanded - Mushrooms](https://steamcommunity.com/sharedfiles/filedetails/?id=3006389281) | [Vanilla Psycasts Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2842502659) |
+| [Vanilla Psycasts Expanded - Hemosage](https://steamcommunity.com/sharedfiles/filedetails/?id=2990596478) | [Vanilla Psycasts Expanded - Puppeteer](https://steamcommunity.com/sharedfiles/filedetails/?id=3033779606) | [Vanilla Psycasts Expanded - Runesmith](https://steamcommunity.com/sharedfiles/filedetails/?id=3339063087) |
+| [Vanilla Quests Expanded - Ancients](https://steamcommunity.com/sharedfiles/filedetails/?id=3618306875) | [Vanilla Quests Expanded - Cryptoforge](https://steamcommunity.com/sharedfiles/filedetails/?id=3461526070) | [Vanilla Quests Expanded - Deadlife](https://steamcommunity.com/sharedfiles/filedetails/?id=3497226454) |
+| [Vanilla Quests Expanded - Drone Factory](https://steamcommunity.com/sharedfiles/filedetails/?id=3733951755) | [Vanilla Quests Expanded - The Generator](https://steamcommunity.com/sharedfiles/filedetails/?id=3411401573) | [Vanilla Races Expanded - Archon](https://steamcommunity.com/sharedfiles/filedetails/?id=3067715093) |
+| [Vanilla Races Expanded - Genie](https://steamcommunity.com/sharedfiles/filedetails/?id=2901424072) | [Vanilla Races Expanded - Highmate](https://steamcommunity.com/sharedfiles/filedetails/?id=2995385834) | [Vanilla Races Expanded - Hussar](https://steamcommunity.com/sharedfiles/filedetails/?id=2893586390) |
+| [Vanilla Races Expanded - Insector](https://steamcommunity.com/sharedfiles/filedetails/?id=3260509684) | [Vanilla Races Expanded - Lycanthrope](https://steamcommunity.com/sharedfiles/filedetails/?id=3114453100) | [Vanilla Races Expanded - Phytokin](https://steamcommunity.com/sharedfiles/filedetails/?id=2927323805) |
+| [Vanilla Races Expanded - Pigskin](https://steamcommunity.com/sharedfiles/filedetails/?id=3164798809) | [Vanilla Races Expanded - Sanguophage](https://steamcommunity.com/sharedfiles/filedetails/?id=2963116383) | [Vanilla Races Expanded - Saurid](https://steamcommunity.com/sharedfiles/filedetails/?id=2880990495) |
+| [Vanilla Races Expanded - Starjack](https://steamcommunity.com/sharedfiles/filedetails/?id=3531912428) | [Vanilla Races Expanded - Waster](https://steamcommunity.com/sharedfiles/filedetails/?id=2983471725) | [Vanilla Ranching Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3850550231) |
+| [Vanilla Recycling Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3155781848) | [Vanilla Skills Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3400246558) | [Vanilla Social Interactions Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2439736083) |
+| [Vanilla Traits Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2296404655) | [Vanilla Vehicles Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3014906877) | [Vanilla Vehicles Expanded - Tier 3](https://steamcommunity.com/sharedfiles/filedetails/?id=3047892432) |
+| [Vanilla Weapons Expanded - Bioferrite](https://steamcommunity.com/sharedfiles/filedetails/?id=3287469135) | [Vanilla Weapons Expanded - Heavy Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=2329126791) | [Vanilla Weapons Expanded - Non-Lethal](https://steamcommunity.com/sharedfiles/filedetails/?id=2454918354) |
+| [Vanometric Generator](https://steamcommunity.com/sharedfiles/filedetails/?id=3041187151) | [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404) | [Vehicle Map Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3426502333) |
+| [Vehicle Physics](https://steamcommunity.com/sharedfiles/filedetails/?id=3857279032) | [VehicleRaid Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3667863988) | [Wilhelm's Cybernetica Cohort](https://steamcommunity.com/sharedfiles/filedetails/?id=3860571586) |
+| [WooTech Industries](https://steamcommunity.com/sharedfiles/filedetails/?id=3863762033) | [World Feature Highlighter](https://steamcommunity.com/sharedfiles/filedetails/?id=3850719799) | [WVC - Xenotypes and Genes](https://steamcommunity.com/sharedfiles/filedetails/?id=2886992038) |
+| [Xenotype: Arcn](https://steamcommunity.com/sharedfiles/filedetails/?id=3657868584) |  |  |
+
+## 🔵 Compatible (114)
+
+|   |   |   |
+|---|---|---|
+| [Alpha Animals Retextured](https://steamcommunity.com/sharedfiles/filedetails/?id=3536598972) | [Alpha Props - Parks and Gardens](https://steamcommunity.com/sharedfiles/filedetails/?id=3146268928) | [Arsenal - Orbital Security](https://steamcommunity.com/sharedfiles/filedetails/?id=3688808936) |
+| [Arsenal - The Juggernaut](https://steamcommunity.com/sharedfiles/filedetails/?id=3637252587) | [Beliar Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3237072670) | [Big and Small - Genes & More](https://steamcommunity.com/sharedfiles/filedetails/?id=2920751126) |
+| [Big and Small - More Xenotypes](https://steamcommunity.com/sharedfiles/filedetails/?id=3218636337) | [Big and Small - Races](https://steamcommunity.com/sharedfiles/filedetails/?id=2894397737) | [Big and Small - Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3105907309) |
+| [Biotech Mechanoid Retexture](https://steamcommunity.com/sharedfiles/filedetails/?id=3164022710) | [Combat Extended Armors](https://steamcommunity.com/sharedfiles/filedetails/?id=3565026039) | [Combat Extended Armory](https://steamcommunity.com/sharedfiles/filedetails/?id=2911110083) |
+| [Combat Extended Attachments](https://steamcommunity.com/sharedfiles/filedetails/?id=3565026147) | [Combat Extended Guns](https://steamcommunity.com/sharedfiles/filedetails/?id=3565025938) | [Combat Extended Melee](https://steamcommunity.com/sharedfiles/filedetails/?id=3565026517) |
+| [Compatibility Patch for Integrated Implants and Bionic Modularity](https://steamcommunity.com/sharedfiles/filedetails/?id=3749402559) | [Cyberpunk 2020 Traits and Backstories](https://steamcommunity.com/sharedfiles/filedetails/?id=3519603737) | [Det's Xenotypes - Brawnum](https://steamcommunity.com/sharedfiles/filedetails/?id=3429572581) |
+| [Det's Xenotypes - Buzzers](https://steamcommunity.com/sharedfiles/filedetails/?id=3545293786) | [Det's Xenotypes - Half-foot](https://steamcommunity.com/sharedfiles/filedetails/?id=3530817307) | [Det's Xenotypes - Keshig](https://steamcommunity.com/sharedfiles/filedetails/?id=3376864722) |
+| [Det's Xenotypes - Venators](https://steamcommunity.com/sharedfiles/filedetails/?id=3140248688) | [Faction - Orbiters](https://steamcommunity.com/sharedfiles/filedetails/?id=3698816189) | [Fairy Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3826913422) |
+| [Geist Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3564732214) | [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) | [Impact Weaponry - Reloaded](https://steamcommunity.com/sharedfiles/filedetails/?id=3538728067) |
+| [Integrated Implants - Crypto Bionics Modular Compatibility](https://steamcommunity.com/sharedfiles/filedetails/?id=3734635893) | [Integrated Implants - EPOE Modular Compatibility](https://steamcommunity.com/sharedfiles/filedetails/?id=3733014537) | [Kabouter Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3792986331) |
+| [Korg Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3793104547) | [Map Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3426502635) | [Mechanitor's Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=2912279562) |
+| [Mechanoid Upgrades - Anomaly](https://steamcommunity.com/sharedfiles/filedetails/?id=3375627095) | [Mechanoid Upgrades - Archotech](https://steamcommunity.com/sharedfiles/filedetails/?id=3396928183) | [Mechlink Reinforcement](https://steamcommunity.com/sharedfiles/filedetails/?id=3824378660) |
+| [Medieval Adventures: Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3397035499) | [Milira Race Gene Patch](https://steamcommunity.com/sharedfiles/filedetails/?id=3257000248) | [Nephilim Xenotype Reborn](https://steamcommunity.com/sharedfiles/filedetails/?id=3542508261) |
+| [Obsidia Expansion](https://steamcommunity.com/sharedfiles/filedetails/?id=2519492373) | [Obsidia Expansion - Amalgams Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3476134915) | [Obsidia Expansion - Arachnas Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=2990606834) |
+| [Obsidia Expansion - Axotl Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3304340573) | [Obsidia Expansion - Ceratons Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3196058982) | [Obsidia Expansion - Chimeramorph Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3862975122) |
+| [Obsidia Expansion - Deviant Menace](https://steamcommunity.com/sharedfiles/filedetails/?id=3862975447) | [Obsidia Expansion - Drakonids Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3446506494) | [Obsidia Expansion - Gene Archive](https://steamcommunity.com/sharedfiles/filedetails/?id=3862974798) |
+| Obsidia Expansion - Hederans Xenotype | [Obsidia Expansion - Ideology Icons](https://steamcommunity.com/sharedfiles/filedetails/?id=2990607010) | [Obsidia Expansion - Ideology Style Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3083288014) |
+| [Obsidia Expansion - Koumorimimi Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3862975302) | [Obsidia Expansion - Liches Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3318124376) | [Obsidia Expansion - Living Arsenal](https://steamcommunity.com/sharedfiles/filedetails/?id=3599690352) |
+| [Obsidia Expansion - Mothoids Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=2885653060) | [Obsidia Expansion - Nanomorph Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3539818574) | [Obsidia Expansion - Paths and Stories](https://steamcommunity.com/sharedfiles/filedetails/?id=3599690177) |
+| [Obsidia Expansion - Slimes Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3331598962) | [Obsidia Expansion - Spiderfolk Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3476134802) | [Obsidia Expansion - Tailborne Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3511930980) |
+| [Obsidia Expansion - Tortle Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=2898016450) | [Obsidia Expansion \[HQ\]](https://steamcommunity.com/sharedfiles/filedetails/?id=2884187230) | [Odyssey Additions](https://steamcommunity.com/sharedfiles/filedetails/?id=3844977589) |
+| [Outer Rim - Rebel Alliance](https://steamcommunity.com/sharedfiles/filedetails/?id=2919249903) | [ReGrowth: Boiling](https://steamcommunity.com/sharedfiles/filedetails/?id=2981924439) | [ReGrowth: Extinct Animals](https://steamcommunity.com/sharedfiles/filedetails/?id=2266685892) |
+| [Rimsenal - Augmented Vanilla Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=849231601) | [Rimsenal Faction Pack - Spacer](https://steamcommunity.com/sharedfiles/filedetails/?id=3086137468) | [Rimsenal Xenotype Pack - Askbarn](https://steamcommunity.com/sharedfiles/filedetails/?id=2918812858) |
+| [Rimsenal Xenotype Pack - Harana](https://steamcommunity.com/sharedfiles/filedetails/?id=3228637524) | [Rimsenal Xenotype Pack - Zohar](https://steamcommunity.com/sharedfiles/filedetails/?id=3504125251) | [\[sbz\] Mechanoid Bench](https://steamcommunity.com/sharedfiles/filedetails/?id=3816301826) |
+| [\[sbz\] Neat Storage](https://steamcommunity.com/sharedfiles/filedetails/?id=3416243474) | [Star Wars Retheme: Vanilla Factions Expanded - Deserters](https://steamcommunity.com/sharedfiles/filedetails/?id=3860111371) | [Star Wars Retheme: Vanilla Factions Expanded - Empire](https://steamcommunity.com/sharedfiles/filedetails/?id=3860111020) |
+| [Starlet Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3817723239) | [Technical map Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3438366909) | [Techwear](https://steamcommunity.com/sharedfiles/filedetails/?id=3806038418) |
+| [The Dead Man's Switch - Additional Upgrades](https://steamcommunity.com/sharedfiles/filedetails/?id=3310569544) | [The Dead Man's Switch - Advanced Rifles 2](https://steamcommunity.com/sharedfiles/filedetails/?id=3826126530) | [The Dead Man's Switch - MobileDragoon](https://steamcommunity.com/sharedfiles/filedetails/?id=3377130226) |
+| [The Dead Man's Switch - Motorized](https://steamcommunity.com/sharedfiles/filedetails/?id=3288321439) | [The Dead Man's Switch - Synthetic](https://steamcommunity.com/sharedfiles/filedetails/?id=3374615241) | [Vachunter Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3535913276) |
+| [VacSlipsuit](https://steamcommunity.com/sharedfiles/filedetails/?id=3536829054) | [Vanilla Apparel Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1814987817) | [Vanilla Armour Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1814988282) |
+| [Vanilla Arsenal](https://steamcommunity.com/sharedfiles/filedetails/?id=3273371966) | [Vanilla Brewing Expanded - Coffees and Teas](https://steamcommunity.com/sharedfiles/filedetails/?id=2275449762) | [Vanilla Cooking Expanded - Stews](https://steamcommunity.com/sharedfiles/filedetails/?id=2134312965) |
+| [Vanilla Fishing Expanded - Fishing Treasures AddOn](https://steamcommunity.com/sharedfiles/filedetails/?id=2468543398) | [Vanilla Furniture Expanded - Art](https://steamcommunity.com/sharedfiles/filedetails/?id=1968134023) | [Vanilla Furniture Expanded - Production](https://steamcommunity.com/sharedfiles/filedetails/?id=1880253632) |
+| [Vanilla Ideology Expanded - Hats and Rags](https://steamcommunity.com/sharedfiles/filedetails/?id=2567387768) | [Vanilla Ideology Expanded - Icons and Symbols](https://steamcommunity.com/sharedfiles/filedetails/?id=2552609458) | [Vanilla Ideology Expanded - Relics and Artifacts](https://steamcommunity.com/sharedfiles/filedetails/?id=2564895018) |
+| [Vanilla Ideology Expanded - Sophian Style](https://steamcommunity.com/sharedfiles/filedetails/?id=3194606539) | [Vanilla Plants Expanded - Succulents](https://steamcommunity.com/sharedfiles/filedetails/?id=2198652536) | [Vanilla Races Expanded - Custom Icons](https://steamcommunity.com/sharedfiles/filedetails/?id=2917311689) |
+| [Vanilla Storytellers Expanded - Igor Invader (Continued)](https://steamcommunity.com/sharedfiles/filedetails/?id=3582195822) | [Vanilla Textures Expanded - Variations](https://steamcommunity.com/sharedfiles/filedetails/?id=2493234474) | [Vanilla Vehicles Expanded - Upgrades](https://steamcommunity.com/sharedfiles/filedetails/?id=3302208420) |
+| [Vanilla Weapons Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1814383360) | [Vanilla Weapons Expanded - Coilguns](https://steamcommunity.com/sharedfiles/filedetails/?id=2375692535) | [Vanilla Weapons Expanded - Frontier](https://steamcommunity.com/sharedfiles/filedetails/?id=2454918139) |
+| [Vanilla Weapons Expanded - Grenades](https://steamcommunity.com/sharedfiles/filedetails/?id=2194472657) | [Vanilla Weapons Expanded - Laser](https://steamcommunity.com/sharedfiles/filedetails/?id=1989352844) | [Vanilla Weapons Expanded - Makeshift](https://steamcommunity.com/sharedfiles/filedetails/?id=2419690698) |
+| [Vanilla Weapons Expanded - Quickdraw](https://steamcommunity.com/sharedfiles/filedetails/?id=1906780517) | [Vanilla Weapons Expanded - Tribal](https://steamcommunity.com/sharedfiles/filedetails/?id=2454918552) | [Van's Ogrok Xenotype](https://steamcommunity.com/sharedfiles/filedetails/?id=3852093405) |
+| [Verse Xenotypes - Core Worlders](https://steamcommunity.com/sharedfiles/filedetails/?id=3478923148) | [VVE - Deconstructable Vehicles Junk](https://steamcommunity.com/sharedfiles/filedetails/?id=3108171008) | [ZeroCostImplants](https://steamcommunity.com/sharedfiles/filedetails/?id=2406270040) |

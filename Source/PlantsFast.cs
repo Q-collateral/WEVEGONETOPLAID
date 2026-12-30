@@ -63,6 +63,7 @@ namespace GoneToPlaid
             foreach (var c in map.cellsInRandomOrder.GetAll())
             {
                 // nothing can grow here: the game draws its one random number for the tile and finds that out
+                if (floors && (c.z < floor.minZ || c.z > floor.maxZ)) { if (pass) Rand.iterations++; else Rand.Chance(0.001f); shut++; continue; }
                 if (pass && open != null && (open[c.z * row + (c.x >> 6)] >> (c.x & 63) & 1) == 0) { Rand.iterations++; shut++; continue; }
                 if (Rand.Chance(0.001f)) continue; long a = seenList, b = seenGrid, t0 = T0(); bool came = Copy.Check(s, c, factor, whole, true); if (t0 != 0 && came) T(5, t0); if (came && PlantsFast.map != null && (a == seenList || b == seenGrid)) { counted = false; Stop("the game's own lists were filled without a word"); }
             }
@@ -74,47 +75,52 @@ namespace GoneToPlaid
             [MethodImpl(MethodImplOptions.NoInlining)] public static bool Check(WildPlantSpawner s, IntVec3 c, float factor, float whole, bool growth) => throw new NotImplementedException();
             [MethodImpl(MethodImplOptions.NoInlining)] public static void Grow(WildPlantSpawner s, IntVec3 c, List<ThingDef> to, bool cave, float factor) => throw new NotImplementedException();
             [MethodImpl(MethodImplOptions.NoInlining)] public static float Weight(WildPlantSpawner s, ThingDef d, IntVec3 c, Dictionary<ThingDef, float> clumps, float whole, float factor) => throw new NotImplementedException();
-            public static int state;
+            public static int state; static readonly MethodInfo size_ = AccessTools.PropertyGetter(typeof(Map), nameof(Map.Size));
             static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> code)
             {
-                foreach (var c in code)
+                var all = code.ToList(); for (int at = 0; at < all.Count; at++)
                 {
-                    string to = null; if (c.operand is MethodInfo m && m.DeclaringType == typeof(WildPlantSpawner)) switch (m.Name) { case "SaturatedAt": to = nameof(Full); break; case "CalculatePlantsWhichCanGrowAt": to = nameof(GrowAsked); break; case "CalculateDistancesToNearbyClusters": to = nameof(ClustersAsked); break; case "PlantChoiceWeight": yield return Call(c, typeof(Copy), nameof(Weight)); continue; case "EnoughLowerOrderPlantsNearby": to = nameof(EnoughAsked); break; case "LocalPlantProportionsWeightFactor": to = nameof(Share); break; }
+                    var c = all[at];
+                    // "how many of this kind are there, how many plants": on a map with floors only those of the same floor
+                    if (c.operand is MethodInfo y && y.DeclaringType == typeof(ListerThings) && (y.Name == "ThingsOfDef" || y.Name == "ThingsInGroup") && at + 1 < all.Count && all[at + 1].operand is MethodInfo cn && cn.Name == "get_Count") { counted++; yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(Copy), y.Name == "ThingsOfDef" ? nameof(OfKind) : nameof(OfGroup))) { labels = c.labels, blocks = c.blocks }; at++; continue; }
+                    string to = null; if (c.operand is MethodInfo z && z == size_) { yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(PlantsFast), nameof(FloorSize))) { labels = c.labels, blocks = c.blocks }; continue; } if (c.operand is MethodInfo m && m.DeclaringType == typeof(WildPlantSpawner)) switch (m.Name) { case "SaturatedAt": to = nameof(Full); break; case "CalculatePlantsWhichCanGrowAt": to = nameof(GrowAsked); break; case "CalculateDistancesToNearbyClusters": to = nameof(ClustersAsked); break; case "PlantChoiceWeight": yield return Call(c, typeof(Copy), nameof(Weight)); continue; case "EnoughLowerOrderPlantsNearby": to = nameof(EnoughAsked); break; case "LocalPlantProportionsWeightFactor": to = nameof(Share); break; }
                     if (to == null && c.operand is MethodInfo t && t.Name == "TryGetValue" && t.DeclaringType == typeof(Dictionary<ThingDef, float>)) to = nameof(Nearest); yield return to == null ? c : Call(c, typeof(PlantsFast), to);
                 }
             }
-            static int swapped; static CodeInstruction Call(CodeInstruction c, Type t, string n) { swapped++; return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(t, n)) { labels = c.labels, blocks = c.blocks }; }
+            static int OfKind(ListerThings l, ThingDef d) => dress && map != null ? PlantsNow(d) : l.ThingsOfDef(d).Count; static int OfGroup(ListerThings l, ThingRequestGroup g) => dress && map != null && g == Plants ? PlantsNow() : l.ThingsInGroup(g).Count;
+            static int swapped, counted; static CodeInstruction Call(CodeInstruction c, Type t, string n) { swapped++; return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(t, n)) { labels = c.labels, blocks = c.blocks }; }
             public static bool Ready()
             {
-                if (state != 0) return state == 1; state = 2; swapped = 0; var how = AccessTools.Method(typeof(Copy), nameof(Swap));
+                if (state != 0) return state == 1; state = 2; swapped = counted = 0; var how = AccessTools.Method(typeof(Copy), nameof(Swap));
                 void Make(string game, string here) => Harmony.ReversePatch(AccessTools.Method(typeof(WildPlantSpawner), game), new HarmonyMethod(typeof(Copy), here), how);
-                Make("CheckSpawnWildPlantAt", nameof(Check)); Make("CalculatePlantsWhichCanGrowAt", nameof(Grow)); Make("PlantChoiceWeight", nameof(Weight)); if (swapped != 7) { why = "the game chooses plants in another way (" + swapped + ")"; return false; } state = 1; return true;
+                Make("CheckSpawnWildPlantAt", nameof(Check)); Make("CalculatePlantsWhichCanGrowAt", nameof(Grow)); Make("PlantChoiceWeight", nameof(Weight)); if (swapped != 7 || counted != 2) { why = "the game chooses plants in another way (" + swapped + ", " + counted + ")"; return false; } state = 1; return true;
             }
         }
         static bool Others()
         {
             foreach (var n in new[] { "CheckSpawnWildPlantAt", "CalculatePlantsWhichCanGrowAt", "PlantChoiceWeight", "SaturatedAt", "EnoughLowerOrderPlantsNearby", "LocalPlantProportionsWeightFactor", "CalculateDistancesToNearbyClusters", "GetDesiredPlantsCountIn", "GetCommonalityPctOfPlant" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(WildPlantSpawner), n), ModCompat.For.Growing)) return true;
-            return Optimizations.OthersPatch(AccessTools.Method(typeof(GenStep_Plants), nameof(GenStep_Plants.Generate))) || Optimizations.OthersPatch(AccessTools.Method(typeof(Region), nameof(Region.GetBaseDesiredPlantsCount))) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "RegisterInRegions")) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "GetTouchableRegions")) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "Add")) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "GroupIncludes"));
+            return Optimizations.OthersPatch(AccessTools.Method(typeof(GenStep_Plants), nameof(GenStep_Plants.Generate)), ModCompat.For.Growing) || Optimizations.OthersPatch(AccessTools.Method(typeof(Region), nameof(Region.GetBaseDesiredPlantsCount)), ModCompat.For.Growing) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "RegisterInRegions"), ModCompat.For.Plants) || Optimizations.OthersPatch(AccessTools.Method(typeof(RegionListersUpdater), "GetTouchableRegions"), ModCompat.For.Plants) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "Add"), ModCompat.For.Plants) || Optimizations.OthersPatch(AccessTools.Method(typeof(ListerThings), "GroupIncludes"), ModCompat.For.Plants);
         }
 
         internal static void Begin(Map m)
         {
-            var sw = Stopwatch.StartNew(); if (Others()) { why = "another mod changes how plants are placed"; return; } if (!Copy.Ready()) return; m.regionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms(); if (m.regionDirtyer.AnyDirty) return;
+            var sw = Stopwatch.StartNew(); if (Others()) { why = "another mod changes how plants are placed"; return; } if (!Copy.Ready() || !FloorOf(m)) return; m.regionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms(); if (m.regionDirtyer.AnyDirty) return;
             w = m.Size.x; h = m.Size.z; int n = w * h; grid = m.thingGrid; spawner = m.wildPlantSpawner; var g = m.regionGrid.regionGrid; at = new int[n]; var ids = new Dictionary<Region, int>(); var list = new List<Region>(); Region was = null; int id = -1;
-            for (int i = 0; i < n; i++) { var r = g[i]; if (r == null || !r.valid) { at[i] = -1; continue; } if (!ReferenceEquals(r, was)) { was = r; if (!ids.TryGetValue(r, out id)) { ids[r] = id = list.Count; list.Add(r); } } at[i] = id; }
+            int near0 = Math.Max(0, floor.minZ - 1) * w, near1 = Math.Min(h, floor.maxZ + 2) * w; if (floors) Array.Fill(at, -1);
+            for (int i = near0; i < near1; i++) { var r = g[i]; if (r == null || !r.valid) { at[i] = -1; continue; } if (!ReferenceEquals(r, was)) { was = r; if (!ids.TryGetValue(r, out id)) { ids[r] = id = list.Count; list.Add(r); } } at[i] = id; }
             regs = list.ToArray(); nr = regs.Length; box = new CellRect[nr]; want = new float[nr]; size = new int[nr]; closed = new int[nr]; queue = new int[nr + 1]; stamp = 0; linkFrom = new int[nr + 1]; var to = new List<int>(nr * 8);
             for (int r = 0; r < nr; r++)
             {
-                var x = regs[r]; box[r] = x.extentsClose; want[r] = float.NaN; size[r] = -1; linkFrom[r] = to.Count; var ls = x.links;
-                for (int i = 0; i < ls.Count; i++) for (int k = 0; k < 2; k++) { var o = ls[i].regions[k]; if (o == null || ReferenceEquals(o, x) || !o.type.Passable() || !ids.TryGetValue(o, out int oi)) continue; bool twice = false; for (int j = linkFrom[r]; j < to.Count && !twice; j++) twice = to[j] == oi; if (!twice) to.Add(oi); }
+                var x = regs[r]; box[r] = x.extentsClose; want[r] = float.NaN; size[r] = -1; if (floors && !(box[r].minZ >= floor.minZ && box[r].maxZ <= floor.maxZ)) { want[r] = floorWant(x, true, spawner); size[r] = floorCells(x, spawner); } linkFrom[r] = to.Count; var ls = x.links;
+                for (int i = 0; i < ls.Count; i++) for (int k = 0; k < 2; k++) { var o = ls[i].regions[k]; if (o == null || ReferenceEquals(o, x) || !o.type.Passable() || !ids.TryGetValue(o, out int oi) || floors && !(o.extentsClose.minZ >= floor.minZ && o.extentsClose.maxZ <= floor.maxZ) && floorCells(o, spawner) <= 0) continue; bool twice = false; for (int j = linkFrom[r]; j < to.Count && !twice; j++) twice = to[j] == oi; if (!twice) to.Add(oi); }
             }
-            linkFrom[nr] = to.Count; linkTo = to.ToArray(); for (int i = 0; i < n; i++) if (at[i] >= 0 && !regs[at[i]].type.Passable()) at[i] = -1 - at[i] - 1;      // no walk begins there and nothing is listed there
+            linkFrom[nr] = to.Count; linkTo = to.ToArray(); for (int i = near0; i < near1; i++) if (at[i] >= 0 && !regs[at[i]].type.Passable()) at[i] = -1 - at[i] - 1;      // no walk begins there and nothing is listed there
             int max = DefDatabase<ThingDef>.DefCount; local = new short[max + 1]; Array.Fill(local, (short)-1); var ds = new List<ThingDef>(); foreach (var d in DefDatabase<ThingDef>.AllDefsListForReading) if (d.plant != null) { local[d.index] = (short)ds.Count; ds.Add(d); } defs = ds.ToArray(); nd = defs.Length;
             have = new ushort[(long)nr * nd]; plants = new int[nr]; counted = false; todos = 0; near = null; nearAt = -1; nearUsed = 0; lowers.Clear(); lowerSets.Clear(); clumps = new Clump[nd]; clumpList.Clear(); map = m; Count(); Clumps(); Ground(); Places(); PatchIn(); maps++; beginMs += sw.Elapsed.TotalMilliseconds;
         }
         internal static void Stop(string reason)
         {
-            if (map == null) return; if (reason != "") { why = reason; } var m = map; try { Flush(); } finally { map = null; PatchOut(); regs = null; at = null; box = null; want = null; size = null; closed = queue = linkFrom = linkTo = plants = null; have = null; local = null; defs = null; grid = null; spawner = null; clumps = null; clumpList.Clear(); lowers.Clear(); lowerSets.Clear(); near = null; places = null; one = null; todo = Array.Empty<Todo>(); open = null; ground = null; soils = null; soilFert = null; soilCount = 0; kinds.Clear(); lastKinds = null; }
+            if (map == null) return; if (reason != "") { why = reason; } var m = map; try { Flush(); } finally { map = null; floors = false; floorBook = null; PatchOut(); regs = null; at = null; box = null; want = null; size = null; closed = queue = linkFrom = linkTo = plants = null; have = null; local = null; defs = null; grid = null; spawner = null; clumps = null; clumpList.Clear(); lowers.Clear(); lowerSets.Clear(); near = null; places = null; one = null; todo = Array.Empty<Todo>(); open = null; ground = null; soils = null; soilFert = null; soilCount = 0; kinds.Clear(); lastKinds = null; }
         }
 
         static Harmony hooks; static bool hooked;
@@ -188,7 +194,8 @@ namespace GoneToPlaid
         static void Places()
         {
             places = new Place[nr]; farAt = -1; reach = 25f; foreach (var d in defs) if (d.plant.GrowsInClusters) reach = Math.Max(reach, d.plant.wildClusterRadius * 1.5f); one = null;
-            if (!MapGenUtility.IsMixedBiome(map) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MapGenUtility), "BiomeAt"), ModCompat.For.Growing) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MixedBiomeMapComponent), "GetBiomeAt"))) one = MapGenUtility.BiomeAt(map, map.Center);
+            if (dress) { if (!floorMixed(map, spawner)) { one = MapGenUtility.BiomeAt(map, floor.CenterCell); for (int z = floor.minZ; one != null && z <= floor.maxZ; z += 13) for (int x = z % 11; x < w; x += 11) if (!ReferenceEquals(MapGenUtility.BiomeAt(map, new IntVec3(x, 0, z)), one)) { one = null; break; } } }
+            else if (!MapGenUtility.IsMixedBiome(map) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MapGenUtility), "BiomeAt"), ModCompat.For.Growing) && !Optimizations.OthersPatch(AccessTools.Method(typeof(MixedBiomeMapComponent), "GetBiomeAt"))) one = MapGenUtility.BiomeAt(map, map.Center);
         }
         static Place Make(int r0) { var p = Make(r0, reach); return p.n < 0 && reach > 20f ? Make(r0, 20f) : p; }
         static Place Make(int r0, float reach)
@@ -248,7 +255,7 @@ namespace GoneToPlaid
 
         internal static bool Saturated(IntVec3 c, float factor, float wholeMap)
         {
-            asks++; if (wholeMap * ((float)GenRadial.NumCellsInRadius(20f) / (float)map.Area) <= 4f || (one != null || !MapGenUtility.IsMixedBiome(map)) && !Biome(c).wildPlantsCareAboutLocalFertility) return (float)map.listerThings.ThingsInGroup(Plants).Count >= wholeMap;
+            asks++; if (wholeMap * ((float)GenRadial.NumCellsInRadius(20f) / (float)floor.Area) <= 4f || (one != null || !(dress ? floorMixed(map, spawner) : MapGenUtility.IsMixedBiome(map))) && !Biome(c).wildPlantsCareAboutLocalFertility) return (float)PlantsNow() >= wholeMap;
             var x = Around(c, factor, 20f); int n = Total(x); return !((float)n < x.wanted || float.IsNaN(x.wanted));
         }
 
@@ -281,7 +288,7 @@ namespace GoneToPlaid
             var sw = Stopwatch.StartNew(); int n = w * h; row = (w + 63) >> 6; var bits = new ulong[row * h]; var g = new ushort[n]; soils = new Dictionary<(TerrainDef, int, bool), ushort>(); soilFert = new float[65536]; var lists = grid.thingGrid; var cover = map.coverGrid?.innerArray; var edifice = map.edificeGrid.innerArray; var fert = map.fertilityGrid; bool any = spawner.HaveAnyPlantsWhichIgnoreFertility; var m0 = map; long no = 0; var gate = new object(); bool full = false;
             WorkScheduler.For(h, 8, (a, b) =>
             {
-                long none = 0; TerrainDef lastT = null; int lastF = 0; bool lastP = false; ushort lastId = 0; for (int z = a; z < b; z++) for (int x = 0, i = z * w; x < w; x++, i++)
+                long none = 0; TerrainDef lastT = null; int lastF = 0; bool lastP = false; ushort lastId = 0; for (int z = Math.Max(a, floor.minZ); z < b && z <= floor.maxZ; z++) for (int x = 0, i = z * w; x < w; x++, i++)
                 {
                     if (edifice[i] != null || cover != null && cover[i] != null) { none++; continue; } var l = lists[i]; bool plant = false; for (int k = 0; k < l.Count; k++) if (l[k].def.category == ThingCategory.Plant) { plant = true; break; } if (plant) { none++; continue; }
                     var c = new IntVec3(x, 0, z); float f = fert.FertilityAt(c); if (!any && f <= 0f || !PlantUtility.SnowAllowsPlanting(c, m0) || !PlantUtility.SandAllowsPlanting(c, m0)) { none++; continue; }
@@ -333,7 +340,7 @@ namespace GoneToPlaid
         static Clump[] clumps; static readonly List<Clump> clumpList = new List<Clump>(); static int row; public static long clumpsNone;
         static void Clumps()
         {
-            row = (w + 63) >> 6; var lists = grid.thingGrid; for (int i = 0; i < lists.Length; i++) { var l = lists[i]; for (int k = 0; k < l.Count; k++) if (l[k].def.plant != null && l[k].def.category == ThingCategory.Plant && l[k].def.plant.GrowsInClusters) Bit(l[k].def, i % w, i / w, true); }
+            row = (w + 63) >> 6; var lists = grid.thingGrid; for (int i = floor.minZ * w, e = (floor.maxZ + 1) * w; i < e; i++) { var l = lists[i]; for (int k = 0; k < l.Count; k++) if (l[k].def.plant != null && l[k].def.category == ThingCategory.Plant && l[k].def.plant.GrowsInClusters) Bit(l[k].def, i % w, i / w, true); }
         }
         static void Bit(ThingDef d, int x, int z, bool on)
         {
@@ -424,7 +431,7 @@ namespace GoneToPlaid
         static bool Full_(WildPlantSpawner s, IntVec3 c, float factor, bool cave, float whole) { if (!Ready(s.map)) return s.SaturatedAt(c, factor, cave, whole); bool r = Saturated(c, factor, whole); if (Turn()) { Flush(); Say("full", c, Game.Full(s, c, factor, cave, whole), r); } return r; }
         static float Share_(WildPlantSpawner s, IntVec3 c, float pct, float factor, float radius, ThingDef d) { if (!Ready(s.map)) return s.LocalPlantProportionsWeightFactor(c, pct, factor, radius, d); float r = Proportion(c, pct, factor, radius, d); if (Turn()) { Flush(); Say("share", c, Game.Share(s, c, pct, factor, radius, d), r); } return r; }
 
-        public static string Report() => Before() + WaveReport();
+        public static string Report() => Before() + WaveReport() + Dressed();
         static string Before() => maps == 0 ? "plants the quick way: not used" + (why == "" ? "" : " (" + why + ")") : $"plants the quick way: {maps} maps, made ready in {beginMs / maps:0} ms each ({groundMs / maps:0} for the ground); passed by at a glance {shut:N0} of {tiles:N0} tiles; kinds from {soilsSeen / maps} sorts of ground {kindAsks:N0} times, the game's way {kindGame:N0}; {asks:N0} questions with {walks:N0} walks over the regions ({walksOld:N0} the long way), {clumpAsks:N0} about clumps ({clumpsNone:N0} kinds with none near); {listed:N0} entries for the lists of the regions, put in at the end in {listMs / maps:0} ms; counted anew {recounts:N0}{(listChecks > 0 ? $"; regions compared {listChecks:N0}, wrong {listWrong}" : "")}{(compared > 0 ? $"; asked the game too {compared:N0}, different {differ}{Differ}" : "")}{(why == "" ? "" : "; stopped once: " + why)}{(maps == 0 ? "" : $"; the whole step {stepMs / maps:0} ms")}{Times()}"; public static void Zero() { waves = wavePlants = bulk = single = downChecked = downWrong = 0; waveMs = wavePrepMs = wavePutMs = 0; asks = walks = walksOld = clumpAsks = clumpsNone = placed = listed = recounts = maps = shut = tiles = kindAsks = kindGame = soilsSeen = 0; beginMs = listMs = groundMs = stepMs = 0; Array.Clear(took); Array.Clear(times); compared = differ = listChecks = listWrong = 0; Differ = ""; }
     }
 }

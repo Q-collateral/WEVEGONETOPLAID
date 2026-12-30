@@ -73,6 +73,11 @@ namespace GoneToPlaid
             return n;
         }
 
+        // The table of values that are only good for some ticks is never made smaller by the game. After a map is made or loaded it holds an entry for every rock, plant and wall (1.3 GB with 23 million of them). A value that isn't there is worked out again.
+        public static long emptied; public static int EmptyBig(string why)
+        {
+            int n = 0; foreach (var w in Workers()) { var d = tempCache(w); if (d == null) continue; int c = d.Count; if (c < 20000 && d.EnsureCapacity(0) < 100000) continue; d.Clear(); d.TrimExcess(); n += c; } if (n > 0) { emptied += n; lastSweep = $"{why}: {n:N0} short-lived values let go"; } return n;
+        }
         static bool Gone(Thing t) => t == null || t.Destroyed || (!t.Spawned && t.ParentHolder == null);
 
         static readonly List<Thing> tmp = new List<Thing>();
@@ -112,10 +117,10 @@ namespace GoneToPlaid
             {
                 if (!(S?.speedStatCacheSweep ?? true)) return;
                 int now = __instance.TicksGame;
-                if (lastSweepTick < 0 || now < lastSweepTick) { lastSweepTick = now; return; }
+                if (lastSweepTick < 0 || now < lastSweepTick) { lastSweepTick = now; try { EmptyBig("the game began"); } catch { } return; }
                 if (now - lastSweepTick < Interval) return;
                 lastSweepTick = now;
-                try { Sweep("regular clean-up"); } catch (Exception e) { Log.Warning("[Gone to Plaid] stat cache clean-up: " + e.Message); }
+                try { EmptyBig("regular clean-up"); Sweep("regular clean-up"); } catch (Exception e) { Log.Warning("[Gone to Plaid] stat cache clean-up: " + e.Message); }
             }
         }
 
@@ -141,9 +146,7 @@ namespace GoneToPlaid
                 AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.MaxHitPoints)) })
             {
                 if (m == null) continue;
-                var info = Harmony.GetPatchInfo(m);
-                if (info == null) continue;
-                foreach (var o in info.Owners) if (!Optimizations.IsMine(o)) { othersPatched = true; Log.Message("[Gone to Plaid] " + o + " patches the stat lookup; new things' hit points use the game's cache during map generation."); return true; }
+                foreach (var o in ModCompat.Unknown(m, ModCompat.For.Health)) { othersPatched = true; Log.Message("[Gone to Plaid] " + o + " patches the stat lookup; new things' hit points use the game's cache during map generation."); return true; }
             }
             return false;
         }
@@ -151,10 +154,11 @@ namespace GoneToPlaid
 
         public static int MaxHitPointsAtCreation(Thing t)
         {
-            if (MapGenerator.mapBeingGenerated == null || !(S?.speedStatCacheMapGen ?? true) || OthersPatchStatLookup()) return t.MaxHitPoints;
+            if (MapGenerator.mapBeingGenerated == null && Current.ProgramState != ProgramState.MapInitializing || !(S?.speedStatCacheMapGen ?? true) || OthersPatchStatLookup()) return t.MaxHitPoints;
             var stat = StatDefOf.MaxHitPoints;
             var w = stat.Worker;
-            if (!stat.immutable) return t.MaxHitPoints;
+            // (with some mods this stat isn't one that never changes any more: then the game notes it for 10 ticks, in another table, which keeps an entry for each of 23 million rocks all the same)
+            if (!stat.immutable) { bypassed++; return Mathf.RoundToInt(w.GetValue(StatRequest.For(t), true)); }
             var c = immutableCache(w);
             if (c != null && c.TryGetValue(t, out float v)) return Mathf.RoundToInt(v);
             bypassed++;

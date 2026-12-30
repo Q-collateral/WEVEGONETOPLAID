@@ -85,10 +85,12 @@ Small colonies gain too, about a third less time per tick with 50 colonists. On 
 - **Fights and fires:** targets, light from fires, and smoke
 - **Drawing:** parts of the map that didn't change are not drawn up again
 - **Memory:** fewer throwaway objects, and most of an old game is let go when you leave it
+- **Very big maps:** solid rock, empty tiles and the ground take much less memory
+- **Turrets:** a turret with nobody in range doesn't search for a target
 
 ## How it works
 
-The mod uses Harmony to change about 500 functions of the game. The main ideas:
+The mod uses Harmony to change about 600 functions of the game. The main ideas:
 
 - **Bitmaps instead of searches.** Questions such as "can anything grow here?" are stored as one bit per tile, so 64 tiles are answered with one look.
 - **Work only where something changed.** Light, weather, walking costs and pictures are brought up to date from a list of changes, not by going over the whole map.
@@ -99,19 +101,37 @@ The mod uses Harmony to change about 500 functions of the game. The main ideas:
 
 ## Other mods
 
-All other mods still count as **in testing**. The code of more than 300 of them was looked at and this mod was adjusted to them, but they have not been played with for long enough. They are on the [compatibility list](COMPATIBILITY.md). The window at the main menu shows your mods in three colors: 🔵 blue is compatible, 🟡 yellow is in testing, 🔴 red is not tested or not compatible.
+More than 100 mods are **compatible**. About 200 more are still **in testing**: their code was looked at, but they have not been played with for long enough. The [full list with links](COMPATIBILITY.md) has all of them.
 
-**Slow steps of other mods are shortened, with the same result:**
+A window at the main menu shows your mods in three colors: red (not tested or not compatible), yellow (in testing) and blue (compatible). The mod recognizes when another mod was updated since it was looked at, and then does not count it as compatible any more.
 
-- **At the start:** Adaptive Storage Framework, Custom Weapons Expanded, Alpha Implants, Armor Platform Framework, Combat Extended, The Dead Man's Switch - Synthriada, Exosuit Framework and Character Editor ([`ModStarts.cs`](Source/ModStarts.cs), [`ModStarts2.cs`](Source/ModStarts2.cs))
-- **While playing:** Integrated Implants, Milira Race, Pick Up And Haul, Mechanoid Repurposing and Big and Small ([`ModPlay.cs`](Source/ModPlay.cs))
-- **Vehicle Framework:** what it keeps for every kind of vehicle and every tile is only made for vehicles that look for a way, and its sums over the whole map are left out on large maps ([`VehicleRoom.cs`](Source/VehicleRoom.cs)). With 50 kinds of vehicles that is over 2 GB on a 1000 x 1000 map. The ways are the same.
-- **As above, So below II:** on maps with many levels, the squares of the map are made when they come into view instead of all while loading ([`MapPieces.cs`](Source/MapPieces.cs)).
-- **Map Preview:** previews and the window for choosing another map use the same fast parts as a real map ([`PreviewFast.cs`](Source/PreviewFast.cs)). The pictures are the same.
+### Mods with work of their own
 
-All of these can be switched off in the settings. If a mod's code looks different than expected, it is left alone.
+These mods get special treatment, so they run better together with this one. All of them are still in testing.
 
-Everything else the mod knows about other mods is in [`ModCompat.cs`](Source/ModCompat.cs), in [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and in [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. To add a mod, add its changes to the table there. A change that isn't in the table makes this mod keep out of that piece of the game.
+| Mod | What is done for it |
+|---|---|
+| [As above, So below II](https://steamcommunity.com/sharedfiles/filedetails/?id=3776015553) | Maps with many levels are made faster and take less memory. Ways between levels are found faster. Turrets only look at levels they can see, rain and snow show on every level, and workbenches use things from other levels. |
+| [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404) | The ways of vehicles take less memory: over 2 GB less on a 1000 x 1000 map with 50 kinds of vehicles. The ways are the same. |
+| [VehicleRaid Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3667863988) | Less throwaway memory while a map is made |
+| [Vehicle Map Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3426502333) | Checking who has reserved something is faster |
+| [Combat Extended](https://steamcommunity.com/sharedfiles/filedetails/?id=3495749827) | Choosing targets is faster, and so is the start of the game |
+| [Map Preview](https://steamcommunity.com/sharedfiles/filedetails/?id=2800857642) | Previews use the same fast parts as a real map |
+| [Geological Landforms](https://steamcommunity.com/sharedfiles/filedetails/?id=2773943594) | Its landforms are made faster |
+| [Biomes! Caverns](https://steamcommunity.com/sharedfiles/filedetails/?id=2969748433) | Mushrooms in the caves of new maps are placed faster |
+| [Vanilla Landmarks Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3656316229), [Alpha Biomes](https://steamcommunity.com/sharedfiles/filedetails/?id=1841354677) | Mountains of jadeite or chocolate are made faster |
+| [Vanilla Factions Expanded - Empire](https://steamcommunity.com/sharedfiles/filedetails/?id=2938820380) | A search through all rooms of a new map is shorter |
+| [\[LTO\] Colony Groups](https://steamcommunity.com/sharedfiles/filedetails/?id=2345493945) | Its groups are shown in the colonist bar instead of this mod's |
+
+**Slow steps while playing are shortened:** [Integrated Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3223443793), [Milira Race](https://steamcommunity.com/sharedfiles/filedetails/?id=3256974620), [Pick Up And Haul - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3526273433), [Mechanoid Repurposing](https://steamcommunity.com/sharedfiles/filedetails/?id=3799572082), [Big and Small - Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=2925432336)
+
+**Slow steps at the start are shortened:** [Adaptive Storage Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3033901359), [Custom Weapons Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3560528949), [Alpha Implants](https://steamcommunity.com/sharedfiles/filedetails/?id=3275091331), [Armor Platform Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3793330491), [The Dead Man's Switch - Synthriada](https://steamcommunity.com/sharedfiles/filedetails/?id=3835512735), [Exosuit Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3352894993), [Character Editor](https://steamcommunity.com/sharedfiles/filedetails/?id=1874644848)
+
+Most of this can be switched off in the settings. If a mod's code looks different than expected, it is left alone.
+
+### For modders
+
+Everything the mod knows about other mods is in [`ModCompat.cs`](Source/ModCompat.cs), in [`ModCompatPeople.cs`](Source/ModCompatPeople.cs) for new people and in [`ModCompatMaps.cs`](Source/ModCompatMaps.cs) for landforms. To add a mod, add its changes to the table there. A change that isn't in the table makes this mod keep out of that piece of the game. The shortened steps are in [`ModPlay.cs`](Source/ModPlay.cs), [`ModStarts.cs`](Source/ModStarts.cs) and [`ModStarts2.cs`](Source/ModStarts2.cs).
 
 ## What you will notice
 
@@ -120,12 +140,13 @@ Everything else the mod knows about other mods is in [`ModCompat.cs`](Source/Mod
 - **Rescue:** somebody who found no way to a bed looks again after an in-game hour, or a few seconds after a wall or a rock went away. Your own orders always count at once.
 - **Seeds give other maps.** With the mod, a seed gives the same map every time, but not exactly the map you would get without it.
 - **The colonist bar changes from 30 colonists on.** Portraits become one button for each group. You can turn this off in the settings. If [LTO] Colony Groups is loaded, its groups are shown instead.
+- **Only with As above, So below II:** a turret under a roof doesn't shoot at levels above it. Without this mod it sometimes could, through a gap next to the roof.
 - **A "Performance benchmark" button on the main menu.** It does nothing until you click it.
 - **Many settings.** Most parts of the mod can be switched off one by one.
 
 ## Not tested
 
-- The newest parts in a real game: less memory for Vehicle Framework's paths, maps with levels (As above, So below II) made on demand, faster map previews and the shortened slow steps of other mods while playing (see "Other mods") were so far only compared with those mods' own code outside the game
+- The newest parts in a real game: the changes to turrets, and rain, smoke and workbenches on very large maps, were so far only checked outside the game
 - Playing for a long time together with many other mods
 - Mods that are not on the [compatibility list](COMPATIBILITY.md)
 - Playing without some of the expansions

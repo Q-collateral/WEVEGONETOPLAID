@@ -11,6 +11,9 @@
 //  7. The Dead Man's Switch - Synthriada compares all genes by their features. The same sums in the same order, on numbered rows instead of dictionaries.
 //  8. Exosuit Framework made its list of old and new names anew for every piece of every definition. Now once.
 //  9. Character Editor put together its list of turrets anew for every thing in the game, after the main menu. Now once.
+// 10. The index that the game's own .NET keeps of all entries: after many new ones it is numbered anew once instead of looking for the place of each (EntryIndex).
+// 11. Every step of a think tree looks up by name whether its kind has a priority of its own. Once for each kind.
+// 12 to 15: StartSteps.cs.
 //  4. The game asks of every recipe whether it is a surgery, while it works out what a research project unlocks, and each time it goes through all things. Also once for all.
 using System;
 using System.Collections.Generic;
@@ -35,17 +38,19 @@ namespace GoneToPlaid
         {
             var h = new Harmony(Id); AppDomain.CurrentDomain.AssemblyLoad += (o, e) => { lock (types) { types.Clear(); } };
             void Part(string name, Func<bool> put) { try { if (put()) on.Add(name); } catch (Exception e) { off.Add(name + ": " + (e.InnerException ?? e).Message); } }
-            Part("Adaptive Storage Framework, finished entries", () => Entries(h)); Part("Custom Weapons Expanded, projectiles", () => Weapons(h)); Part("surgeries", () => Surgeries(h));
-            Part("conditions in patch files", () => Paths.Put(h)); Part("Combat Extended, outlines", () => Outlines.Put(h)); Part("Synthriada, genes", () => GeneRows.Put(h)); Part("Exosuit Framework, old names", () => OldNames.Put(h)); Part("Character Editor, turrets", () => EditorLists.Put(h2));
+            Part("data files opened ahead", () => DataFilesAhead.Put()); Part("numbers of called functions", () => CallNumbers.Put(h2)); Part("code changes in groups", () => { ChangeGroups.Error = s => Log.Error("[Gone to Plaid] A change of code couldn't be compiled and was taken back: " + s); ChangeGroups.Put(h, System.IO.Path.Combine(GenFilePaths.SaveDataFolderPath, "WeveGoneToPlaid")); ChangeGroups.Loops(h, Named.Type); return true; }); Part("Harmony's repeated questions", () => AskedOnce.Put(h)); Part("types by name", () => TypeTable.Put(h)); Part("picture sheets kept on the disk", () => SheetsKept.Put(h)); Part("think trees, numbers", () => ThinkNumbers.Put(h));
+            Part("Adaptive Storage Framework, finished entries", () => Entries(h)); Part("Custom Weapons Expanded, projectiles", () => Weapons(h)); Part("surgeries", () => Surgeries(h)); Part("think trees", () => Thinking(h));
+            Part("conditions in patch files", () => Paths.Put(h)); Part("the index of the data entries", () => EntryIndex.Put(h)); Part("Combat Extended, outlines", () => Outlines.Put(h)); Part("Synthriada, genes", () => GeneRows.Put(h)); Part("Exosuit Framework, old names", () => OldNames.Put(h)); Part("Character Editor, turrets", () => EditorLists.Put(h2));
         }
         static readonly Harmony h2 = new Harmony(Id + ".menu");      // stays in: Character Editor makes its lists after the main menu is up
         // at the main menu: everything here is only for the start
         public static void End()
         {
             if (took) return; took = true;
-            try { new Harmony(Id).UnpatchAll(Id); } catch (Exception e) { off.Add("taking out: " + e.Message); }
-            lock (types) types.Clear(); GeneRows.Forget(); OldNames.Forget();
+            ChangesTogether.Begin(); try { new Harmony(Id).UnpatchAll(Id); } catch (Exception e) { off.Add("taking out: " + e.Message); } finally { var e = ChangesTogether.End(); if (e != null) off.Add("taking out: " + e.Message); ChangesTogether.Out(); Say("code changes in groups", ChangesTogether.Report()); } Say("Harmony's repeated questions", AskedOnce.Report()); AskedOnce.Forget(); Say("picture sheets kept on the disk", SheetsKept.Report()); SheetsKept.Forget();
+            lock (types) types.Clear(); own.Clear(); GeneRows.Forget(); OldNames.Forget(); EntryIndex.Forget(); Say("types by name", $"{TypeTable.missed} of {TypeTable.asked} questions through {TypeTable.types:N0} types"); TypeTable.Forget(); Say("think trees, numbers", $"{ThinkNumbers.given:N0} given"); ThinkNumbers.Forget(); Say("numbers of called functions", $"{CallNumbers.made:N0} looked for, {CallNumbers.kept:N0} remembered" + (CallNumbers.wrong == "" ? "" : "; switched off: " + CallNumbers.wrong)); Say("data files opened ahead", DataFilesAhead.Report()); if (EntryIndex.times > 0) for (int i = 0; i < on.Count; i++) if (on[i] == "the index of the data entries") on[i] += $" (numbered anew {EntryIndex.times} times for {EntryIndex.entries:N0} entries)";
         }
+        static void Say(string name, string what) { int i = on.IndexOf(name); if (i >= 0 && what != "") on[i] += " (" + what + ")"; }
         public static string Report() => on.Count == 0 && off.Count == 0 ? "" : "Other mods' slow steps, shortened: " + string.Join(", ", on.Select(n => n + (ms.TryGetValue(n, out var t) ? $" ({t:0} ms)" : ""))) + (off.Count > 0 ? "; left as they are: " + string.Join("; ", off) : "");
         internal static void Took(string name, long since) { ms[name] = ms.GetValueOrDefault(name) + (Stopwatch.GetTimestamp() - since) * 1000.0 / Stopwatch.Frequency; }
 
@@ -78,7 +83,7 @@ namespace GoneToPlaid
         {
             var o = old; var p = from; old = null; from = null; if (o == null || p == null || o.Count == 0) return;
             if (o.Count < 8) foreach (var x in o) p.RemoveChild(x);
-            else { var all = new List<XmlNode>(o.Count * 2); for (var c = p.FirstChild; c != null; c = c.NextSibling) all.Add(c); foreach (var c in all) p.RemoveChild(c); foreach (var c in all) if (!o.Contains(c)) p.AppendChild(c); }
+            else { EntryIndex.Drop(p.OwnerDocument); var all = new List<XmlNode>(o.Count * 2); for (var c = p.FirstChild; c != null; c = c.NextSibling) all.Add(c); foreach (var c in all) p.RemoveChild(c); foreach (var c in all) if (!o.Contains(c)) p.AppendChild(c); }
             Took("Adaptive Storage Framework, finished entries", oldAt);
         }
 
@@ -134,6 +139,12 @@ namespace GoneToPlaid
                 ref var kept = ref recipesOf(t); if (kept != null) continue; var l = new List<RecipeDef>(); if (t.recipes != null) for (int i = 0; i < t.recipes.Count; i++) l.Add(t.recipes[i]); if (by.TryGetValue(t, out var more)) l.AddRange(more); kept = l;
             }
         }
+
+        // ---- 11. every step of a think tree asks when it is made whether its kind has its own priority, by looking through its functions; with many mods the trees have so many steps that this takes seconds
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type, string), bool> own = new(); 
+        static bool Thinking(Harmony h) { var m = AccessTools.DeclaredMethod(typeof(GenTypes), nameof(GenTypes.IsMethodOverriden), new[] { typeof(Type), typeof(string) }); if (m == null) throw new Exception("not found"); h.Patch(m, prefix: H(nameof(OwnPre)), postfix: H(nameof(OwnPost))); return true; }
+        public static bool OwnPre(Type __0, string __1, ref bool __result, out bool __state) { if (__0 != null && __1 != null && own.TryGetValue((__0, __1), out bool b)) { __result = b; __state = true; return false; } __state = false; return true; }
+        public static void OwnPost(Type __0, string __1, bool __result, bool __state) { if (!__state && __0 != null && __1 != null) own[(__0, __1)] = __result; }
 
         // ---- 4. which recipes are surgeries: asked of all of them, one after the other, by the first research project that wants to know what it unlocks
         static bool Surgeries(Harmony h)

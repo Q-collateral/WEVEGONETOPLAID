@@ -42,6 +42,7 @@ namespace GoneToPlaid
         public static int SameGround(TerrainGrid g, int i, int end, TerrainDef t)
         {
             int k = i + 1; if (Off || t == null || !Vector256.IsHardwareAccelerated || sizeof(nint) != 8) { while (k < end && ReferenceEquals(g.TerrainAt(k), t)) k++; return k; }
+            if (g.topGrid != null && g.topGrid.Length == 0 && TileNumbers.Of(g.map) is { } sheet) return sheet.Run(k, end, t);
             var top = g.topGrid; var temp = g.tempGrid; var found = g.foundationGrid; if (top == null || temp == null || found == null || end > top.Length || end > temp.Length || end > found.Length) { while (k < end && ReferenceEquals(g.TerrainAt(k), t)) k++; return k; }
             int before = GC.CollectionCount(0); int from = k; ref nint a = ref Unsafe.As<TerrainDef, nint>(ref MemoryMarshal.GetArrayDataReference(top)), b = ref Unsafe.As<TerrainDef, nint>(ref MemoryMarshal.GetArrayDataReference(temp)), c = ref Unsafe.As<TerrainDef, nint>(ref MemoryMarshal.GetArrayDataReference(found)); var same = Vector256.Create(Unsafe.As<TerrainDef, nint>(ref t));
             for (; k + 4 <= end; k += 4) { var over = Vector256.LoadUnsafe(ref b, (nuint)k) | Vector256.LoadUnsafe(ref c, (nuint)k) | (Vector256.LoadUnsafe(ref a, (nuint)k) ^ same); if (over != Vector256<nint>.Zero) break; }

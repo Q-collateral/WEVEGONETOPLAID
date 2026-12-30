@@ -460,6 +460,8 @@ namespace GoneToPlaid
             var code = instructions.ToList();
             int p = code.FindIndex(c => c.Calls(potential));
             string why = null;
+            // Combat Extended puts a search of its own in the place of these lines; there AutoAttackCE does the same
+            if (p < 0 && AutoAttackCE.Target() != null) { offWhy = "Combat Extended's own search is used"; return code; }
             if (p < 7 || p + 7 >= code.Count) why = "the target list call was not found";
             else
             {
@@ -524,7 +526,8 @@ namespace GoneToPlaid
                 if (info == null) return;
                 var others = new HashSet<string>();
                 foreach (var p in info.Prefixes) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
-                foreach (var p in info.Postfixes) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
+                // Vanilla Psycasts Expanded: turrets that went haywire shoot at their own side. They are asked for in Fill
+                haywire = null; foreach (var p in info.Postfixes) if (!Optimizations.IsMine(p.owner) && !(ModCompat.NameOf(p.PatchMethod) == "VanillaPsycastsExpanded.Technomancer.HaywireManager::ChangeTargets" && (haywire = AccessTools.Field(p.PatchMethod.DeclaringType, "HaywireThings")?.GetValue(null) as HashSet<Thing>) != null)) others.Add(p.owner);
                 foreach (var p in info.Transpilers) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
                 foreach (var p in info.Finalizers) if (!Optimizations.IsMine(p.owner)) others.Add(p.owner);
                 if (others.Count > 0) { off = true; offWhy = "another mod changes the list of possible targets (" + string.Join(", ", others) + ")"; }
@@ -532,11 +535,18 @@ namespace GoneToPlaid
             catch (Exception e) { off = true; offWhy = "could not read the other patches: " + e.Message; }
         }
 
+        static HashSet<Thing> haywire; static bool everybody; static readonly List<IAttackTarget> inRange = new List<IAttackTarget>(); public static long asked;
+        // Combat Extended's search goes through the game's list, takes who is in range and asks its own questions about them. Here it gets the ones in range only, in the same order
+        public static List<IAttackTarget> InRange(AttackTargetsCache cache, IAttackTargetSearcher searcher, float maxDist)
+        {
+            var me = searcher.Thing; if (!checkedOthers) CheckOthers(); if (off || haywire != null && haywire.Contains(me)) { fallback++; return cache.GetPotentialTargetsFor(searcher); }
+            asked++; inRange.Clear(); everybody = true; try { Fill(inRange, me, searcher, TargetScanFlags.None, maxDist); } finally { everybody = false; } return inRange;
+        }
         public static void Fill(List<IAttackTarget> tmp, Thing searcherThing, IAttackTargetSearcher searcher, TargetScanFlags flags, float maxDist)
         {
             if (!checkedOthers) CheckOthers();
             var cache = searcherThing.Map.attackTargetsCache;
-            if (off) { fallback++; Game(tmp, cache, searcherThing, searcher, flags); return; }
+            if (off || haywire != null && haywire.Contains(searcher.Thing)) { fallback++; Game(tmp, cache, searcherThing, searcher, flags); return; }
             calls++;
             int start = tmp.Count;
             Thing me = searcher.Thing;
@@ -567,19 +577,33 @@ namespace GoneToPlaid
             if (calls <= 100 || calls % 500 == 0 || CheckAll) Verify(tmp, start, cache, searcherThing, searcher, flags, c, maxDist, maxSq);
         }
 
+        // for TurretsWait: the two short lists besides the enemies of the faction; true if this one's targets come from somewhere else as well
+        internal static bool OwnList(Thing me, out HashSet<Pawn> aggro, out HashSet<Pawn> factionless, AttackTargetsCache cache) { if (!checkedOthers) CheckOthers(); aggro = aggroOf(cache); factionless = factionlessOf(cache); return off || haywire != null && haywire.Contains(me); }
+        // for As above, So below II (TurretFloors): the same people from the same sources in the same order, those on the floors asked for and in range on their floor. Whether they are hostile is asked by the mod itself.
+        internal static bool OnFloors(List<IAttackTarget> to, AttackTargetsCache cache, IAttackTargetSearcher searcher, ulong floors, int slot, float range)
+        {
+            if (!checkedOthers) CheckOthers(); var me = searcher.Thing; if (off || haywire != null && haywire.Contains(me)) return false; var at = me.Position; int own = at.z / slot, z = at.z - own * slot; var faction = me.Faction;
+            void One(IAttackTarget t)
+            {
+                var th = t.Thing; if (th == null) return; var p = th.Position; int f = p.z / slot; if (f == own || (uint)f >= 64u || (floors >> f & 1) == 0) return; var size = th.def.size; float far = range + Math.Max(size.x, size.z); float dx = p.x - at.x, dz = p.z - f * slot - z; if (dx * dx + dz * dz > far * far) return; to.Add(t);
+            }
+            if (faction != null) foreach (var t in cache.TargetsHostileToFaction(faction)) One(t); foreach (var p in aggroOf(cache)) One(p); foreach (var p in factionlessOf(cache)) One(p); if (!(searcher is Pawn pawn)) return true;
+            if (PrisonBreakUtility.IsPrisonBreaking(pawn)) foreach (var p in mapOf(cache).mapPawns.SpawnedPawnsInFaction(pawn.guest.HostFaction)) One(p); if (ModsConfig.IdeologyActive && SlaveRebellionUtility.IsRebelling(pawn)) foreach (var p in mapOf(cache).mapPawns.SpawnedPawnsInFaction(pawn.Faction)) One(p); return true;
+        }
+
         static void Consider(List<IAttackTarget> tmp, IAttackTarget t, Thing me, Thing searcherThing, TargetScanFlags flags, IntVec3 c, float maxDist, float maxSq)
         {
             looked++;
             if (!Near(t, c, maxDist, maxSq)) { farAway++; return; }
             if (!GenHostility.HostileTo(me, t.Thing)) return;
-            if (ignore(searcherThing, t, flags)) return;
+            if (!everybody && ignore(searcherThing, t, flags)) return;
             tmp.Add(t);
         }
 
         // in range for either of the game's two tests: t.Thing.Position.InHorDistOf(searcher, maxDist) (the "anyone
         // to shoot?" pass and the trim before scoring), or ClosestThing_Global's (center - PositionHeld) squared,
         // turned away only when greater than maxDist squared
-        static bool Near(IAttackTarget t, IntVec3 c, float maxDist, float maxSq)
+        internal static bool Near(IAttackTarget t, IntVec3 c, float maxDist, float maxSq)
         {
             if (t.Thing.Position.InHorDistOf(c, maxDist)) return true;
             if (!(t is Thing th)) return true;
@@ -592,7 +616,7 @@ namespace GoneToPlaid
             int start = tmp.Count;
             tmp.AddRange(cache.GetPotentialTargetsFor(searcher));
             int w = start;
-            for (int i = start; i < tmp.Count; i++) { var t = tmp[i]; if (!ignore(searcherThing, t, flags)) tmp[w++] = t; }
+            for (int i = start; i < tmp.Count; i++) { var t = tmp[i]; if (everybody || !ignore(searcherThing, t, flags)) tmp[w++] = t; }
             tmp.RemoveRange(w, tmp.Count - w);
         }
 
@@ -621,9 +645,24 @@ namespace GoneToPlaid
 
         public static string Describe()
         {
-            if (!installed) return "auto-attack target list: " + (PlaidMod.Settings.speedAutoAttack ? "not installed (" + offWhy + ")" : "off");
+            if (!installed && !AutoAttackCE.installed) return "auto-attack target list: " + (PlaidMod.Settings.speedAutoAttack ? "not installed (" + offWhy + ")" : "off");
             return $"auto-attack target lists built {calls:N0} times: {looked:N0} people looked at, {farAway:N0} out of range left out before the hostility check, {kept:N0} kept; {verified:N0} compared with the game's list, {mismatches} differences"
                 + (fallback > 0 ? $", {fallback:N0} built the game's way" : "") + (off ? " (switched off: " + offWhy + ")" : "");
+        }
+    }
+
+    // the same for Combat Extended, which has a search of its own for everybody with a gun
+    [HarmonyPatch]
+    public static class AutoAttackCE
+    {
+        public static bool installed; static readonly MethodInfo potential = AccessTools.Method(typeof(AttackTargetsCache), nameof(AttackTargetsCache.GetPotentialTargetsFor));
+        internal static MethodInfo Target() { var t = AccessTools.TypeByName("CombatExtended.HarmonyCE.Harmony_AttackTargetFinder+Harmony_AttackTargetFinder_BestAttackTarget"); return t == null ? null : AccessTools.DeclaredMethod(t, "FindAttackTargetForRangedAttack"); }
+        static bool Prepare() => PlaidMod.Settings.speedAutoAttack && Target() != null; static MethodBase TargetMethod() => Target();
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, MethodBase __originalMethod)
+        {
+            var l = code.ToList(); var ps = __originalMethod.GetParameters(); int far = Array.FindIndex(ps, p => p.ParameterType == typeof(float)), at = l.FindIndex(c => c.Calls(potential)); bool range = l.Any(c => c.operand is MethodInfo m && m.Name == "InHorDistOf");
+            if (far < 0 || ps.Count(p => p.ParameterType == typeof(float)) != 1 || at < 0 || !range || l.FindLastIndex(c => c.Calls(potential)) != at || !__originalMethod.IsStatic) { Log.Warning("[Gone to Plaid] Combat Extended's search for somebody to shoot at looks different than expected; left as it is."); return l; }
+            l[at] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(AutoAttackInRange), nameof(AutoAttackInRange.InRange))).MoveLabelsFrom(l[at]).MoveBlocksFrom(l[at]); l.Insert(at, new CodeInstruction(OpCodes.Ldarg_S, (byte)far)); installed = true; return l;
         }
     }
 }

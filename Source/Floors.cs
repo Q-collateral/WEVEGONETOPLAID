@@ -5,6 +5,8 @@
 //   - from the place somebody stands: how far it is to where each staircase comes out. The way to a thing is then the shortest of "to the staircase's end + straight on from there".
 // The numbers are those of the levels mod's own trip estimate (ABWormhole.TryEstimateTrip), which most searches there don't use because it takes too long to ask for every thing.
 using System;
+using System.Numerics;
+using System.Runtime.Intrinsics;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,6 +55,13 @@ namespace GoneToPlaid
             public readonly From[] from = { new From(), new From(), new From(), new From() }; public int turn;
             public int BandOf(int z) { int b = z / slot; return b < 0 ? 0 : b >= count ? count - 1 : b; }
         }
+        // can the player look at this floor? (floors under the ground only once somebody has dug there)
+        static Func<object, int, bool> openBelow; static AccessTools.FieldRef<object, int> surfaceOf; static bool shownLooked;
+        internal static bool Shown(Place p, int band)
+        {
+            if (!shownLooked) { shownLooked = true; try { var m = AccessTools.DeclaredMethod(tBandMap, "IsOpen", new[] { typeof(int) }); var f = AccessTools.Field(tBandMap, "surfaceBand"); if (m != null && f != null) { var d = new DynamicMethod("floors IsOpen", typeof(bool), new[] { typeof(object), typeof(int) }, typeof(Floors).Module, true); var g = d.GetILGenerator(); g.Emit(OpCodes.Ldarg_0); g.Emit(OpCodes.Castclass, tBandMap); g.Emit(OpCodes.Ldarg_1); g.Emit(OpCodes.Callvirt, m); g.Emit(OpCodes.Ret); surfaceOf = AccessTools.FieldRefAccess<int>(tBandMap, "surfaceBand"); openBelow = (Func<object, int, bool>)d.CreateDelegate(typeof(Func<object, int, bool>)); } } catch (Exception e) { Log.Warning("[Gone to Plaid] Which floors can be looked at: " + e.Message); } }
+            return openBelow != null && (band >= surfaceOf(p.comp) || openBelow(p.comp, band));
+        }
         internal sealed class Edge { public float len; public int stamp, tick; }
         // the stairs of a map, as the levels mod counts them: everybody's way, and the way of people who keep out of forbidden doors
         internal sealed class Net
@@ -80,15 +89,17 @@ namespace GoneToPlaid
             if (!On || original) return true; try
             {
                 var p = Of(__0); if (p == null || (uint)__1 >= (uint)p.count) return true; var d = __2;
-                if (ReferenceEquals(p.data[__1], d) && p.builtAt[__1] == p.changed[__1] && dBuilt(d) >= 0) { spared++; if ((spared & 255) == 1) Check(p, __1, d); return false; }
-                if (!Fill(p, __1, d)) return true; p.data[__1] = d; p.builtAt[__1] = p.changed[__1]; filled++; if ((filled & 63) == 1) Check(p, __1, d); return false;
+                if (ReferenceEquals(p.data[__1], d) && p.builtAt[__1] == p.changed[__1] && dBuilt(d) >= 0) { spared++; if ((spared & 255) == 1 && Sometimes(p, spared >> 8)) Check(p, __1, d); return false; }
+                if (!Fill(p, __1, d)) return true; p.data[__1] = d; p.builtAt[__1] = p.changed[__1]; filled++; if ((filled & 63) == 1 && Sometimes(p, filled >> 6)) Check(p, __1, d); return false;
             }
             catch (Exception e) { Fail("connected areas: " + e); return true; }
         }
+        // (their way takes 40 ms for a floor of 1300 x 1300: large floors are held against it less often)
+        static bool Sometimes(Place p, long n) => (long)p.slot * p.w < 500000 || n < 2 || (n & 63) == 0;
         static int[] up = new int[1024], runX0 = new int[1024], runX1 = new int[1024], runNo = new int[1024];
         static bool Fill(Place p, int band, object d)
         {
-            int z0 = band * p.slot; var ctx = p.map.pathing?.Normal; if (ctx?.pathGrid == null) return false; var r = CellRectOf(p, band); int w = r.Width, h = r.Height, n = w * h; if (n >= 500000 || n <= 0) return false;
+            int z0 = band * p.slot; var ctx = p.map.pathing?.Normal; if (ctx?.pathGrid == null) return false; var r = CellRectOf(p, band); int w = r.Width, h = r.Height, n = w * h; if (n <= 0) return false;
             dRect(d) = r; dWidth(d) = w; if (dComp(d) == null || dComp(d).Length != n) dComp(d) = new int[n]; dHas(d) = false; dFragF(d) = false; Label(p, ctx.pathGrid, r, null, dComp(d), dSizes(d), out dFrag(d));
             // the doors nobody of the colony may go through
             bool any = false; var player = Faction.OfPlayerSilentFail; var ed = p.map.edificeGrid; if (player != null && ed != null) foreach (var door in Doors(p.map)) { if (!door.Spawned || !door.IsForbidden(player)) continue; var o = door.OccupiedRect(); if (o.maxZ < r.minZ || o.minZ > r.maxZ) continue; foreach (var c in o) if (r.Contains(c) && ReferenceEquals(ed[c], door)) { if (!any) { any = true; if (dBlocked(d) == null || dBlocked(d).Length != n) dBlocked(d) = new bool[n]; else Array.Clear(dBlocked(d), 0, n); } dBlocked(d)[(c.z - r.minZ) * w + c.x - r.minX] = true; } }
@@ -99,21 +110,35 @@ namespace GoneToPlaid
         static CellRect CellRectOf(Place p, int band) => rectOf(p.comp, band); static Func<object, int, CellRect> rectOf;
         // Row by row: open tiles side by side are one run, runs that touch the row below are joined. The levels mod also goes diagonally, but only where both tiles beside the step are open, so the
         // areas are the same. They get their numbers in the order of their first tile, like there.
-        static void Label(Place p, PathGrid g, CellRect r, bool[] blocked, int[] comp, List<int> sizes, out bool fragmented)
+        static unsafe void Label(Place p, PathGrid g, CellRect r, bool[] blocked, int[] comp, List<int> sizes, out bool fragmented)
         {
-            sizes.Clear(); int w = r.Width, h = r.Height, n = 0, pb = 0, pe = 0, mapW = p.w; for (int z = 0; z < h; z++)
+            sizes.Clear(); int w = r.Width, h = r.Height, n = 0, pb = 0, pe = 0, mapW = p.w; var grid = g.Grid_Unsafe; var costs = new ReadOnlySpan<int>(Unity.Collections.LowLevel.Unsafe.NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(grid), grid.Length); var open = openNow.Length < (w >> 6) + 2 ? openNow = new ulong[(w >> 6) + 2] : openNow; for (int z = 0; z < h; z++)
             {
-                int row = z * w, at = (z + r.minZ) * mapW + r.minX, b = n, q = pb; for (int x = 0; x < w; x++)
+                int row = z * w, b = n, q = pb; var cost = costs.Slice((z + r.minZ) * mapW + r.minX, w); var to = comp.AsSpan(row, w); Open(cost, blocked == null ? default : blocked.AsSpan(row, w), open);
+                for (int x = Next(open, 0, w, true); x < w;)
                 {
-                    if (!g.WalkableFast(at + x) || blocked != null && blocked[row + x]) { comp[row + x] = -1; continue; } int x0 = x; if (n == up.Length) { Array.Resize(ref up, n * 2); Array.Resize(ref runX0, n * 2); Array.Resize(ref runX1, n * 2); Array.Resize(ref runNo, n * 2); }
-                    while (x < w && g.WalkableFast(at + x) && (blocked == null || !blocked[row + x])) { comp[row + x] = n; x++; } runX0[n] = x0; runX1[n] = x - 1; up[n] = n; if (x < w) comp[row + x] = -1;
-                    while (q < pe && runX1[q] < x0) q++; for (int k = q; k < pe && runX0[k] <= x - 1; k++) { int a = Root(k), c = Root(n); if (a < c) up[c] = a; else if (c < a) up[a] = c; } n++;
+                    int x0 = x, x1 = Next(open, x0, w, false); if (n == up.Length) { Array.Resize(ref up, n * 2); Array.Resize(ref runX0, n * 2); Array.Resize(ref runX1, n * 2); Array.Resize(ref runNo, n * 2); }
+                    runX0[n] = x0; runX1[n] = x1 - 1; up[n] = n;
+                    while (q < pe && runX1[q] < x0) q++; for (int k = q; k < pe && runX0[k] <= x1 - 1; k++) { int a = Root(k), c = Root(n); if (a < c) up[c] = a; else if (c < a) up[a] = c; } n++; x = Next(open, x1, w, true);
                 }
-                pb = b; pe = n;
+                pb = b; pe = n; if (rowEnd.Length < h) Array.Resize(ref rowEnd, h); rowEnd[z] = n;
             }
             for (int i = 0; i < n; i++) { int t = Root(i); if (t == i) { runNo[i] = sizes.Count; sizes.Add(0); } else runNo[i] = runNo[t]; sizes[runNo[i]] += runX1[i] - runX0[i] + 1; }
-            for (int i = 0; i < comp.Length; i++) if (comp[i] >= 0) comp[i] = runNo[comp[i]]; int big = 0; for (int i = 0; i < sizes.Count; i++) if (sizes[i] >= 12) big++; fragmented = big >= 2;
+            for (int z = 0, i = 0; z < h; z++) { var to = comp.AsSpan(z * w, w); int x = 0; for (; i < rowEnd[z]; i++) { to.Slice(x, runX0[i] - x).Fill(-1); x = runX1[i] + 1; to.Slice(runX0[i], x - runX0[i]).Fill(runNo[i]); } to.Slice(x).Fill(-1); }
+            int big = 0; for (int i = 0; i < sizes.Count; i++) if (sizes[i] >= 12) big++; fragmented = big >= 2;
         }
+        static ulong[] openNow = new ulong[32]; static int[] rowEnd = new int[256];
+        // one bit for each tile of a row somebody can walk on
+        static void Open(ReadOnlySpan<int> cost, ReadOnlySpan<bool> blocked, ulong[] open)
+        {
+            int w = cost.Length; for (int i = 0, x = 0; x < w; i++)
+            {
+                ulong v = 0; int n = Math.Min(64, w - x), k = 0; if (Vector256.IsHardwareAccelerated) { ref int c = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(cost); var most = Vector256.Create(10000); for (; k + 8 <= n; k += 8) v |= (ulong)Vector256.LessThan(Vector256.LoadUnsafe(ref c, (nuint)(x + k)), most).ExtractMostSignificantBits() << k; }
+                for (; k < n; k++) if (cost[x + k] < 10000) v |= 1UL << k; if (!blocked.IsEmpty) for (k = 0; k < n; k++) if (blocked[x + k]) v &= ~(1UL << k); open[i] = v; x += n;
+            }
+        }
+        // the next tile from x on that is open (or not)
+        static int Next(ulong[] open, int x, int w, bool want) { while (x < w) { ulong v = open[x >> 6]; if (!want) v = ~v; v >>= x & 63; if (v != 0) return Math.Min(w, x + BitOperations.TrailingZeroCount(v)); x = (x | 63) + 1; } return w; }
         static int Root(int i) { while (up[i] != i) { up[i] = up[up[i]]; i = up[i]; } return i; }
         static bool original;
         static readonly List<int> sizesNow = new List<int>(), sizesFNow = new List<int>();

@@ -18,7 +18,7 @@ namespace GoneToPlaid
         static void Add(Marks m, int i) { int p = m.order.Number(i % m.w, i / m.w); m.b[p >> 6] |= 1UL << (p & 63); m.some[p >> 12] |= 1UL << (p >> 6 & 63); }
         // the marks in the order of the turns, for others who go through the tiles in the same order
         internal static ulong[] InTurns(GasGrid g, TileOrder.Order o) { if (!Usable(g)) return null; var m = Of(g, true); return m != null && ReferenceEquals(m.order, o) ? m.b : null; }
-        static bool Usable(GasGrid g) => Templates.On && TileOrder.On && TileOrder.Fits(g.map) && g.map.cellsInRandomOrder.randomizedCells == null && g.gasDensity.Length == g.map.Area;
+        static bool Usable(GasGrid g) => Templates.On && TileOrder.On && TileOrder.Fits(g.map) && g.gasDensity.Length == g.map.Area;
 
         // Only when gas comes to a tile that had none: a tile with gas has its bit already, and most writing only changes how much there is.
         static void Came(GasGrid g, int i) { if (g.gasDensity[i] == 0) return; var m = Of(g, false); if (m != null) { Add(m, i); came++; } }
@@ -28,7 +28,7 @@ namespace GoneToPlaid
         [HarmonyPatch(typeof(GasGrid), nameof(GasGrid.Tick))]
         static class Patch_Tick
         {
-            [HarmonyPriority(Priority.First)] static bool Prefix(GasGrid __instance) { if (!Usable(__instance)) { if (of.Remove(__instance)) Forget(); return true; } if (__instance.anyGasEverAdded) Run(__instance, Of(__instance, true)); return false; }
+            [HarmonyPriority(Priority.First)] static bool Prefix(GasGrid __instance) { TileOrder.LetGo(__instance.map); if (!Usable(__instance)) { if (of.Remove(__instance)) Forget(); return true; } if (__instance.cellsInRandomOrder != null) __instance.cellsInRandomOrder = null; if (__instance.anyGasEverAdded) Run(__instance, Of(__instance, true)); return false; }
         }
         static void Run(GasGrid g, Marks m)
         {

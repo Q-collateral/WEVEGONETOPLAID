@@ -96,6 +96,9 @@ namespace GoneToPlaid
             static void Prepare(MethodBase original) { if (original == null) SearchReady = false; } static void Cleanup(MethodBase original, Exception ex) { if (original == null) SearchReady = ex == null; }
             [HarmonyPriority(Priority.First)] static bool Prefix(ref PathFinderJob __instance) { if (__instance.providerCost.Length != Mark || gameWay) return true; var x = Of(NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(__instance.providerCost), Mark); if (x == null) return true; Run(ref __instance, x); return false; }
         }
+        // is this a path whose notes are kept here, and what does a tile cost there?
+        internal static bool Mine(ref PathFinderJob j, out Extra x) { x = null; if (j.providerCost.Length != Mark || gameWay) return false; x = Of(NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.providerCost), Mark); return x != null; }
+        internal static int CostAt(ref PathFinderJob j, Extra x, int i) { uint e = x.sheet.Read(i); if ((ushort)e == 65535) return 10000; var c = CostSheets.Of(j.grid, x.w, x.h); return Math.Max(c != null ? CostSheets.Read(c, x.w, i) : j.grid[i], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0); }
         internal static void Gone() { DoorsReady = SearchReady = false; Tidy(); }
         // A map is gone or a game is over: every core's notes go back (on a map of 7000 x 7000 that were 179 MB for 32 cores). Whoever is in the middle of a search keeps his.
         public static long Tidied; public static void Tidy() { lock (desks) for (int i = desks.Count - 1; i >= 0; i--) { var d = desks[i]; if (Interlocked.CompareExchange(ref d.busy, 2, 0) != 0) continue; try { Tidied += d.Bytes; d.Free(); d.listed = false; desks.RemoveAt(i); } finally { Volatile.Write(ref d.busy, 0); } } }
@@ -105,7 +108,7 @@ namespace GoneToPlaid
         public static bool Usable(int w, int h)
         {
             if (!MapWork.Has(MapWork.Paths)) { Why = "switched off"; return false; } if (!DoorsReady || !SearchReady) { Why = $"the game's jobs look different ({Swapped})"; return false; } if (w > 32000 || h > 32000 || (long)w * h < Mark + 1) { Why = "the map's size"; return false; }
-            foreach (var n in new[] { "Execute", "IndexCost", "InitalizeSearch", "FinalizePath" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderJob), n))) { Why = "another mod changes the path search"; return false; } if (Optimizations.OthersPatch(AccessTools.Method(typeof(PathGridDoorsBlockedJob), "Execute")) || Optimizations.OthersPatch(AccessTools.Method(typeof(PathGridDoorsBlockedJob), "CanBlockEver"))) { Why = "another mod changes the path search"; return false; }
+            foreach (var n in new[] { "Execute", "IndexCost", "InitalizeSearch", "FinalizePath" }) if (Optimizations.OthersPatch(AccessTools.Method(typeof(PathFinderJob), n), ModCompat.For.Search)) { Why = "another mod changes the path search"; return false; } if (Optimizations.OthersPatch(AccessTools.Method(typeof(PathGridDoorsBlockedJob), "Execute")) || Optimizations.OthersPatch(AccessTools.Method(typeof(PathGridDoorsBlockedJob), "CanBlockEver"))) { Why = "another mod changes the path search"; return false; }
             if (layout == 0) { layout = 2; try { var b = new NativeBitArray(200, Allocator.Persistent); b.Set(3, true); b.Set(130, true); var r = b.AsReadOnly(); var p = Words(ref r); if (p[0] == 8 && p[1] == 0 && p[2] == 4) layout = 1; b.Dispose(); } catch { } } if (layout != 1) { Why = "the engine keeps its bitmaps differently"; return false; }
             Why = ""; return true;
         }
@@ -136,7 +139,7 @@ namespace GoneToPlaid
             public int Search(ref PathFinderJob j, Extra ex, out int steps)
             {
                 int w = j.indices.SizeX, h = j.indices.SizeZ, sx = j.start.x, sz = j.start.z, tx = j.destCell.x, tz = j.destCell.z, all = w * h, done = 0; steps = 0; var to = j.destRect; bool one = to.Area == 1, bash = j.traverseParams.canBashFences; float strength = j.heuristicStrength; int card = j.moveTicksCardinal, diag = j.moveTicksDiagonal;
-                var grid = (int*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.grid); var con = (byte*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.connectivity); var build = Words(ref j.buildings); var fence = Words(ref j.fences); if (j.grid.Length < all || j.connectivity.Length < all || j.buildings.Length < all || j.fences.Length < all) throw new Exception("the maps are too small");
+                var grid = (int*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.grid); var refs = CostSheets.Of(j.grid, w, h); var con = (byte*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.connectivity); var build = Words(ref j.buildings); var fence = Words(ref j.fences); if (j.grid.Length < all && refs == null || j.connectivity.Length < all || j.buildings.Length < all || j.fences.Length < all) throw new Exception("the maps are too small");
                 notes.Begin(w, h); int bw = notes.bw; var at = notes.at; var none = notes.none; var extra = ex.sheet.at; n = 0; int* dx = DX, dz = DZ; notes.Write(sx, sz) = 1; Put(sz << 16 | sx, 0f);
                 while (n > 0)
                 {
@@ -149,7 +152,7 @@ namespace GoneToPlaid
                     while (c != 0)
                     {
                         int k = BitOperations.TrailingZeroCount(c); c &= c - 1; int nx = x + dx[k], nz = z + dz[k], b = (nz >> S) * bw + (nx >> S), o = (nz & Side - 1) << S | nx & Side - 1; var p = at[b]; uint note = p[o]; if ((note & 3) == 2) continue;
-                        uint e = extra[b][o]; if ((ushort)e == 65535) continue; int cost = Math.Max(grid[nz * w + nx], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0); if (cost >= 10000) continue;
+                        uint e = extra[b][o]; if ((ushort)e == 65535) continue; int cost = Math.Max(refs != null ? CostSheets.In(refs, b, o) : grid[nz * w + nx], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0); if (cost >= 10000) continue;
                         if (k >= 4)
                         {
                             // both tiles beside a slanting step must be free (each of the four is only looked at once)
@@ -161,7 +164,45 @@ namespace GoneToPlaid
                     done++; me = ref at[(z >> S) * bw + (x >> S)][(z & Side - 1) << S | x & Side - 1]; me = me & ~3u | 2;
                 }
                 return 0;
-                bool Shut(int px, int pz) { uint e = extra[(pz >> S) * bw + (px >> S)][(pz & Side - 1) << S | px & Side - 1]; if ((ushort)e == 65535) return true; int q = pz * w + px; if (Math.Max(grid[q], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0) >= 10000) return true; return (build[q >> 6] >> (q & 63) & 1) != 0 || !bash && (fence[q >> 6] >> (q & 63) & 1) != 0; }
+                bool Shut(int px, int pz) { int b = (pz >> S) * bw + (px >> S), o = (pz & Side - 1) << S | px & Side - 1; uint e = extra[b][o]; if ((ushort)e == 65535) return true; int q = pz * w + px; if (Math.Max(refs != null ? CostSheets.In(refs, b, o) : grid[q], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0) >= 10000) return true; return (build[q >> 6] >> (q & 63) & 1) != 0 || !bash && (fence[q >> 6] >> (q & 63) & 1) != 0; }
+            }
+            readonly List<(int exit, int cost, int code)> stairs = new List<(int, int, int)>();
+            // the same on a map with floors (PathFloors)
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+            public int SearchFloors(ref PathFinderJob j, Extra ex, PathFloors.Way way, out int steps)
+            {
+                int w = j.indices.SizeX, h = j.indices.SizeZ, sx = j.start.x, sz = j.start.z, tx = j.destCell.x, tz = j.destCell.z, all = w * h, done = 0; steps = 0; var to = j.destRect; bool one = to.Area == 1, bash = j.traverseParams.canBashFences; int card = j.moveTicksCardinal, diag = j.moveTicksDiagonal;
+                var grid = (int*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.grid); var refs = CostSheets.Of(j.grid, w, h); var con = (byte*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(j.connectivity); var build = Words(ref j.buildings); var fence = Words(ref j.fences); if (j.grid.Length < all && refs == null || j.connectivity.Length < all || j.buildings.Length < all || j.fences.Length < all) throw new Exception("the maps are too small");
+                notes.Begin(w, h); int bw = notes.bw; var at = notes.at; var none = notes.none; var extra = ex.sheet.at; n = 0; int* dx = DX, dz = DZ; notes.Write(sx, sz) = 1; Put(sz << 16 | sx, 0f);
+                while (n > 0)
+                {
+                    var t = Next(); int x = t.xz & 0xffff, z = t.xz >> 16; ref uint me = ref at[(z >> S) * bw + (x >> S)][(z & Side - 1) << S | x & Side - 1]; if ((me & 3) == 2) continue; int my = (int)(me >> 5); float was = done == 0 ? 0f : (float)my + way.Guess(x, z); if (was < 0f) was = 0f; if (!UnityEngine.Mathf.Approximately(t.f, was)) continue;
+                    int i = z * w + x; if (one ? x == tx && z == tz : x >= to.minX && x <= to.maxX && z >= to.minZ && z <= to.maxZ && !Out(ref j, i))
+                    {
+                        while (true) { j.path.Add(new IntVec3(x, 0, z)); steps++; if (x == sx && z == sz) return my; if (way.jump.TryGetValue(z * w + x, out var came) && came.g == (int)(at[(z >> S) * bw + (x >> S)][(z & Side - 1) << S | x & Side - 1] >> 5)) { way.on.Add((j.path.Length - 1, came.code)); z = came.from / w; x = came.from - z * w; continue; } int d = (int)(at[(z >> S) * bw + (x >> S)][(z & Side - 1) << S | x & Side - 1] >> 2 & 7); x -= dx[d]; z -= dz[d]; }
+                    }
+                    if (done >= all) return 0; uint c = con[i]; int asked = 0, shut = 0;
+                    while (c != 0)
+                    {
+                        int k = BitOperations.TrailingZeroCount(c); c &= c - 1; int nx = x + dx[k], nz = z + dz[k], b = (nz >> S) * bw + (nx >> S), o = (nz & Side - 1) << S | nx & Side - 1; var p = at[b]; uint note = p[o]; if ((note & 3) == 2) continue;
+                        uint e = extra[b][o]; if ((ushort)e == 65535) continue; int cost = Math.Max(refs != null ? CostSheets.In(refs, b, o) : grid[nz * w + nx], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0); if (cost >= 10000) continue;
+                        if (k >= 4)
+                        {
+                            // both tiles beside a slanting step must be free (each of the four is only looked at once)
+                            int a1 = nx > x ? 2 : 3, a2 = nz > z ? 0 : 1; if ((asked >> a1 & 1) == 0) { asked |= 1 << a1; if (Shut(nx, z)) shut |= 1 << a1; } if ((shut >> a1 & 1) != 0) continue; if ((asked >> a2 & 1) == 0) { asked |= 1 << a2; if (Shut(x, nz)) shut |= 1 << a2; } if ((shut >> a2 & 1) != 0) continue; cost += diag;
+                        }
+                        else cost += card;
+                        int g = cost + my; if ((uint)g >= 1u << 27) return -1; if (note != 0 && (int)(note >> 5) <= g) continue; float f = (float)g + way.Guess(nx, nz); if (f < 0f) f = 0f; if (p == none) p = notes.Take(b); p[o] = (uint)g << 5 | (uint)k << 2 | 1; Put(nz << 16 | nx, f);
+                    }
+                    way.From(i, stairs); for (int q = 0; q < stairs.Count; q++)
+                    {
+                        var (exit, price, sign) = stairs[q]; int ez = exit / w, exx = exit - ez * w, b = (ez >> S) * bw + (exx >> S), o = (ez & Side - 1) << S | exx & Side - 1; var p = at[b]; uint note = p[o]; if ((note & 3) == 2) continue; uint e = extra[b][o]; if ((ushort)e == 65535) continue; int cost = Math.Max(refs != null ? CostSheets.In(refs, b, o) : grid[exit], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0); if (cost >= 10000) continue;
+                        long g = (long)my + cost + price; if (g >= int.MaxValue) continue; if (note != 0 && (int)(note >> 5) <= g) continue; if (g < 0 || g >= 1L << 27) return -1; float f = Math.Max(0f, (float)(int)g + way.Guess(exx, ez)); if (p == none) p = notes.Take(b); p[o] = (uint)g << 5 | 1; Put(ez << 16 | exx, f); way.jump[exit] = (i, (int)g, sign);
+                    }
+                    done++; me = ref at[(z >> S) * bw + (x >> S)][(z & Side - 1) << S | x & Side - 1]; me = me & ~3u | 2;
+                }
+                return 0;
+                bool Shut(int px, int pz) { int b = (pz >> S) * bw + (px >> S), o = (pz & Side - 1) << S | px & Side - 1; uint e = extra[b][o]; if ((ushort)e == 65535) return true; int q = pz * w + px; if (Math.Max(refs != null ? CostSheets.In(refs, b, o) : grid[q], (int)(ushort)e) + ((e & 0x10000u) != 0 ? 175 : 0) >= 10000) return true; return (build[q >> 6] >> (q & 63) & 1) != 0 || !bash && (fence[q >> 6] >> (q & 63) & 1) != 0; }
             }
             static bool Out(ref PathFinderJob j, int i) { var l = j.excludedRectIndices; for (int k = 0; k < l.Length; k++) if (l[k] == i) return true; return false; }
         }
@@ -175,23 +216,23 @@ namespace GoneToPlaid
         static void Run(ref PathFinderJob j, Extra x)
         {
             j.path.Clear(); j.result.Value = default; var d = desk ??= new Desk(); while (Interlocked.CompareExchange(ref d.busy, 1, 0) != 0) Thread.Yield(); if (!d.listed) lock (desks) { d.listed = true; desks.Add(d); } int cost; long turn = Interlocked.Increment(ref searches);
-            try { cost = d.Search(ref j, x, out int s); Interlocked.Add(ref steps, s); }
+            PathFloors.Way way = null; try { way = PathFloors.Of(ref j); int s; cost = way == null ? d.Search(ref j, x, out s) : d.SearchFloors(ref j, x, way, out s); Interlocked.Add(ref steps, s); }
             catch (Exception e) { Interlocked.Increment(ref failed); MapWork.Fail("a path search", e); cost = -1; } finally { Volatile.Write(ref d.busy, 0); }
-            if (cost < 0) { if (failed == 0) Interlocked.Increment(ref tooLarge); j.path.Clear(); Game(ref j, x, j.path, j.result); return; }
-            j.result.Value = new PathFinderJob.ResultData { pathCost = cost };
+            if (cost < 0) { if (failed == 0) Interlocked.Increment(ref tooLarge); j.path.Clear(); if (way != null) PathFloors.GiveBack(j.path, way); Game(ref j, x, j.path, j.result); return; }
+            j.result.Value = new PathFinderJob.ResultData { pathCost = cost }; if (way != null) PathFloors.Finish(ref j, way);
             if (Compare > 0 && turn % Compare == 0)
             {
-                var p = new NativeList<IntVec3>(256, Allocator.Persistent); var r = new NativeReference<PathFinderJob.ResultData>(Allocator.Persistent); Game(ref j, x, p, r); bool same = r.Value.pathCost == cost && p.Length == j.path.Length; for (int i = 0; same && i < p.Length; i++) same = p[i] == j.path[i]; Interlocked.Increment(ref compared);
+                var p = new NativeList<IntVec3>(256, Allocator.Persistent); var r = new NativeReference<PathFinderJob.ResultData>(Allocator.Persistent); if (way != null) PathFloors.GiveBack(p, way); Game(ref j, x, p, r); bool same = r.Value.pathCost == j.result.Value.pathCost && p.Length == j.path.Length; for (int i = 0; same && i < p.Length; i++) same = p[i] == j.path[i]; Interlocked.Increment(ref compared);
                 if (!same) { if (Interlocked.Increment(ref differ) <= 5) lock (desks) Differ += $" {j.start} to {j.destCell}: game {p.Length} steps, cost {r.Value.pathCost}, here {j.path.Length}, {cost};"; } p.Dispose(); r.Dispose();
             }
         }
         // the game's own search, with memory of its own for this one path
         static void Game(ref PathFinderJob j, Extra x, NativeList<IntVec3> path, NativeReference<PathFinderJob.ResultData> result)
         {
-            int n = x.w * x.h; var batch = PathFinder.JobBatchState.AllocateNew(n); var costs = new NativeArray<ushort>(n, Allocator.Persistent, NativeArrayOptions.ClearMemory); var blocks = new NativeArray<bool>(n, Allocator.Persistent, NativeArrayOptions.ClearMemory); PathNotes.Drop((IntPtr)batch.calcGrid.GetUnsafePtr());
-            try { for (int i = 0; i < n; i++) { uint e = x.sheet.Read(i); if (e != 0) { costs[i] = (ushort)e; blocks[i] = (e & 0x10000u) != 0; } } var g = j; g.calcGrid = batch.calcGrid; g.frontier = batch.frontier; g.providerCost = costs.AsReadOnly(); g.blocked = blocks.AsReadOnly(); g.path = path; g.result = result; gameWay = true; g.Execute(); }
-            finally { gameWay = false; PathNotes.Drop((IntPtr)batch.calcGrid.GetUnsafePtr()); batch.Dispose(); costs.Dispose(); blocks.Dispose(); }
+            int n = x.w * x.h; var batch = PathFinder.JobBatchState.AllocateNew(n); var costs = new NativeArray<ushort>(n, Allocator.Persistent, NativeArrayOptions.ClearMemory); var blocks = new NativeArray<bool>(n, Allocator.Persistent, NativeArrayOptions.ClearMemory); PathNotes.Drop((IntPtr)batch.calcGrid.GetUnsafePtr()); NativeArray<int> all = default;
+            try { for (int i = 0; i < n; i++) { uint e = x.sheet.Read(i); if (e != 0) { costs[i] = (ushort)e; blocks[i] = (e & 0x10000u) != 0; } } var g = j; g.calcGrid = batch.calcGrid; g.frontier = batch.frontier; g.providerCost = costs.AsReadOnly(); g.blocked = blocks.AsReadOnly(); g.path = path; g.result = result; var refs = CostSheets.Of(j.grid, x.w, x.h); if (refs != null) g.grid = (all = CostSheets.Full(refs, x.w, x.h)).AsReadOnly(); gameWay = true; g.Execute(); }
+            finally { gameWay = false; if (all.IsCreated) all.Dispose(); PathNotes.Drop((IntPtr)batch.calcGrid.GetUnsafePtr()); batch.Dispose(); costs.Dispose(); blocks.Dispose(); }
         }
-        public static string Report(long ticks) => searches == 0 ? "path search in blocks: not used" + (Why == "" ? "" : " (" + Why + ")") : $"path search in blocks: {searches:N0} searches ({searches / (double)Math.Max(1, ticks):0.0} a tick), {steps / Math.Max(1, searches):N0} steps on average; notes of {desks.Count} cores {Bytes / 1048576.0:0.0} MB; numbers too large {tooLarge}, failed {failed}{(compared > 0 ? $"; asked the game too {compared:N0}, different {differ}{Differ}" : "")}";
+        public static string Report(long ticks) => searches == 0 ? "path search in blocks: not used" + (Why == "" ? "" : " (" + Why + ")") : $"path search in blocks: {searches:N0} searches ({searches / (double)Math.Max(1, ticks):0.0} a tick), {steps / Math.Max(1, searches):N0} steps on average; notes of {desks.Count} cores {Bytes / 1048576.0:0.0} MB; numbers too large {tooLarge}, failed {failed}{(PathFloors.searches > 0 ? $"; {PathFloors.searches:N0} with stairs in reach, {PathFloors.jumps:N0} stairs taken, {PathFloors.rerun:N0} searched again without short cuts" : "")}{(PathFloors.Why == "" ? "" : "; floors: " + PathFloors.Why)}{(compared > 0 ? $"; asked the game too {compared:N0}, different {differ}{Differ}" : "")}";
     }
 }

@@ -142,6 +142,7 @@ namespace GoneToPlaid
             }
         }
 
+        internal static void LetGo() => last = null;
         internal static void LessSoon() { foreach (var x in states) { x.Value.lastBusy = int.MinValue / 2; x.Value.used = 0; } }
         // the fixes are switched off with a game open: every path gets its own memory again
         internal static void GiveUp()

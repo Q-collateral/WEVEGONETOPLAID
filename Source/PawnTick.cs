@@ -30,11 +30,11 @@ namespace GoneToPlaid
         public static bool Every;       // the benchmark: every mark of every pawn is checked every tick
         public static long pawns, passed, asked, late, checkedMarks; public static string Problem = "";
 
-        static MethodInfo M(Type t, string n) => AccessTools.Method(t, n); static bool Others(Type t, params string[] n) => n.Any(x => Optimizations.OthersPatch(M(t, x)));
+        static MethodInfo M(Type t, string n) => AccessTools.Method(t, n); static bool Others(Type t, params string[] n) => n.Any(x => Optimizations.OthersPatch(M(t, x))); static bool Tick(Type t, string n) => Optimizations.OthersPatch(M(t, n), ModCompat.For.Ticks);
         static void Look()
         {
             gameTick = false; var info = Harmony.GetPatchInfo(M(typeof(Pawn), "Tick")); if (info != null && info.Transpilers.Any(p => !Optimizations.IsMine(p.owner))) gameTick = true;
-            gameComps = Others(typeof(ThingWithComps), "Tick"); holdPatched = Others(typeof(CompHoldingPlatformTarget), "CompTick", "get_CanBeCaptured"); empty.Clear(); gameJobs = Others(typeof(Pawn_JobTracker), "JobTrackerTick"); gameDriver = Others(typeof(JobDriver), "DriverTick") || JobChecks.Others(); gameHealth = Others(typeof(Pawn_HealthTracker), "HealthTick"); gameHidden = Others(typeof(InvisibilityUtility), "IsHiddenFromPlayer"); gameWorld = Others(typeof(WorldPawnsUtility), "IsWorldPawn") || Others(typeof(WorldPawns), "Contains", "GetSituation") || Others(typeof(Pawn), "get_Suspended") || Others(typeof(Thing), "get_Suspended"); gameGenes = Others(typeof(Pawn_GeneTracker), "GeneTrackerTick") || Others(typeof(Gene), "Tick", "get_Active"); gameRain = Others(typeof(BloodRainUtility), "BloodRainTick", "ExposedToBloodRain");
+            gameComps = Others(typeof(ThingWithComps), "Tick"); holdPatched = Others(typeof(CompHoldingPlatformTarget), "CompTick", "get_CanBeCaptured"); empty.Clear(); JobChecks.Notes(); gameJobs = Tick(typeof(Pawn_JobTracker), "JobTrackerTick") || JobChecks.viewerLost; gameDriver = Tick(typeof(JobDriver), "DriverTick") || JobChecks.workerLost || JobChecks.Others(); gameHealth = Tick(typeof(Pawn_HealthTracker), "HealthTick"); gameHidden = Others(typeof(InvisibilityUtility), "IsHiddenFromPlayer"); gameWorld = Others(typeof(WorldPawnsUtility), "IsWorldPawn") || Others(typeof(WorldPawns), "Contains", "GetSituation") || Others(typeof(Pawn), "get_Suspended") || Others(typeof(Thing), "get_Suspended"); gameGenes = Others(typeof(Pawn_GeneTracker), "GeneTrackerTick") || Others(typeof(Gene), "Tick", "get_Active"); gameRain = Others(typeof(BloodRainUtility), "BloodRainTick", "ExposedToBloodRain");
             gameEffects = Others(typeof(PawnRenderer), "EffectersTick") || Others(typeof(PawnStatusEffecters), "EffectersTick") || Others(typeof(HediffComp_Effecter), "CurrentStateEffecter");
             gameWalk = Others(typeof(Pawn_PathFollower), "PatherTick", "CostToPayThisTick", "WillCollideWithPawnAt", "AtDestinationPosition", "TrySetMovePercent", "get_Moving", "get_WillCollideNextCell") || Others(typeof(PawnUtility), "ShouldCollideWithPawns") || Others(typeof(Pawn_StanceTracker), "get_FullBodyBusy") || Others(typeof(StaggerHandler), "get_Staggered") || Optimizations.OthersPatch(AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.IsShambler))) || typeof(ReachabilityImmediate).GetMethods().Any(m => m.Name == "CanReachImmediate" && Optimizations.OthersPatch(m)) || OtherWriters();
             gameParts = 0; if (Others(typeof(Pawn_RopeTracker), "RopingTick") || Others(typeof(Pawn_FlightTracker), "FlightTick", "CheckFlyAnimation") || Others(typeof(Pawn_InventoryTracker), "InventoryTrackerTick") || Others(typeof(CompAttachBase), "CompTick")) gameParts |= Odds;
@@ -48,7 +48,7 @@ namespace GoneToPlaid
         }
         // the records of pawns that are no longer on a map are given back
         static void Sweep(int now) { sweptAt = now; for (int i = 1; i < used; i++) { var r = recs[i]; if (r == null || r.pawn.Spawned || !r.pawn.Destroyed && MapWork.Has(MapWork.Away) && RimWorld.Planet.WorldPawnsUtility.IsWorldPawn(r.pawn)) continue; at[r.pawn.thingIDNumber] = 0; recs[i] = null; free.Push(i); } }
-        public static void Forget() { game = null; Array.Clear(at); Array.Clear(recs); used = 1; free.Clear(); tick = -1; sweptAt = 0; checkedAt = -100000; rainMap = null; }
+        public static void Forget() { game = null; if (at.Length > 1 << 20) at = new int[1 << 16]; else Array.Clear(at); Array.Clear(recs); used = 1; free.Clear(); tick = -1; sweptAt = 0; checkedAt = -100000; rainMap = null; }
         public static void Zero() { farOnes = pawns = passed = asked = late = checkedMarks = stood = walked = whole = walkCompared = walkWrong = 0; walkFirst = ""; JobChecks.Zero(); }
 
         static readonly Dictionary<Type, bool> empty = new Dictionary<Type, bool>();
@@ -171,7 +171,7 @@ namespace GoneToPlaid
                     if (!RestingParts.Passes(p, id, now, full)) p.natives.NativeVerbsTick(); there = p.mapIndexOrState >= 0;
                 }
                 if (there) { RestingParts.StancesOf(p.stances, p); there = p.mapIndexOrState >= 0; }
-                if (there && !gameWorld || !WorldPawnsUtility.IsWorldPawn(p)) { var t = p.jobs; if (t != null) { if (gameJobs) t.JobTrackerTick(); else { var d = t.curDriver; if (d != null) { if (gameDriver || !stops) d.DriverTick(); else JobChecks.Drive(d, r.checks); } t.jobsGivenThisTick = 0; if (!ReferenceEquals(t.jobsGivenThisTickTextual, "")) t.jobsGivenThisTickTextual = ""; } } }
+                if (there && !gameWorld || !WorldPawnsUtility.IsWorldPawn(p)) { var t = p.jobs; if (t != null) { if (gameJobs) t.JobTrackerTick(); else { var d = t.curDriver; if (d != null) { if (JobChecks.viewer != null) JobChecks.Looking(d, r.checks, p, gameDriver || !stops); else if (gameDriver || !stops) d.DriverTick(); else JobChecks.Drive(d, r.checks); } t.jobsGivenThisTick = 0; if (!ReferenceEquals(t.jobsGivenThisTickTextual, "")) t.jobsGivenThisTickTextual = ""; } } }
                 if ((Marks(id) & NoHediff) == 0) p.health.HealthTick();
                 if (p.mapIndexOrState >= 0) { var s = Find.Selector; if ((gameHidden || s.selected.Count > 0) && InvisibilityUtility.IsHiddenFromPlayer(p) && s.IsSelected(p)) s.Deselect(p); }
 
@@ -274,6 +274,17 @@ namespace GoneToPlaid
         public static void Zero() { lists = questions = direct = compared = wrong = 0; firstWrong = ""; }
         internal static bool Others() => Optimizations.OthersPatch(AccessTools.Method(typeof(JobDriver), "CheckCurrentToilEndOrFail")) || Optimizations.OthersPatch(AccessTools.PropertyGetter(typeof(JobDriver), "CurToil"));
 
+        // two mods write down whose turn it is before the job goes on (Hospitality: who is at work; Mechanoid Repurposing: who is looking, and afterwards who was before). Done here too
+        internal static AccessTools.FieldRef<Pawn> worker, viewer; internal static bool workerLost, viewerLost;
+        internal static void Notes() { worker = Note(typeof(JobDriver), "DriverTick", "Hospitality.Patches.JobDriver_Patch+DriverTick", "Hospitality.Patches.ForbidUtility_Patch", "currentToilWorker", out workerLost); viewer = Note(typeof(Pawn_JobTracker), "JobTrackerTick", "MechanoidRepurposing.Patch_Pawn_JobTracker_JobTrackerTick_MimicViewer", "MechanoidRepurposing.MimicUtility", "viewer", out viewerLost); }
+        // null: that mod isn't here. lost: it is, but its note isn't where it was
+        static AccessTools.FieldRef<Pawn> Note(Type t, string tick, string change, string holder, string field, out bool lost)
+        {
+            lost = false; var i = Harmony.GetPatchInfo(AccessTools.Method(t, tick)); var by = i?.Prefixes.Concat(i.Postfixes).Concat(i.Transpilers).Concat(i.Finalizers).FirstOrDefault(p => p.PatchMethod.DeclaringType?.FullName == change); if (by == null) return null;
+            try { var f = by.PatchMethod.Module.GetType(holder)?.GetField(field, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic); if (f != null && f.FieldType == typeof(Pawn)) return AccessTools.StaticFieldRefAccess<Pawn>(f); } catch { } lost = true; return null;
+        }
+        internal static void Looking(JobDriver d, Kept k, Pawn p, bool game) { ref var v = ref viewer(); var was = v; v = p; try { if (game) d.DriverTick(); else Drive(d, k); } finally { viewer() = was; } }
+
         // the three ways the game wraps a yes-or-no question: which field holds it
         // (kept by the kind of the object the question belongs to; only for kinds that have this one question)
         static readonly Dictionary<Type, Func<object, Func<bool>>> inner = new Dictionary<Type, Func<object, Func<bool>>>();
@@ -325,7 +336,7 @@ namespace GoneToPlaid
         {
             try
             {
-                d.ticksLeftThisToil--; d.debugTicksSpentThisToil++; if (d.CurToil == null) { if (!d.pawn.stances.FullBodyBusy || d.CanStartNextToilInBusyStance) d.ReadyForNextToil(); return; } if (Stop(d, k)) return;
+                if (worker != null) worker() = d.pawn; d.ticksLeftThisToil--; d.debugTicksSpentThisToil++; if (d.CurToil == null) { if (!d.pawn.stances.FullBodyBusy || d.CanStartNextToilInBusyStance) d.ReadyForNextToil(); return; } if (Stop(d, k)) return;
                 var t = d.CurToil; var mode = t.defaultCompleteMode; if (mode == ToilCompleteMode.Instant) { d.ReadyForNextToil(); return; } if (mode == ToilCompleteMode.Delay) { if (d.ticksLeftThisToil <= 0) { d.ReadyForNextToil(); return; } } else if (mode == ToilCompleteMode.FinishedBusy && !d.pawn.stances.FullBodyBusy) { d.ReadyForNextToil(); return; }
                 if (d.wantBeginNextToil) { d.TryActuallyStartNextToil(); return; } var job = d.pawn.CurJob; int id = job.loadID; bool Changed() { var j = d.pawn.CurJob; return j != job || j.loadID != id; }
                 if (t.preTickActions != null) for (int i = 0; i < d.CurToil.preTickActions.Count; i++) { d.CurToil.preTickActions[i](); if (Changed()) return; if (d.CurToil != t || d.wantBeginNextToil) return; }

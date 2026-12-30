@@ -32,7 +32,7 @@ namespace GoneToPlaid
         static bool Others()
         {
             int now = GenTicks.TicksGame / 2500; if (looked && now == lookedAt) return others; looked = true; lookedAt = now; others = false;
-            foreach (var n in new[] { "TryFindBestBetterStorageFor", "TryFindBestBetterStoreCellFor", "TryFindBestBetterStoreCellForWorker", "TryFindBestBetterNonSlotGroupStorageFor", "CurrentStoragePriorityOf" }) foreach (var m in AccessTools.GetDeclaredMethods(typeof(StoreUtility))) if (m.Name == n && Optimizations.OthersPatch(m, ModCompat.For.Storage)) others = true; return others;
+            foreach (var n in new[] { "TryFindBestBetterStorageFor", "TryFindBestBetterStoreCellFor", "TryFindBestBetterStoreCellForWorker", "TryFindBestBetterNonSlotGroupStorageFor", "CurrentStoragePriorityOf" }) foreach (var m in AccessTools.GetDeclaredMethods(typeof(StoreUtility))) if (m.Name == n && Optimizations.OthersPatch(m, ModCompat.For.Storage | ModCompat.For.Way)) others = true; return others;
         }
 
         // what is handed to the game: it asks for one after the other and stops at the first that suits
@@ -77,7 +77,7 @@ namespace GoneToPlaid
                     }
                     for (int i = 0; i < m.odd.Count; i++) if (h.Contains(m.odd[i])) o.Look(m.odd[i]);
                 }
-                near += o.n; o.ask = o.n > 0 && !Others(); if (o.ask) Stores(o, p, to, t2);
+                near += o.n; o.ask = o.n > 0 && !Others() && !ModCompat.Carriers(map); if (o.ask) Stores(o, p, to, t2);
                 if (o.n > 1) Array.Sort(o.place, o.got, 0, o.n); if (Check) return Compared(o, h, p, map, from, to, trip); if (o.n == 0) { o.Dispose(); return Array.Empty<Thing>(); } return o;
             }
             catch (Exception e) { o.Dispose(); MapWork.Fail("carrying on the way", e); MapWork.Parts &= ~MapWork.Way; return all; }

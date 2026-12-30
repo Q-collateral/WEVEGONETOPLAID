@@ -39,7 +39,7 @@ namespace GoneToPlaid
         {
             noWaves = ""; if (NoWaves) { noWaves = "switched off"; return false; } if (open == null || ground == null) { noWaves = "the ground isn't known"; return false; } if (factor <= 0f) return true;
             // (where hardly anything grows the game counts the plants of the whole map; that is quick anyway)
-            if (whole * ((float)GenRadial.NumCellsInRadius(20f) / (float)m.Area) <= 4f) { noWaves = "hardly anything grows here"; return false; }
+            if (whole * ((float)GenRadial.NumCellsInRadius(20f) / (float)floor.Area) <= 4f) { noWaves = "hardly anything grows here"; return false; }
             var sw = Stopwatch.StartNew(); uint seed = (uint)Rand.Int; int n = w * h; bool mixed = one == null; var s = spawner; int bx = w + 7 >> 3, bz = h + 7 >> 3; _ = s.PlantsCommonalitiesSum; _ = s.CavePlantsCommonalitiesSum; _ = s.HaveAnyPlantsWhichIgnoreFertility; var line = s.OverrideDensityForFertilityCurve; var curve = new float[soilCount + 1]; for (int g = 0; g <= soilCount; g++) curve[g] = line.Evaluate(soilFert[g]); var roofs = m.roofGrid.roofGrid; var lists = grid.thingGrid;
 
             // which kinds of place there are: biome, cave or not, and for each the sorts of ground, with one tile as an example (always the first one on the map)
@@ -56,7 +56,7 @@ namespace GoneToPlaid
             var types = new List<Sort>(); foreach (var kv in seenAll.OrderBy(x => x.Key.Item1.defName, StringComparer.Ordinal).ThenBy(x => x.Key.Item2))
             {
                 if (kv.Value[0] != int.MaxValue) { noWaves = "a sort of ground isn't known"; return false; } var (biome, cave) = kv.Key; if (!mixed && !biome.wildPlantsCareAboutLocalFertility) { noWaves = "this land counts its plants all together"; return false; }
-                var k = KindsOf(s, cave ? null : biome, cave); int c = k.list.Length; if (c > 256) { noWaves = "too many kinds"; return false; } var t = new Sort { biome = biome, cave = cave, k = k, lower = new Lower[c], no = new int[c], clump = new Clump[c], common = new float[c], pct = new float[c], near0 = new float[c], near1 = new float[c], weight = new float[c], outside = new float[c], local = new float[c], now = new float[c], grouped = new bool[c], shore = new bool[c], byRing = new float[c][], ringA = new int[c], ringB = new int[c], can = new ulong[sorts][], density = biome.plantDensity * factor };
+                bool asCave = ModCompat.Caves(biome, cave); var k = KindsOf(s, asCave ? null : biome, asCave); var leftOut = ModCompat.LeftOut(k.list); int c = k.list.Length; if (c > 256) { noWaves = "too many kinds"; return false; } var t = new Sort { biome = biome, cave = cave, k = k, lower = new Lower[c], no = new int[c], clump = new Clump[c], common = new float[c], pct = new float[c], near0 = new float[c], near1 = new float[c], weight = new float[c], outside = new float[c], local = new float[c], now = new float[c], grouped = new bool[c], shore = new bool[c], byRing = new float[c][], ringA = new int[c], ringB = new int[c], can = new ulong[sorts][], density = biome.plantDensity * factor };
                 t.ring = RingsFor(GenRadial.NumCellsInRadius(biome.MaxWildAndCavePlantsClusterRadius * 2)); if (t.ring.m > 63) { noWaves = "clumps are too large"; return false; }
                 for (int j = 0; j < c; j++)
                 {
@@ -66,9 +66,9 @@ namespace GoneToPlaid
                         t.grouped[j] = true; float r = p.wildClusterRadius, sum = p.cavePlant && !biome.wildPlantsAreCavePlants ? s.CavePlantsCommonalitiesSum : s.PlantsCommonalitiesSum, share = t.common[j] * p.wildClusterWeight / (sum - t.common[j] + t.common[j] * p.wildClusterWeight), far = 1f / (3.1415927f * r * r);
                         t.outside[j] = GenMath.LerpDoubleClamped(t.pct[j], 1f, 1f, far, share); t.near0[j] = r * 0.9f; t.near1[j] = r * 1.1f; t.weight[j] = p.wildClusterWeight; Known(d); t.clump[j] = clumps[t.no[j]]; RingWeights(t, j);
                     }
-                    t.local[j] = -1f; if (p.wildEqualLocalDistribution) { float rad = Mathf.Max(m.Size.x, m.Size.z) / Mathf.Sqrt(whole * t.pct[j]) * 2f; if (p.GrowsInClusters) rad = Mathf.Max(rad, p.wildClusterRadius * 1.6f); rad = Mathf.Max(rad, 7f); if (rad <= 25f) t.local[j] = rad; }
+                    t.local[j] = -1f; if (p.wildEqualLocalDistribution) { float rad = Mathf.Max(floor.Width, floor.Height) / Mathf.Sqrt(whole * t.pct[j]) * 2f; if (p.GrowsInClusters) rad = Mathf.Max(rad, p.wildClusterRadius * 1.6f); rad = Mathf.Max(rad, 7f); if (rad <= 25f) t.local[j] = rad; }
                 }
-                for (int g = 1; g < sorts; g++) { int i = kv.Value[g]; if (i == int.MaxValue) continue; var cell = new IntVec3(i % w, 0, i / w); var can = new ulong[k.words]; for (int j = 0; j < c; j++) if (k.odd[j] || PlantUtility.CanEverPlantAt(k.list[j], cell, m, false, true)) can[j >> 6] |= 1UL << (j & 63); t.can[g] = can; }
+                for (int g = 1; g < sorts; g++) { int i = kv.Value[g]; if (i == int.MaxValue) continue; var cell = new IntVec3(i % w, 0, i / w); var can = new ulong[k.words]; for (int j = 0; j < c; j++) if (!leftOut[j] && (k.odd[j] || PlantUtility.CanEverPlantAt(k.list[j], cell, m, false, true))) can[j >> 6] |= 1UL << (j & 63); t.can[g] = can; }
                 types.Add(t);
             }
             if (types.Count == 0) return true; if (types.Count > 250) { noWaves = "too many biomes"; return false; } if (types.Count > 1) { var index = new Dictionary<(BiomeDef, bool), byte>(); for (int k = 0; k < types.Count; k++) index[(types[k].biome, types[k].cave)] = (byte)k; WorkScheduler.For(h, 16, (a, b) => { for (int i = a * w; i < b * w; i++) { if ((open[(i / w) * row + (i % w >> 6)] >> (i % w & 63) & 1) == 0) continue; var roof = roofs[i]; place[i] = index[(mixed ? MapGenUtility.BiomeAt(m, new IntVec3(i % w, 0, i / w)) : one, roof != null && roof.isNatural)]; } }); }
@@ -87,7 +87,7 @@ namespace GoneToPlaid
             int n = w * h, bx = w + 7 >> 3, bz = h + 7 >> 3; walk = m.pathing?.Normal?.pathGrid; doors = m.edificeGrid?.innerArray;
             // for each square an order of its 64 tiles
             var orders = new byte[256 * 64]; for (int o = 0; o < 256; o++) { for (int k = 0; k < 64; k++) orders[o * 64 + k] = (byte)k; for (int k = 63; k > 0; k--) { int j = (int)(Lot(seed ^ 0x5bd1e995u, o * 64 + k, 7) % (uint)(k + 1)); (orders[o * 64 + k], orders[o * 64 + j]) = (orders[o * 64 + j], orders[o * 64 + k]); } }
-            var counts = new int[nd]; for (int k = 0; k < nd; k++) counts[k] = m.listerThings.ThingsOfDef(defs[k]).Count; int total = m.listerThings.ThingsInGroup(Plants).Count; var pick = new ushort[bx * bz]; var put = new List<(int tile, ushort kind)>(Math.Min(n, (int)Math.Min(whole * 1.1f, 1e9f) + 1024));
+            var counts = new int[nd]; for (int k = 0; k < nd; k++) counts[k] = PlantsNow(defs[k]); int total = PlantsNow(); var pick = new ushort[bx * bz]; var put = new List<(int tile, ushort kind)>(Math.Min(n, (int)Math.Min(whole * 1.1f, 1e9f) + 1024));
             void Weights()
             {
                 foreach (var t in types) for (int j = 0; j < t.now.Length; j++) { float have0 = total == 0 ? 0f : (float)counts[t.no[j]] / (float)total / t.pct[j]; t.now[j] = t.common[j] <= 0f ? t.common[j] : t.common[j] * WildPlantSpawner.GlobalPctSelectionWeightBias.Evaluate(have0); t.grouped[j] = t.clump[j] != null && have0 < 1.1f; }

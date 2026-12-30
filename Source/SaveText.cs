@@ -142,7 +142,7 @@ namespace GoneToPlaid
         // the same readers in the same settings as the game's
         static XmlDocument Nodes(Stream s) { using var r = new StreamReader(s); using var x = new XmlTextReader(r); var d = new XmlDocument(); d.Load(x); return d; }
 
-        static long Find(byte* t, long from, long to, ReadOnlySpan<byte> what)
+        internal static long Find(byte* t, long from, long to, ReadOnlySpan<byte> what)
         {
             while (from < to) { int n = (int)Math.Min(to - from, 1 << 30); int i = new ReadOnlySpan<byte>(t + from, n).IndexOf(what); if (i >= 0) return from + i; if (n == to - from) return -1; from += n - what.Length + 1; } return -1;
         }
@@ -166,7 +166,9 @@ namespace GoneToPlaid
                 while (true) { long a = Find(text, p, size, ListStart); if (a < 0) break; a += ListStart.Length; long b = Find(text, a, size, ListEnd); if (b < 0) { why = "a list of things without an end"; given++; return null; } if (b - a > 65536) lists.Add(new Things { from = a, to = b + 1 }); p = b; }   // `to` is just behind the line break before </things>
                 if (lists.Count == 0) { why = "no long list of things in it"; given++; return null; }
                 version = null; { long a = Find(text, 0, Math.Min(size, 65536), "<gameVersion>"u8); if (a >= 0) { a += 13; long b = Find(text, a, Math.Min(size, a + 200), "</gameVersion>"u8); if (b > a) version = Encoding.UTF8.GetString(text + a, (int)(b - a)); } }
-                LookAtClasses(); if (!plantOk && !dirtOk) { why = FirstOf(notPlant, notDirt); given++; return null; } if (!plantOk || !dirtOk) why = "the game builds " + (plantOk ? "dirt" : "plants") + ": " + FirstOf(notPlant, notDirt); LookAtKinds(); RuntimeHelpers.RunClassConstructor(typeof(Plant).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(Filth).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(IntVec3).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(Rot4).TypeHandle);
+                // lists of other mods with an entry for every tile
+                var cw = Stopwatch.StartNew(); var cells = new List<SaveCells.Cut>(); { long g = 0; foreach (var l in lists) { SaveCells.Search(text, g, l.from, cells); g = l.to; } SaveCells.Search(text, g, size, cells); } SaveCells.cutMs += cw.Elapsed.TotalMilliseconds;
+                LookAtClasses(); if (!plantOk && !dirtOk && cells.Count == 0) { why = FirstOf(notPlant, notDirt); given++; return null; } if (!plantOk || !dirtOk) why = "the game builds " + (plantOk ? "dirt" : dirtOk ? "plants" : "plants and dirt") + ": " + FirstOf(notPlant, notDirt); LookAtKinds(); RuntimeHelpers.RunClassConstructor(typeof(Plant).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(Filth).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(IntVec3).TypeHandle); RuntimeHelpers.RunClassConstructor(typeof(Rot4).TypeHandle);
 
                 // cut at the start of a thing, about 2 MB each
                 var work = new List<(Things l, int i, long a, long b)>(); const long Cut = 2 << 20;
@@ -176,7 +178,7 @@ namespace GoneToPlaid
                     l.pieces = new Piece[at.Count]; for (int i = 0; i < at.Count; i++) work.Add((l, i, at[i], i + 1 < at.Count ? at[i + 1] : l.to - 1));
                 }
                 // everything outside the lists, with a marker inside each list; and all the pieces: at the same time
-                var rest = new List<(long, long)>(); long from = 0; foreach (var l in lists) { rest.Add((from, l.from)); from = l.to; } rest.Add((from, size)); XmlDocument main = null; byte* t = text; string bad2 = null; var gate = new object();
+                var rest = new List<(long, long, byte[])>(); long from = 0; foreach (var (a, b, w) in lists.Select((l, i) => (l.from, l.to, Encoding.UTF8.GetBytes("<" + Marker + ">" + i + "</" + Marker + ">"))).Concat(cells.Select((c, i) => (c.from, c.to, SaveCells.Instead(c, i)))).OrderBy(x => x.Item1)) { rest.Add((from, a, w)); from = b; } rest.Add((from, size, Array.Empty<byte>())); XmlDocument main = null; byte* t = text; string bad2 = null; var gate = new object();
                 WorkScheduler.For(work.Count + 1, 1, (a, b) =>
                 {
                     for (int k = a; k < b; k++)
@@ -189,6 +191,7 @@ namespace GoneToPlaid
                 // the marked lists are where the game looks for them
                 var open = new Open { loader = loader }; int found = 0; var root = main.DocumentElement; var maps = root?.Name == "savegame" ? root["game"]?["maps"] : null; if (maps != null) foreach (XmlNode m in maps.ChildNodes) { var n = m["things"]; if (n != null && n.ChildNodes.Count == 1 && n.FirstChild.Name == Marker) { if (int.Parse(n.FirstChild.InnerText, CultureInfo.InvariantCulture) != found || found >= lists.Count) { found = -1; break; } open.lists[n] = lists[found++]; } }
                 if (found != lists.Count) { why = "the lists of things aren't where they belong"; given++; return null; }
+                if (!SaveCells.Found(maps, cells)) { why = "a list with an entry for every tile isn't where it belongs"; given++; return null; }
                 cutMs += sw.Elapsed.TotalMilliseconds; files++; now = open; waiting = null; return root;
             }
             finally { if (text != null) NativeMemory.Free(text); }
@@ -197,7 +200,7 @@ namespace GoneToPlaid
         // the text outside the lists; between two parts goes the marker with the list's number
         sealed class Rest : Stream
         {
-            readonly Parts[] parts; int at; public Rest(byte* t, List<(long a, long b)> l) { parts = l.Select((x, i) => new Parts(t, new List<(long, long)> { x }, Array.Empty<byte>(), i + 1 < l.Count ? Encoding.UTF8.GetBytes("<" + Marker + ">" + i + "</" + Marker + ">") : Array.Empty<byte>())).ToArray(); }
+            readonly Parts[] parts; int at; public Rest(byte* t, List<(long a, long b, byte[] then)> l) { parts = l.Select(x => new Parts(t, new List<(long, long)> { (x.a, x.b) }, Array.Empty<byte>(), x.then)).ToArray(); }
             public override int Read(byte[] b, int o, int c) => Read(new Span<byte>(b, o, c));
             public override int Read(Span<byte> to) { int d = 0; while (d < to.Length && at < parts.Length) { int n = parts[at].Read(to.Slice(d)); if (n == 0) at++; d += n; } return d; }
             public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => throw new NotSupportedException(); public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
@@ -283,7 +286,8 @@ namespace GoneToPlaid
 
         // ---------------- handing the list over ----------------
         // stands where Map.ExposeData asks for its things
-        public static void ListOfThings(ref List<Thing> list, string label, LookMode mode, object[] args)
+        public static void ListOfThings(ref List<Thing> list, string label, LookMode mode, object[] args) { var from = MapTimes.Mark(); try { TheList(ref list, label, mode, args); } finally { if (Scribe.mode == LoadSaveMode.LoadingVars) MapTimes.Since("the things built", from); } }
+        static void TheList(ref List<Thing> list, string label, LookMode mode, object[] args)
         {
             var o = now; Things l = null; if (o != null && Scribe.mode == LoadSaveMode.LoadingVars && ReferenceEquals(o.loader, Scribe.loader)) { var n = Scribe.loader.curXmlParent?[label]; if (n != null) o.lists.TryGetValue(n, out l); }
             if (l == null) { Scribe_Collections.Look(ref list, label, mode, args); return; }
@@ -363,6 +367,6 @@ namespace GoneToPlaid
         static class Patch_Stop { static bool Prepare() => PlaidMod.Settings.speedLoadPieces; static void Postfix() => Forget(); }
         // for the tests: every thing of every list, built here or as the node the game will build it from
         internal static IEnumerable<List<(Thing, XmlNode)>> TestLists(XmlElement root) { foreach (var l in now.lists.Values.ToList()) { var r = new List<(Thing, XmlNode)>(); foreach (var p in l.pieces) { var node = p.doc?.DocumentElement.FirstChild; for (int i = 0; i < p.n; i++) if (p.all[i] != null) r.Add((p.all[i], null)); else { r.Add((null, node)); node = node.NextSibling; } madeHere += p.plants + p.dirt; plants += p.plants; dirt += p.dirt; leftToGame += p.raw.Count; } yield return r; } }
-        public static void Forget() { now = null; waiting = null; }
+        public static void Forget() { now = null; waiting = null; SaveCells.Forget(); }
     }
 }

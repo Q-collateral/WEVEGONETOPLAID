@@ -114,9 +114,15 @@ namespace GoneToPlaid
             int n = list.Count; if (n < Long || Benchmark.PawnStates.Every && false) return false; var a = itemsOf(list); long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); int highest = 0; var gate = new object();
             // the highest number there can be is known from the game (what the next thing gets); only without a game it is looked for
             int next = Current.Game?.uniqueIDsManager?.nextThingID ?? 0; if (d != null && d.Direct && d.Fits(next)) highest = next; else if (next >= n) highest = next; else WorkScheduler.For(n, 1 << 15, (from, to) => { int h = 0; for (int i = from; i < to; i++) { if (i + 24 < to) Near(a[i + 24]); var x = a[i]; if (x != null && x.thingIDNumber > h) h = x.thingIDNumber; } lock (gate) if (h > highest) highest = h; });
-            if (d == null || d.Capacity < n || d.Direct && !d.Fits(highest)) d = new IntPosMap(n + n / 4, highest); else d.Clear(); var m = d; int odd = 0;
-            WorkScheduler.For(n, 1 << 15, (from, to) => { int bad = 0; for (int i = from; i < to; i++) { if (i + 24 < to) Near(a[i + 24]); var x = a[i]; if (x == null || x.thingIDNumber < 0 || !m.Put(x.thingIDNumber, i)) bad++; } if (bad > 0) System.Threading.Interlocked.Add(ref odd, bad); });
-            if (odd > 0 || d.Direct && d.Taken() != n) { d.Clear(); return false; } d.Counted(n); together2++; msTogether += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; return true;
+            for (int turn = 0; ; turn++)
+            {
+                if (d == null || d.Capacity < n || d.Direct && !d.Fits(highest)) d = new IntPosMap(n + n / 4, highest); else d.Clear(); var m = d; int odd = 0, most = 0;
+                WorkScheduler.For(n, 1 << 15, (from, to) => { int bad = 0, h = 0; for (int i = from; i < to; i++) { if (i + 24 < to) Near(a[i + 24]); var x = a[i]; if (x == null || x.thingIDNumber < 0) { bad += 2; continue; } if (x.thingIDNumber > h) h = x.thingIDNumber; if (!m.Put(x.thingIDNumber, i)) bad++; } if (bad > 0) lock (gate) odd += bad; if (h > highest) lock (gate) most = Math.Max(most, h); });
+                // (a single thing can have a number far above what the game would give the next one: then there has to be room for that one too)
+                if (turn == 0 && most > highest) { highest = most; continue; }
+                if (odd > 0 || d.Direct && d.Taken() != n) { d.Clear(); return false; } break;
+            }
+            d.Counted(n); together2++; msTogether += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; return true;
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)] static unsafe void Near(Thing t) { if (t != null && System.Runtime.Intrinsics.X86.Sse.IsSupported) System.Runtime.Intrinsics.X86.Sse.Prefetch0((byte*)*(void**)Unsafe.AsPointer(ref t) + 32); }
 
@@ -136,8 +142,7 @@ namespace GoneToPlaid
         {
             if (Fill(list, ref idx.pos)) { idx.twice = null; idx.version = versionOf(list); idx.valid = true; idx.opsSinceRebuild = 0; rebuilds++; return true; }
             var d = idx.pos;
-            if (d == null || d.Capacity < list.Count) { int highest = 0; for (int i = 0; i < list.Count; i++) { var x = list[i]; if (x != null && x.thingIDNumber > highest) highest = x.thingIDNumber; } idx.pos = d = new IntPosMap(list.Count + list.Count / 4, highest); }
-            else d.Clear();
+            { int highest = 0; for (int i = 0; i < list.Count; i++) { var x = list[i]; if (x != null && x.thingIDNumber > highest) highest = x.thingIDNumber; } if (d == null || d.Capacity < list.Count || d.Direct && !d.Fits(highest)) idx.pos = d = new IntPosMap(list.Count + list.Count / 4, highest); else d.Clear(); }
             idx.twice = null;
             for (int i = 0; i < list.Count; i++)
             {

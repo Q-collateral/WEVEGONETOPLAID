@@ -35,7 +35,7 @@ namespace GoneToPlaid
         static readonly AccessTools.FieldRef<Verb, List<Tuple<Effecter, TargetInfo, TargetInfo>>> effectsOf = AccessTools.FieldRefAccess<Verb, List<Tuple<Effecter, TargetInfo, TargetInfo>>>("maintainedEffecters");
         static readonly Dictionary<Type, bool> plain = new Dictionary<Type, bool>();
 
-        public static void Forget() { game = null; tick = -1; Array.Clear(rest, 0, rest.Length); }
+        public static void Forget() { game = null; tick = -1; if (rest.Length > 1 << 20) rest = new byte[1 << 16]; else Array.Clear(rest, 0, rest.Length); }
         public static void ResetCounters() { passed = full = put = woken = 0; }
 
         static bool OthersPatchIt()

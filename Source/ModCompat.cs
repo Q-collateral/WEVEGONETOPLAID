@@ -45,6 +45,13 @@ namespace GoneToPlaid
             Moving = 1 << 16,           // people and things that are drawn anew in each picture
             Cores = 1 << 17,            // ground, water and shadows of a square made by several cores
             Hives = 1 << 19,            // hives in caves
+            Floors = 1 << 20,           // the floors above the ground of As above, So below II: ground and roofs of a whole floor put down at once
+            Gone = 1 << 21,             // rock that is taken away to make room for another kind while a map is made
+            Search = 1 << 23,           // the search for a way itself
+            Way = 1 << 24,              // whether anything on the way is worth carrying along
+            Ticks = 1 << 25,            // somebody's own tick: health and job
+            Order = 1 << 22,            // the random order in which the tiles of a map are looked after
+            Health = 1 << 26,           // how much a new thing can take: asked without a note for each (a map has millions of rocks)
             People = 1 << 18,           // the middle of a step while somebody is made (ModCompatPeople.cs)
         }
 
@@ -53,6 +60,81 @@ namespace GoneToPlaid
         // ================================================================ 1. changes that don't matter in these places
         static readonly (string change, For where, string why)[] known =
         {
+            // ---------------- how much a new thing can take
+            ("ELE_ArmorAssembly.Patch_AssemblySpeed::Prefix", For.Health, "Eerie Armor Assembly: only how fast people build"),
+            ("ELE_ArmorAssembly.Patch_AssemblySpeed::Postfix", For.Health, "Eerie Armor Assembly: only how well people build"),
+            ("VanillaSocialInteractionsExpanded.GetStatValue_Patch::Postfix", For.Health, "Vanilla Social Interactions Expanded: only how fast people research, learn and work"),
+            ("VCE_Fishing.VCE_Fishing_JobDriver_Fish_MakeNewToils_Patch::Transpiler", For.Health, "Vanilla Fishing Expanded: only fishing"),
+            // ---------------- As above, So below II: floors on top of each other in one map
+            ("AsAboveSoBelow.Patch_GenStep_RocksFromGrid_ABScope::Prefix", For.Rocks, "As above, So below II: only notes that this step runs"),
+            ("AsAboveSoBelow.Patch_GenStep_RocksFromGrid_ABScope::Postfix", For.Rocks, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_GenSpawn_ABSkipDoomedRock::Prefix", Down, "As above, So below II: no rock on floors that are laid out later; done here for whole rows"),
+            ("AsAboveSoBelow.Patch_GenSpawn_ABNoAirSpawn::Prefix", Down, "As above, So below II: nothing to stand on in the air; there are no floors yet, or it is that mod itself that builds them"),
+            ("AsAboveSoBelow.Patch_GenSpawn_ABNoVoidSpawn::Prefix", Down, "As above, So below II: the same, for the strips between floors"),
+            ("AsAboveSoBelow.Patch_GenSpawn_ABSkyfallerLanding::Prefix", Down, "As above, So below II: only for what falls from the sky"),
+            ("AsAboveSoBelow.Patch_GenSpawn_ABLinkCancelsPlans::Transpiler", Down, "As above, So below II: only for stairs"),
+            ("AsAboveSoBelow.ABPodDescent+ResolvePodSpawn::Prefix", Down, "As above, So below II: only for drop pods"),
+            ("AsAboveSoBelow.Patch_Building_ABPlannedLandingFrameSpawn::Postfix", For.Rocks, "As above, So below II: only for planned stairs"),
+            ("AsAboveSoBelow.Patch_RoofGrid_ABLandformSurfaceOnly::Prefix", For.Rocks, "As above, So below II: only while Geological Landforms lays its roofs, which goes through it here too"),
+            ("AsAboveSoBelow.Patch_SetRoof_ABBandScope::Prefix", For.Rocks, "As above, So below II: a floor is worked on alone; asked here for whole rows"),
+            ("AsAboveSoBelow.ABGravshipRoof::Postfix", For.Rocks, "As above, So below II: only on a gravship"),
+            ("AsAboveSoBelow.Patch_RoofGrid_ABSyncAbove::Postfix", For.Rocks, "As above, So below II: the floor above follows; not while a map is made"),
+            ("AsAboveSoBelow.Patch_EdificeGrid_ABRegister::Postfix", For.Rocks, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_EdificeGrid_ABSeeBelowDirty::Postfix", For.Rocks, "As above, So below II: what is seen of the floor below; looked at anew once"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABLandformWriteProbe::Prefix", For.Floors, "As above, So below II: only counts, when asked to"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABBandScopeGuard::Prefix", For.Floors, "As above, So below II: only while it dresses a floor"),
+            ("AsAboveSoBelow.ABFoundationFinish::Prefix", For.Floors, "As above, So below II: only for floors somebody builds"),
+            ("AsAboveSoBelow.ABFoundationFinish::Postfix", For.Floors, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABKeepWallTopUnder::Prefix", For.Floors, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABKeepWallTopUnder::Postfix", For.Floors, "As above, So below II: the same"),
+            ("AsAboveSoBelow.ABFoundationRemoval::Postfix", For.Floors, "As above, So below II: only where a foundation goes"),
+            ("AsAboveSoBelow.ABGravshipGround::Postfix", For.Floors, "As above, So below II: only on a gravship"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABSeeBelowDirty::Postfix", For.Floors, "As above, So below II: what is seen of the floor below; looked at anew once"),
+            ("AsAboveSoBelow.Patch_TerrainGrid_ABStackedCell::Postfix", For.Floors, "As above, So below II: where one can walk between floors; looked at anew once"),
+            ("Replace_Stuff.OverMineable.UnFogFix::Postfix", For.Floors, "Replace Stuff: only where a plan lies in the fog"),
+            ("VEF.Maps.VanillaExpandedFramework_TerrainGrid_SetTerrain::Prefix", For.Floors, "Vanilla Expanded Framework: only ground that does something (put down one by one)"),
+            ("VEF.Maps.VanillaExpandedFramework_TerrainGrid_SetTerrain::Postfix", For.Floors, "Vanilla Expanded Framework: the same"),
+            ("BiomesCore.Locations.Patches.TerrainGrid_SetTerrain_Patch::Prefix", For.Floors, "Biomes! Core: not while a map is made"),
+            ("BiomesCore.Locations.Patches.TerrainGrid_SetTerrain_Patch::Postfix", For.Floors, "Biomes! Core: the same"),
+            ("ReGrowthCore.Patch_TerrainGrid_SetTerrain::Postfix", For.Floors, "ReGrowth 2: where rain splashes; worked out for the whole map when it is ready"),
+            ("VehicleRaidFramework.Patch_SeaNavigationTerrainChanged::Postfix", For.Floors, "VehicleRaid Framework: forgets the ways of ships; once is enough"),
+            ("FieldTents.TentObserveFloorDestinationChanges::Postfix", For.Floors, "Field Tents: only in a tent"),
+            ("FieldTents.TentForgetReplacedFloor::Postfix", For.Floors, "Field Tents: floors somebody laid; there are none yet"),
+            ("DubsBadHygiene.Patches.HarmonyPatches+H_DoTerrainChangedEffects::Postfix", For.Floors, "Dubs Bad Hygiene: its areas of water; told of every tile where water comes or goes"),
+            // ---------------- a rock is taken away while a map is made, because another kind takes its place
+            ("VEF.Buildings.VanillaExpandedFramework_Building_Destroy_Patch::Prefix", For.Gone, "Vanilla Expanded Framework: what hangs on a wall; rock with a building beside it is changed one by one"),
+            ("VEF.Graphics.OverlayDrawer_DisposeHandle_Patch::Postfix", For.Gone, "Vanilla Expanded Framework: signs drawn over a thing; rock has none"),
+            ("VEF.Buildings.VanillaExpandedFramework_ListerBuildings_Remove_Patch::Postfix", For.Gone, "Vanilla Expanded Framework: rock isn't in that list"),
+            ("VanillaGravshipExpanded2.VanillaGravshipExpanded2_Building_Destroy_Patch::Prefix", For.Gone, "Vanilla Gravship Expanded 2: draws a lot for each building that goes, for what is left of wrecks; the lots are counted"),
+            ("VanillaGravshipExpanded2.VanillaGravshipExpanded2_Building_Destroy_Patch::Postfix", For.Gone, "Vanilla Gravship Expanded 2: only for what is destroyed in a fight"),
+            ("EmergencyForceField.Patch_Building_Destroy::Prefix", For.Gone, "Emergency Force Field: only where a field is"),
+            ("EmergencyForceField.Patch_Building_Destroy::Postfix", For.Gone, "Emergency Force Field: the same"),
+            ("EmergencyForceField.Patch_EdificeGrid_Register::DeRegisterPostfix", For.Gone, "Emergency Force Field: only for its barriers"),
+            ("ReGrowthCore.Building_DeSpawn_Patch::Prefix", For.Gone, "ReGrowth 2: space rock and snow on walls"),
+            ("VanillaPsycastsExpanded.GenRadialCached::DeSpawn_Prefix", For.Gone, "Vanilla Psycasts Expanded: only what somebody has asked about"),
+            ("CombatExtended.HarmonyCE.Harmony_Thing_DeSpawn::Prefix", For.Gone, "Combat Extended: only ammunition, weapons and medicine"),
+            ("Hospitality.Patches.Thing_SpawnSetupPatch+DeSpawn::Prefix", For.Gone, "Hospitality: only what guests use"),
+            ("CWE.HarmonyPatches.Patch_Thing_Destroy_ModuleInstanceState::Prefix", For.Gone, "Custom Weapons Expanded: only weapons"),
+            ("CWE.HarmonyPatches.Patch_Thing_Destroy_ModuleInstanceState::Postfix", For.Gone, "Custom Weapons Expanded: the same"),
+            ("CWE.HarmonyPatches.Patch_ProjectileLifecycle_Destroy::Postfix", For.Gone, "Custom Weapons Expanded: only shots"),
+            ("VehicleRaidFramework.Patch_VRF_VehicleDestroyedCaches::Prefix", For.Gone, "VehicleRaid Framework: only vehicles"),
+            ("VehicleRaidFramework.VehicleMapFramework.Patch_VRF_InteriorStructureDespawn::Prefix", For.Gone, "VehicleRaid Framework: what is inside vehicles; there are none yet"),
+            ("VehicleRaid.HoverCombatProjection+DespawnPatch::Prefix", For.Gone, "VehicleRaid Framework: counts how deep it is"),
+            ("VehicleRaid.HoverCombatProjection+DespawnPatch::Finalizer", For.Gone, "VehicleRaid Framework: the same"),
+            ("ThornHive.V13.BroodDestroyed::Postfix", For.Gone, "Thorn Hive: only its creatures"),
+            ("ThornHive.V13.HiveDepthDespawnRefresh::Prefix", For.Gone, "Thorn Hive: only its hives"),
+            ("MoreDoorVariants.ArchwayDoorEdificeDeregisterPatch::Postfix", For.Gone, "More Door Variants: only for archways and doors"),
+            ("AdaptiveStorage.HarmonyPatches.DeregisteredAtThingGridEvent::Transpiler", For.Gone, "Adaptive Storage: only items"),
+            ("FieldTents.TentObserveInteriorChanges::Postfix", For.Gone, "Field Tents: only in a tent"),
+            ("FieldTents.TentShapeThingGrid::Prefix", For.Gone, "Field Tents: only for tents"),
+            ("Replace_Stuff.NoAttachedBuildings::Prefix", For.Gone, "Replace Stuff: only for its own frames"),
+            ("AsAboveSoBelow.Patch_Thing_ABPlannedLandingDestroying::Prefix", For.Gone, "As above, So below II: only for planned stairs"),
+            ("AsAboveSoBelow.Patch_Thing_ABPlannedLandingDestroying::Finalizer", For.Gone, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_Building_ABPlannedLandingFrameDespawn::Prefix", For.Gone, "As above, So below II: the same"),
+            ("AsAboveSoBelow.ABForwardLean+InvalidateDespawnedFocus::Prefix", For.Gone, "As above, So below II: only where somebody aims from"),
+            ("AsAboveSoBelow.Patch_EdificeGrid_ABDeRegister::Postfix", For.Gone, "As above, So below II: the floor above follows; not while a map is made"),
+            ("AsAboveSoBelow.Patch_EdificeGrid_ABSeeBelowDirtyRemove::Postfix", For.Gone, "As above, So below II: what is seen of the floor below; looked at anew once"),
+            ("AsAboveSoBelow.ABGravshipRock::Postfix", For.Rocks | For.Gone, "As above, So below II: only on a gravship"),
             // ---------------- a thing is made, put on the map, listed there (while a map is made, for plants and rock only)
             ("AlphaMemes.AlphaMemes_Plant_SpawnSetup_Patch::SetPlantFertility", For.Plants, "Alpha Memes: only for plants somebody has sown"),
             ("GeneticRim.VanillaGeneticsExpanded_ThingWithComps_SpawnSetup::Postfix", Down, "Vanilla Genetics Expanded: only for a removed implant"),
@@ -63,7 +145,7 @@ namespace GoneToPlaid
             ("VanillaPsycastsExpanded.GenRadialCached::SpawnSetup_Postfix", Down, "Vanilla Psycasts Expanded: forgets what it knew about the tiles around; nothing is known about a new map"),
             ("Vehicles.Patch_VehiclePathing::SpawnAndUpdateVehicleRegionsTranspiler", Down, "Vehicle Framework: where vehicles can go; worked out for the whole map when it is ready"),
             ("Vehicles.Patch_VehiclePathing::SetPositionAndUpdateVehicleRegions", Down, "Vehicle Framework: the same"),
-            ("Vehicles.Patch_VehiclePathing::RecalculatePerceivedPathCostForVehicle", Down, "Vehicle Framework: the same"),
+            ("Vehicles.Patch_VehiclePathing::RecalculatePerceivedPathCostForVehicle", Down | For.Floors, "Vehicle Framework: the same"),
             ("Vehicles.Patch_VehiclePathing::MonitorThingGridRegisterStart", Down, "Vehicle Framework: a lock against its own helpers, which don't work on a map that isn't ready"),
             ("Vehicles.Patch_VehiclePathing::MonitorThingGridRegisterEnd", Down, "Vehicle Framework: the same"),
             ("Vehicles.Patch_VehiclePathing::DisableRegionUpdatingRockGen", For.Rocks, "Vehicle Framework: only switches its own upkeep off, before this step"),
@@ -86,6 +168,7 @@ namespace GoneToPlaid
             ("ReBuildDoorsAndCorners.Building_SpawnSetup_Patch::Postfix", For.Rocks, "ReBuild: only for its own walls"),
             ("MechanoidRepurposing.Patch_Building_SpawnSetup_DefaultPaint::Postfix", For.Rocks, "Mechanoid Repurposing: only what can be painted (put down one by one)"),
             ("MechanoidHiveStyle.Patch_Building_SpawnSetup_StylePaint::Postfix", For.Rocks, "Mechanoid Hive Style: the same"),
+            ("KT_DropPodRetexture.Building_SpawnSetup_Patch::Postfix", For.Rocks, "Drop Pod Retexture: only drop pods"),
             ("VehicleMapFramework.VMF_HarmonyPatches.Patch_GenSpawn_Spawn::Prefix", Down, "Vehicle Map Framework: only what flies"),
             ("VehicleMapFramework.VMF_HarmonyPatches.Patch_GenSpawn_Spawn_CE::Prefix", Down, "Vehicle Map Framework: the same"),
             ("VehicleMapFramework.VMF_HarmonyPatches.Patch_GenSpawn_Spawn_Rimatomics::Prefix", Down, "Vehicle Map Framework: the same"),
@@ -143,6 +226,19 @@ namespace GoneToPlaid
             ("DubsBadHygiene.Patches.HarmonyPatches_Fertilizer+H_CalculateFertilityAt::PostFix", For.Growing, "Dubs Bad Hygiene: water and fertilizer; only looks"),
             ("BiomesCore.Patches.WildPlantSpawner_CalculatePlantsWhichCanGrowAt::Prefix", For.Growing, "Biomes! Framework: see Caves"),
             ("BiomesPrehistoric.PlantSpawnerPatch::Postfix", For.Growing, "Biomes! Prehistoric: see Grown"),
+            ("AsAboveSoBelow.Patch_WildPlantSpawner_ABReadFloor::Transpiler", For.Growing, "As above, So below II: counts one floor only; done here too (PlantsFloors)"),
+            ("AsAboveSoBelow.ABBandedGeneration+Patch_WildPlantSpawner_ABSkipDoomedBands::Prefix", For.Growing, "As above, So below II: nothing grows where the floors come later; the same"),
+            ("AsAboveSoBelow.Patch_Plant_ABCountSpawn::Postfix", For.Plants, "As above, So below II: counts the plants of each floor; they are added there"),
+            ("AsAboveSoBelow.Patch_MapCellsInRandomOrder_ABBandScope::Prefix", For.Order, "As above, So below II: another list while it works on one floor; asked for in that case"),
+            ("AsAboveSoBelow.ABNativePortalKernel::Rewrite", For.Search, "As above, So below II: stairs in the search for a way; done here too (PathFloors)"),
+            ("AsAboveSoBelow.Patch_GetTerrain_ABRockChunkScope::Prefix", For.Growing, "As above, So below II: only while it puts loose rock on one floor"),
+            ("Vehicles.Patch_VehiclePathing::DeSpawnAndUpdateVehicleRegionsTranspiler", For.Gone, "Vehicle Framework: where vehicles can go; worked out for the whole map when it is ready"),
+            ("Vehicles.Patch_VehiclePathing::SetTerrainAndUpdateVehiclePathCosts", For.Floors, "Vehicle Framework: the same; not while a map is made"),
+            ("Vehicles.Patch_VehiclePathing::MonitorThingGridDeregisterStart", For.Gone, "Vehicle Framework: a lock against its own helpers, which don't work on a map that isn't ready"),
+            ("Vehicles.Patch_VehiclePathing::MonitorThingGridDeregisterEnd", For.Gone, "Vehicle Framework: the same"),
+            ("AsAboveSoBelow.ABForwardLean+InvalidateMovedFocus::Prefix", Down, "As above, So below II: only where somebody aims from"),
+            ("Vehicles.Patch_Combat::ProjectileMapToWorld", For.Gone, "Vehicle Framework: only shots"),
+            ("Fortified.Patch_SeaPlatformStructureChanged::Postfix", For.Floors, "Fortified Features Framework: only on its platforms at sea, which have a map of their own"),
             ("TabulaRasa.Patch_WildPlantSpawner_CheckSpawnWildPlantAt::Prefix", For.Growing, "Tabula Rasa: only beside things that keep plants away; see the condition"),
 
             // ---------------- saves. (The first plant written is compared with what the game writes; if a mod adds a line to it, the game writes all of them)
@@ -186,6 +282,23 @@ namespace GoneToPlaid
             ("VehicleMapFramework.VMF_HarmonyPatches.Patch_MapDrawLayer_FinalizeMesh::Prefix", For.Drawing | For.Cores, "Vehicle Map Framework: the same; for other maps it only looks"),
             ("ReGrowthCore.TerrainGrid_GetMaterial_Patch::Prefix", For.Cores, "ReGrowth 2: ground that looks different in some biomes; each picture is asked for by the main thread first"),
             ("FieldTents.TentPrepareVisualState::Prefix", For.Drawing, "Field Tents: makes its tents ready"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_StoreUtility_TryFindBestBetterNonSlotGroupStorageFor::Postfix", For.Way, "Vehicle Map Framework: storage in vehicles standing on the map as well; with one there the game looks for itself (Carriers)"),
+            ("Hospitality.Patches.JobDriver_Patch+DriverTick::Transpiler", For.Ticks, "Hospitality: notes who is at work just now; noted here too (JobChecks.Note)"),
+            ("MechanoidRepurposing.Patch_Pawn_JobTracker_JobTrackerTick_MimicViewer::Prefix", For.Ticks, "Mechanoid Repurposing: notes who is looking; noted here too (JobChecks.Note)"),
+            ("MechanoidRepurposing.Patch_Pawn_JobTracker_JobTrackerTick_MimicViewer::Finalizer", For.Ticks, "Mechanoid Repurposing: and takes it back"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_StoreUtility_TryFindBestBetterStorageFor::Postfix", For.Way, "Vehicle Map Framework: the same"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_StoreUtility_TryFindBestBetterStorageFor::Transpiler", For.Way, "Vehicle Map Framework: the same"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_StoreUtility_TryFindBestBetterStoreCellFor::Postfix", For.Way, "Vehicle Map Framework: the same"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_StoreUtility_TryFindBestBetterStoreCellForWorker::Prefix", For.Way, "Vehicle Map Framework: the same"),
+            ("FieldTents.TentRenderStaticFleck::Prefix", For.Moving, "Field Tents: smoke inside a tent; on a map with a tent the game draws all of it"),
+            ("FieldTents.TentRenderStaticFleck::Finalizer", For.Moving, "Field Tents: the same"),
+            ("VehicleMapFramework.VMF_HarmonyPatches.Patch_Pawn_ProcessPostTickVisuals::Transpiler", For.Moving, "Vehicle Map Framework: where somebody in a vehicle stands on the map outside"),
+            ("Vehicles.Patch_Rendering::ProcessVehiclePostTickVisuals", For.Moving, "Vehicle Framework: vehicles turn in their own way; they are done in every picture"),
+            ("AsAboveSoBelow.Patch_CameraDriver_ABClipViewToBand::Postfix", For.Moving, "As above, So below II: only the floor looked at is in view; asked through the game, so it counts here too"),
+            ("AsAboveSoBelow.ABStackedCull+FloorWalk::Prefix", For.Moving, "As above, So below II: only notes that things are being drawn"),
+            ("AsAboveSoBelow.ABStackedCull+FloorWalk::Finalizer", For.Moving, "As above, So below II: the same"),
+            ("AsAboveSoBelow.Patch_DynamicDrawManager_ABStacked::Postfix", For.Moving, "As above, So below II: draws the floors below afterwards"),
+            ("AsAboveSoBelow.Patch_DynamicDrawManager_ABCombatRelay::Postfix", For.Moving, "As above, So below II: shots between floors, afterwards"),
             ("FieldTents.TentHideDynamicContents::Transpiler", For.Moving, "Field Tents: leaves out what is in a closed tent"),
             ("CombatExtended.Compatibility.VGECompat.DynamicDrawManager_DrawDynamicThings_Patch::Postfix", For.Moving, "Combat Extended: draws turrets of gravships on top"),
             ("VanillaGravshipExpanded.DynamicDrawManager_DrawDynamicThings_Patch::Postfix", For.Moving, "Vanilla Gravship Expanded: the same"),
@@ -203,6 +316,8 @@ namespace GoneToPlaid
         static readonly Dictionary<string, Func<bool>> only = new Dictionary<string, Func<bool>>
         {
             // some thing in the game keeps plants away from its tile: then the game has to look at every tile
+            ["AsAboveSoBelow.ABNativePortalKernel::Rewrite"] = () => PathFloors.Ready(),
+            ["AsAboveSoBelow.Patch_WildPlantSpawner_ABReadFloor::Transpiler"] = () => PlantsFast.FloorsKnown(), ["AsAboveSoBelow.ABBandedGeneration+Patch_WildPlantSpawner_ABSkipDoomedBands::Prefix"] = () => PlantsFast.FloorsKnown(), ["AsAboveSoBelow.Patch_Plant_ABCountSpawn::Postfix"] = () => PlantsFast.FloorsKnown(),
             ["TabulaRasa.Patch_WildPlantSpawner_CheckSpawnWildPlantAt::Prefix"] = () => !DefDatabase<ThingDef>.AllDefsListForReading.Any(d => Marked(d, "TabulaRasa.DefModExt_PreventPlantSpawns")),
             ["BiomesPrehistoric.PlantSpawnerPatch::Postfix"] = () => { Look(); return leaveOut != null; },
             ["FieldTents.TentDistrictGroups::Prefix"] = () => { Look(); return tents != null; },
@@ -214,9 +329,35 @@ namespace GoneToPlaid
         static bool Met(string change) { if (!only.TryGetValue(change, out var f)) { if (change.StartsWith("GeologicalLandforms.")) f = () => Lands; else if ((where[change] & For.People) == 0) return true; else f = () => ForPeople(change); } if (met.TryGetValue(change, out bool y)) return y; try { y = f(); } catch (Exception e) { y = false; Say(change + ": " + e.Message); } return met[change] = y; }
         static bool Marked(Def d, string extension) { var l = d.modExtensions; if (l != null) for (int i = 0; i < l.Count; i++) if (l[i]?.GetType().FullName == extension) return true; return false; }
 
+        // how many lots does a change of another mod draw when a building goes? 0 none, -1 nobody knows
+        internal static int LotsWhenGone(MethodInfo m)
+        {
+            if (NameOf(m) == "VanillaGravshipExpanded2.VanillaGravshipExpanded2_Building_Destroy_Patch::Prefix") return 1; if (Fine_(m, For.Gone)) return 0;
+            try { foreach (var c in PatchProcessor.GetOriginalInstructions(m)) if (c.operand is MethodInfo x && x.DeclaringType == typeof(Rand)) return -1; } catch { return -1; } return 0;
+        }
+        static bool Fine_(MethodInfo m, For what) { Says(); return Fine_1(m, what); } static bool Fine_1(MethodInfo m, For what) => where.TryGetValue(NameOf(m), out var w) && (w & what) != 0;
         internal static string NameOf(MethodInfo m) => (m?.DeclaringType?.FullName ?? "?") + "::" + m?.Name;
         // does this change of another mod not matter in this place?
-        internal static bool Fine(Patch p, For what) => what != For.Anything && where.TryGetValue(NameOf(p.PatchMethod), out var w) && (w & what) != 0 && Met(NameOf(p.PatchMethod));
+        internal static bool Fine(Patch p, For what) { Says(); return Fine__(p, what); } static bool Fine__(Patch p, For what) => what != For.Anything && where.TryGetValue(NameOf(p.PatchMethod), out var w) && (w & what) != 0 && Met(NameOf(p.PatchMethod));
+        // Another mod can say itself which of its changes don't matter where: a class outside of any namespace named ForGoneToPlaid with a static list of texts named Fine, each like "Its.Class+Inner::Method = Rocks, Gone" (the names of For above)
+        // ... and which of its functions take things from several tiles first and then do something to all of them (a list named TakesSeveral, each like "Its.Class::Method"; see Buried.cs)
+        internal static IEnumerable<string> Careful()
+        {
+            var l = new List<string>(); foreach (var a in AppDomain.CurrentDomain.GetAssemblies()) try { if (!a.IsDynamic && a.GetType("ForGoneToPlaid", false) is Type t && AccessTools.Field(t, "TakesSeveral") is { IsStatic: true } f && f.GetValue(null) is IEnumerable<string> x) l.AddRange(x); } catch { } return l;
+        }
+        static bool toldBy; static void Says()
+        {
+            if (toldBy) return; lock (gate)
+            {
+                if (toldBy) return; foreach (var a in AppDomain.CurrentDomain.GetAssemblies()) try
+                {
+                    if (a.IsDynamic || !(a.GetType("ForGoneToPlaid", false) is Type t) || !(AccessTools.Field(t, "Fine") is { IsStatic: true } f) || !(f.GetValue(null) is IEnumerable<string> l)) continue;
+                    foreach (var one in l) { int k = one.IndexOf('='); if (k < 0 || !Enum.TryParse<For>(one.Substring(k + 1), true, out var w)) continue; string n = one.Substring(0, k).Trim(); where[n] = where.TryGetValue(n, out var had) ? had | w : w; }
+                }
+                catch (Exception e) { Log.Warning("[Gone to Plaid] What " + a.GetName().Name + " says about its changes couldn't be read: " + e.Message); }
+                toldBy = true;
+            }
+        }
         static readonly object gate = new object(); static readonly HashSet<string> fine = new HashSet<string>(), unknown = new HashSet<string>();
         // is this function changed by another mod in a way that matters in this place?
         public static bool Others(MethodBase m, For what)
@@ -238,9 +379,9 @@ namespace GoneToPlaid
         // (the fixes whose piece is a question somebody asks: whoever answers it first is right. If another mod has answered, the game leaves this mod's answer out by itself, as long as it is asked for later)
         static readonly HashSet<string> questions = new HashSet<string>
         {
-            "QuickKin", "MapPieces", "WildGrowth", "StorageSearchPrune", "StorageBits", "Wealth", "ReachPieces", "WipeCheckFirst", "RelationsNoneNoAlloc", "MostImportantRelationNoAlloc", "RelationQuickNo", "ColonyKin", "KinNoAlloc", "KnowEachOtherNoAlloc", "ChildrenNoneNoAlloc", "EnemiesNearbyNoAlloc", "EnemyNear",
+            "QuickKin", "MapPieces", "WildGrowth", "ClustersNear", "PreviewRows", "StorageSearchPrune", "StorageBits", "Wealth", "ReachPieces", "WipeCheckFirst", "RelationsNoneNoAlloc", "MostImportantRelationNoAlloc", "RelationQuickNo", "ColonyKin", "KinNoAlloc", "KnowEachOtherNoAlloc", "ChildrenNoneNoAlloc", "EnemiesNearbyNoAlloc", "EnemyNear",
             "FireMarks", "FleeFireEarlyOut", "FriendlyFireCone", "HostilityTraitsFirst", "AutoUndraftFirstThreat", "GroupNews", "HerdCount", "LeanTiles", "LessRubbish", "MoodInOneGo", "NamesTaken", "OpenRoofFastCount", "PeopleAround", "QuickAnswers", "RegionDanger", "ScenarioStatFactorParts", "StyleTiles",
-            "TrapReleaseDistanceFirst", "YoungstersCountNoCopy", "EnoughYet", "SameName", "ThingIdFast", "MapThingLimit", "WaterFreezeFirstCheck", "ReuseKnown", "RocksFast", "BeautyTiles", "LearningButton",
+            "TrapReleaseDistanceFirst", "YoungstersCountNoCopy", "EnoughYet", "SameName", "ThingIdFast", "MapThingLimit", "WaterFreezeFirstCheck", "ReuseKnown", "RocksFast", "BeautyTiles", "LearningButton", "PathSearch",
         };
         // fixes that look for other mods themselves, or that only decide when the game's own code (with everybody's changes) is asked
         static readonly Dictionary<string, string> stays = new Dictionary<string, string>
@@ -253,6 +394,9 @@ namespace GoneToPlaid
         {
             ["RocksFast|GeologicalLandforms.Patches.Patch_RimWorld_GenStep_RocksFromGrid::Generate_Transpiler"] = "Geological Landforms: its roofs and its amount of ore are asked in the same places",
             ["EnoughYet|VEF.Cooking.VanillaExpandedFramework_WorkGiver_DoBill_TryFindBestBillIngredientsInSet_AllowMix_Patch::Transpiler"] = "Vanilla Expanded Framework: a dish that wants different ingredients. It takes less than the game would, so what isn't enough for the game isn't enough for it",
+            ["WildGrowth|AsAboveSoBelow.Patch_WildPlantSpawner_ABReadFloor::Transpiler"] = "As above, So below II: each floor on its own; done here too (PlantsFast.FloorTick)",
+            ["ClustersNear|AsAboveSoBelow.Patch_WildPlantSpawner_ABReadFloor::Transpiler"] = "As above, So below II: only the tiles of the same floor; done here too",
+            ["PathSearch|AsAboveSoBelow.ABNativePortalKernel::Rewrite"] = "As above, So below II: stairs in the search for a way; done here too (PathFloors)",
             ["ReachPieces|VehicleMapFramework.VMF_HarmonyPatches.Patch_Reachability_CanReach::Transpiler"] = "Vehicle Map Framework: somebody in a vehicle counts as being on the map outside. Walls are the same for him",
         };
         internal enum Verdict { Aside, After, Stays }
@@ -260,7 +404,7 @@ namespace GoneToPlaid
         static readonly HashSet<string> alone = new HashSet<string> { "Making|World.NaturalRockTypesIn" };
         internal static Verdict About(string fix, HarmonyLib.Patches info, MethodBase m)
         {
-            if (fix == null) return Verdict.Aside; if (stays.ContainsKey(fix) || m != null && alone.Contains(fix + "|" + m.DeclaringType?.Name + "." + m.Name)) return Verdict.Stays; if (!questions.Contains(fix)) return Verdict.Aside; foreach (var p in info.Transpilers) if (!Optimizations.IsMine(p.owner) && !rewritten.ContainsKey(fix + "|" + NameOf(p.PatchMethod))) return Verdict.Aside; return Verdict.After;
+            if (fix == null) return Verdict.Aside; if (stays.ContainsKey(fix) || m != null && alone.Contains(fix + "|" + m.DeclaringType?.Name + "." + m.Name)) return Verdict.Stays; if (!questions.Contains(fix)) return Verdict.Aside; foreach (var p in info.Transpilers) if (!Optimizations.IsMine(p.owner) && !(rewritten.ContainsKey(fix + "|" + NameOf(p.PatchMethod)) && (!where.ContainsKey(NameOf(p.PatchMethod)) || Met(NameOf(p.PatchMethod))))) return Verdict.Aside; return Verdict.After;
         }
         public static int later;
         // this mod's answers to this question behind those of everybody else
@@ -306,6 +450,9 @@ namespace GoneToPlaid
         // Biomes! Framework: in some biomes the plants of caves are the ordinary ones
         public static bool Caves(Map m, IntVec3 c, bool cave) { Look(); return cave && !(caves && MapGenUtility.BiomeAt(m, c).wildPlantsAreCavePlants); }
         // Biomes! Prehistoric: the player can have only plants of its own, or none of them
+        // the same for a whole biome (plants in waves), and which kinds are taken out afterwards
+        public static bool Caves(BiomeDef b, bool cave) { Look(); return cave && !(caves && b.wildPlantsAreCavePlants); }
+        public static bool[] LeftOut(ThingDef[] l) { Look(); var r = new bool[l.Length]; if (leaveOut == null) return r; var x = l.ToList(); leaveOut(x); var left = new HashSet<ThingDef>(x); for (int i = 0; i < r.Length; i++) r[i] = !left.Contains(l[i]); return r; }
         public static void Grown(List<ThingDef> l) { Look(); leaveOut?.Invoke(l); }
         // Biomes! Framework: chooses the ore by biome and puts it down by itself. Then the rock is put down first (all at once), and the ore afterwards, as in the game
         public static bool OwnOre { get { Look(); return Has("BiomesCore.Patches.GenStep_ScatterLumpsMineable_OrePreferredBiome::Prefix"); } }
@@ -316,6 +463,11 @@ namespace GoneToPlaid
         public static bool AskGame(ThingDef d) { Look(); return bodies && typeof(Corpse).IsAssignableFrom(d.thingClass) || beds && Bed(d); }
         static byte[] bed; static bool Bed(ThingDef d) { int i = d.index; if (bed == null || i >= bed.Length) Array.Resize(ref bed, Math.Max(DefDatabase<ThingDef>.DefCount, i + 1)); byte b = bed[i]; if (b == 0) bed[i] = b = (byte)(Marked(d, "Hospitality.GuestBedExtension") ? 2 : 1); return b == 2; }
         // Vehicle Map Framework: storage in vehicles standing on the map is looked at after the map's own. (So the search can't be compared with "the game's answer" any more)
+        // Vehicle Map Framework: is there a vehicle on this map that is a map of its own (with storage in it)? Those are among the game's maps, so with a single map there is none
+        static bool carriersLooked; static Func<Map, bool, HashSet<Map>> carriers; internal static bool Carriers(Map m)
+        {
+            if (!MoreStorage || Find.Maps.Count <= 1) return false; if (!carriersLooked) { carriersLooked = true; try { var u = AccessTools.TypeByName("VehicleMapFramework.VehicleMapUtility"); var f = u == null ? null : AccessTools.GetDeclaredMethods(u).FirstOrDefault(x => x.Name == "BaseMapAndVehicleMaps" && x.ReturnType == typeof(HashSet<Map>) && x.GetParameters().Length == 2); if (f != null) carriers = AccessTools.MethodDelegate<Func<Map, bool, HashSet<Map>>>(f); } catch { } } return carriers == null || carriers(m, false).Count > 1;
+        }
         public static bool MoreStorage { get { Look(); return vehicleMaps; } }
         // Vanilla Furniture Expanded - Factory: what lies on a conveyor rots with it
         public static bool Weathers(ThingDef d) => d.thingClass?.FullName == "VanillaFurnitureExpandedFactory.Building_Conveyor";
@@ -338,7 +490,7 @@ namespace GoneToPlaid
         }
 
         // ---------------- for the settings and the report
-        public static void Again() { looked = toldSeen = false; met.Clear(); present.Clear(); from.Clear(); tents = null; tentMap = null; anyTent = null; cavern = null; adapted = null; leaveOut = null; bed = null; cameraInUse = null; cameraSees = null; }
+        public static void Again() { PathFloors.Again(); looked = toldSeen = false; met.Clear(); present.Clear(); from.Clear(); tents = null; tentMap = null; anyTent = null; cavern = null; adapted = null; leaveOut = null; bed = null; cameraInUse = null; cameraSees = null; }
         public static void Forget() { tentMap = null; anyTent = null; }
         public static string Report()
         {
@@ -346,7 +498,10 @@ namespace GoneToPlaid
             {
                 sb.AppendLine($"  Other mods' changes that were looked at and don't matter where they are ({fine.Count}):"); foreach (var x in fine.OrderBy(x => x)) sb.AppendLine("    " + x); sb.AppendLine($"  Other mods' changes this mod knows nothing about, so the game does this piece itself ({unknown.Count}):"); foreach (var x in unknown.OrderBy(x => x)) sb.AppendLine("    " + x);
             }
+            lock (Optimizations.Plain) if (Optimizations.Plain.Count > 0) { sb.AppendLine($"  Functions where any change of another mod counts, and the game does the piece itself ({Optimizations.Plain.Count}):"); foreach (var kv in Optimizations.Plain) sb.AppendLine("    " + kv.Key + ": " + kv.Value); }
             if (Sorting != "") sb.AppendLine("  " + Sorting); return sb.ToString();
         }
+        // after a map was made: which changes of other mods kept this mod from doing a piece of it
+        internal static string InTheWay() { lock (gate) { var l = unknown.Where(x => x.StartsWith("Plants:") || x.StartsWith("Rocks:") || x.StartsWith("Growing:") || x.StartsWith("Floors:") || x.StartsWith("Gone:") || x.StartsWith("Hives:") || x.StartsWith("Order:") || x.StartsWith("Dirt:")).OrderBy(x => x, StringComparer.Ordinal).ToList(); return l.Count == 0 ? "" : "; left to the game because of other mods: " + string.Join(", ", l); } }
     }
 }

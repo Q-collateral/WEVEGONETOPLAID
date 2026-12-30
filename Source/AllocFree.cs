@@ -35,7 +35,7 @@ namespace GoneToPlaid
     {
         sealed class State
         {
-            public Pawn pawn; public float maxDistance; public int maxCount, count; public bool invisible; public TraverseParms tp;
+            public Pawn pawn; public float maxDistance; public int maxCount, count; public bool invisible; public TraverseParms tp; public Thing hit;
             public readonly RegionEntryPredicate entry; public readonly RegionProcessor proc;
             public State()
             {
@@ -49,7 +49,7 @@ namespace GoneToPlaid
                         if (maxDistance > 0f && !t.Position.InHorDistOf(pawn.Position, maxDistance)) continue;
                         if (!t.HostileTo(pawn)) continue;
                         if (!invisible && t is Pawn p && p.IsPsychologicallyInvisible()) continue;
-                        count++;
+                        count++; hit = t;
                     }
                     return count >= maxCount;
                 };
@@ -74,11 +74,11 @@ namespace GoneToPlaid
                     ? TraverseParms.For(pawn, (Danger)3, (TraverseMode)0, false, false, false, true)
                     : TraverseParms.For((TraverseMode)1, (Danger)3, false, false, false, true, false);
                 RegionTraverser.BreadthFirstTraverse(pawn.Position, pawn.Map, s.entry, s.proc, regionsToScan, (RegionType)14);
-                __result = s.count >= maxCount; if (calm) { EnemiesNear.compared++; if (__result) EnemiesNear.Wrong(pawn); }
+                __result = s.count >= maxCount; if (calm) { EnemiesNear.compared++; if (__result) EnemiesNear.Wrong(pawn, regionsToScan, s.hit); }
                 calls++;
                 return false;
             }
-            finally { busy = false; var s = state; if (s != null) { s.pawn = null; s.tp = default; } }   // don't keep the pawn (and its map) alive
+            finally { busy = false; var s = state; if (s != null) { s.pawn = null; s.hit = null; s.tp = default; } }   // don't keep the pawn (and its map) alive
         }
     }
 }

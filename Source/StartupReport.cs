@@ -102,6 +102,7 @@ namespace GoneToPlaid.Benchmark
                 catch (Exception e) { notFound.Add("PatchOperation.Apply (" + e.Message + ")"); }
                 try { h.Patch(AccessTools.Method(typeof(StaticConstructorOnStartupUtility), nameof(StaticConstructorOnStartupUtility.CallAll)), transpiler: new HarmonyMethod(typeof(StartupReport), nameof(CallAllTranspiler))); }
                 catch (Exception e) { notFound.Add("static constructors one by one (" + e.Message + ")"); }
+                try { h.Patch(AccessTools.Method(typeof(LongEventHandler), "ExecuteToExecuteWhenFinished"), transpiler: new HarmonyMethod(typeof(StartupReport), nameof(QueuedTranspiler))); } catch (Exception e) { notFound.Add("jobs left for the end (" + e.Message + ")"); }
                 var s = PlaidMod.Settings;
                 if (s != null && s.gcNoCollectStartup) StartNoGc();
                 try { h.Patch(AccessTools.Method(typeof(AbstractFilesystem), nameof(AbstractFilesystem.ClearAllCache)), prefix: new HarmonyMethod(typeof(StartupReport), nameof(BeforeCleanUp))); } catch { }
@@ -115,9 +116,12 @@ namespace GoneToPlaid.Benchmark
             catch (Exception e) { Log.Warning("[Gone to Plaid] Startup report: " + e.Message); active = false; }
         }
 
+        // sizes to try, in MB, the biggest first. Not more than 2 GB: with 14 GB (tried on 27 December) the clean-ups in between were gone, but the two at its end took 7.7 and 5.6 seconds, because everything
+        // that is still needed is moved at once, and out of memory that no cache holds any more. All in all 24 s of pauses instead of 17.
+        public static List<long> Windows() => new List<long> { 2048, 1536, 1024, 768, 512 };
         static void StartNoGc()
         {
-            foreach (long mb in new long[] { 2048, 1536, 1024, 768, 512 })
+            foreach (long mb in Windows())
             {
                 try
                 {
@@ -208,6 +212,14 @@ namespace GoneToPlaid.Benchmark
             if (n != 1) Log.Warning("[Gone to Plaid] Startup report: found " + n + " static constructor calls to time (expected 1).");
         }
 
+        // jobs that mods leave for the end of loading, one by one
+        static readonly Dictionary<Assembly, double> queuedMs = new Dictionary<Assembly, double>();
+        static IEnumerable<CodeInstruction> QueuedTranspiler(IEnumerable<CodeInstruction> code) { var target = AccessTools.Method(typeof(Action), nameof(Action.Invoke)); foreach (var c in code) { if (c.Calls(target)) { c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(StartupReport), nameof(RunQueued)); } yield return c; } }
+        public static void RunQueued(Action a)
+        {
+            if (done) { a(); return; } long t = Stopwatch.GetTimestamp(); try { a(); } finally { try { var m = a.Method.DeclaringType?.Assembly; if (m != null) lock (L) { queuedMs.TryGetValue(m, out var v); queuedMs[m] = v + (Stopwatch.GetTimestamp() - t) * 1000.0 / Stopwatch.Frequency; } } catch { } }
+        }
+
         public static void RunTimed(RuntimeTypeHandle handle)
         {
             long t = Stopwatch.GetTimestamp();
@@ -228,9 +240,10 @@ namespace GoneToPlaid.Benchmark
             done = true;
             EndNoGc("the main menu");
             try { Optimizations.CheckCompat("at the main menu"); } catch { }
+            try { ModStarts.End(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Taking out the steps for the start: " + e); }      // before the report: it writes down what they did
             try { Write(); } catch (Exception e) { Log.Warning("[Gone to Plaid] Startup report: " + e); }
             try { h?.UnpatchAll(HarmonyId); } catch { }
-            StartAhead.End(); ModStarts.End(); WarmCode.AtMenu(); try { Night.AtMenu(Now()); } catch { } KnownMods.AtMenu();
+            StartAhead.End(); WarmCode.AtMenu(); try { Night.AtMenu(Now()); } catch { } KnownMods.AtMenu();
         }
         public static void Append(string line) { try { File.AppendAllText(ReportPath, line + "\n"); } catch { } }
 
@@ -296,6 +309,14 @@ namespace GoneToPlaid.Benchmark
                 var byClass = new Dictionary<string, double>(); var modOf = new Dictionary<Assembly, string>(); foreach (var m in mods) foreach (var x in m.assemblies?.loadedAssemblies ?? new List<Assembly>()) modOf[x] = m.Name; foreach (var x in cc) if (x.t != null && modOf.TryGetValue(x.t.Assembly, out var n)) { byClass.TryGetValue(n, out var v); byClass[n] = v + x.ms; }
                 double G(Dictionary<string, double> d, string n) => d.TryGetValue(n, out var v) ? v : 0; var rows = mods.Select(m => m.Name).Distinct().Select(n => (n, content: G(contentMs, n), own: G(classMs, n), xml: G(byMod, n), statics: G(byClass, n))).Select(x => (x.n, x.content, x.own, x.xml, x.statics, all: x.content + x.own + x.xml + x.statics)).OrderByDescending(x => x.all).ToList();
                 sb.AppendLine($"  Mod by mod, ms (pictures, sounds and texts + its own class + XML patches + static constructors): " + string.Join("; ", rows.Take(20).Select(x => $"{x.n} {x.all:0} ({x.content:0} + {x.own:0} + {x.xml:0} + {x.statics:0})")));
+                try
+                {
+                    var queued = new Dictionary<string, double>(); lock (L) foreach (var q in queuedMs) { string n = modOf.TryGetValue(q.Key, out var o) ? o : q.Key == typeof(Verse.Pawn).Assembly ? "(the game)" : q.Key.GetName().Name; queued.TryGetValue(n, out var v); queued[n] = v + q.Value; }
+                    var defs = new Dictionary<string, int>(); foreach (var m in mods) { defs.TryGetValue(m.Name, out int k); defs[m.Name] = k + m.AllDefs.Count(); } string T(double z) => z.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); var ids = mods.GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.First().PackageIdPlayerFacing); var by = cc.Where(x => x.t != null && modOf.ContainsKey(x.t.Assembly)).GroupBy(x => modOf[x.t.Assembly]).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ms).First());
+                    var lines = rows.Select(x => (x, q: G(queued, x.n))).OrderByDescending(x => x.x.all + x.q).Select(x => string.Join("\t", x.x.n.Replace('\t', ' '), ids.TryGetValue(x.x.n, out var id) ? id : "", T(x.x.all + x.q), T(x.x.content), T(x.x.own), T(x.x.xml), T(x.x.statics), T(x.q), defs.TryGetValue(x.x.n, out int k) ? k : 0, by.TryGetValue(x.x.n, out var b) ? b.t.FullName + " " + T(b.ms) : ""));
+                    Directory.CreateDirectory(Bench.Folder); File.WriteAllText(Path.Combine(Bench.Folder, "StartupMods.tsv"), "# start\t" + processStart.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "\tto_menu_s\t" + T((DateTime.Now - processStart).TotalSeconds) + "\tgame_jobs_for_the_end_ms\t" + T(G(queued, "(the game)")) + "\nmod\tid\tall_ms\tpictures_sounds_texts_ms\town_class_ms\txml_patches_ms\tstatic_constructors_ms\tjobs_for_the_end_ms\tdefinitions\tslowest_constructor\n" + string.Join("\n", lines) + "\n");
+                }
+                catch (Exception e) { sb.AppendLine("  (the table of all mods couldn't be written: " + e.Message + ")"); }
                 if (Night.Active) Night.Write(Path.Combine(Night.Dir, $"mods_by_time_{DateTime.Now:HHmm}_{mods.Count}_mods.tsv"), "mod\tall_ms\tpictures_sounds_texts_ms\town_class_ms\txml_patches_ms\tstatic_constructors_ms\n" + string.Join("\n", rows.Select(x => $"{x.n}\t{Night.N(x.all, "0.0")}\t{Night.N(x.content, "0.0")}\t{Night.N(x.own, "0.0")}\t{Night.N(x.xml, "0.0")}\t{Night.N(x.statics, "0.0")}")) + "\n");
             }
             sb.AppendLine("  Garbage collector while loading: " + gcNote);

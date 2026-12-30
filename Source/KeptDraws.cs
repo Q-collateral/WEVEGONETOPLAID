@@ -83,7 +83,7 @@ namespace GoneToPlaid
 
         // ---------------- the squares ----------------
         sealed class Block { public int made, switches, used, n; public Array a; public int[] from, count; public SectionLayer[] ask; }      // ask[i]: a layer asked each time; null: a stretch of kept commands
-        sealed class Of { public Section[,] s; public int nx, nz, over, kept; public bool plain; public Block[] block; public int[] made; public bool[] noted; public readonly List<int> changed = new List<int>(); }
+        sealed class Of { public Section[,] s; public int nx, nz, over, kept; public bool plain; public Block[] block; public int[] made; public bool[] noted; public readonly List<int> changed = new List<int>(); public readonly HashSet<int> far = new HashSet<int>(); }
         static readonly ConditionalWeakTable<MapDrawer, Of> all = new ConditionalWeakTable<MapDrawer, Of>(); static MapDrawer lastD; static Of last;
         public static long pictures, looked, sent, made, asked, compared, wrong; public static bool Check; static int now; static string firstWrong = ""; public static void Zero() { pictures = looked = sent = made = asked = compared = wrong = 0; firstWrong = ""; }
         static int Hangs(Section s) { var b = Bounds(s); var c = s.CellRect; return Math.Max(0, Math.Max(Math.Max(c.minX - b.minX, b.maxX - c.maxX), Math.Max(c.minZ - b.minZ, b.maxZ - c.maxZ))); }
@@ -91,7 +91,7 @@ namespace GoneToPlaid
         {
             var s = Sections(d); if (s == null) return null; if (ReferenceEquals(d, lastD) && last.s == s) return last; if (all.TryGetValue(d, out var o) && o.s == s) { lastD = d; return last = o; } if (o != null) all.Remove(d);
             int nx = s.GetLength(0), nz = s.GetLength(1); o = new Of { s = s, nx = nx, nz = nz, block = new Block[nx * nz], made = new int[nx * nz], noted = new bool[nx * nz], plain = true };
-            bool one = false; foreach (var x in s) { if (x == null) return null; if (MapPieces.Bare(x)) { if (one) continue; one = true; MapPieces.Layers(x); } o.over = Math.Max(o.over, Hangs(x)); foreach (var l in Layers(x)) if (l is SectionLayer_Dynamic && !(l.GetType().Name is "SectionLayer_SunShadows" or "SectionLayer_EdgeShadows" && l.GetType().Assembly == typeof(Section).Assembly)) o.plain = false; }
+            bool one = false; foreach (var x in s) { if (x == null) return null; if (MapPieces.Bare(x)) { if (one) continue; one = true; MapPieces.Layers(x); } int hang = Hangs(x); if (hang > FarOver) o.far.Add(x.botLeft.x / Section.Size * nz + x.botLeft.z / Section.Size); else o.over = Math.Max(o.over, hang); foreach (var l in Layers(x)) if (l is SectionLayer_Dynamic && !(l.GetType().Name is "SectionLayer_SunShadows" or "SectionLayer_EdgeShadows" && l.GetType().Assembly == typeof(Section).Assembly)) o.plain = false; }
             all.Add(d, o); lastD = d; return last = o;
         }
         // a layer of this square was made anew (or given back)
@@ -106,7 +106,7 @@ namespace GoneToPlaid
         static bool Draw(MapDrawer d)
         {
             if (scoped() || capturing() != null || DebugViewSettings.drawSectionEdges || WorldComponent_GravshipController.GravshipRenderInProgess || !Crowd.OnMain) return false; var o = Get(d); if (o == null || !o.plain) return false; var map = MapOf(d); now++; pictures++;
-            lock (o.changed) { foreach (int i in o.changed) { o.noted[i] = false; o.over = Math.Max(o.over, Hangs(o.s[i / o.nz, i % o.nz])); } o.changed.Clear(); }
+            lock (o.changed) { foreach (int i in o.changed) { o.noted[i] = false; Hang(o, i); } o.changed.Clear(); } foreach (int i in o.far) o.over = Math.Max(o.over, Hangs(o.s[i / o.nz, i % o.nz]));
             var view = View(d); foreach (var l in Global(d)) if (l.Visible) { if (l.Dirty) { l.Regenerate(); l.RefreshSubMeshBounds(); } l.DrawLayer(); }
             var sun = SunView(map, view); int S = Section.Size, x0 = Math.Max(0, Math.Min(view.minX - o.over, sun.minX)) / S, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + o.over, sun.maxX) / S), z0 = Math.Max(0, Math.Min(view.minZ - o.over, sun.minZ)) / S, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + o.over, sun.maxZ) / S); int sw = Switches();
             // first pass: what is to be done with each square (1: send its block, 2: the game's way, and keep it, 3: something in it is to be made first, 0: only shadows reaching into the view)
@@ -120,6 +120,24 @@ namespace GoneToPlaid
             if (o.kept > 400 && now % 600 == 0) for (int i = 0; i < o.block.Length; i++) if (o.block[i] != null && now - o.block[i].used > 600) { o.block[i] = null; o.kept--; }
             return true;
         }
+        // ---------------- only the squares near the view ----------------
+        // The game asks every square of the map in every picture whether its shadows reach into the view: 94,000 squares on a map of 1300 x 1300 with 16 floors, 10 ms. What a square draws and what its shadows need to be drawn
+        // depends on where it lies, so the squares that come into question are known without asking. In their order each is drawn by the game's own code. This is for maps whose drawing other mods change too (the pieces above stay out of the way there).
+        static string nearProblem = ""; static int nearLook; static bool nearOk; public static long nearPictures, nearSquares; public static bool NearOff; static readonly List<int> near = new List<int>();
+        static bool Alone(MethodBase m) { var i = m == null ? null : Harmony.GetPatchInfo(m); if (m == null) return false; if (i == null) return true; foreach (var p in i.Transpilers) if (!Optimizations.IsMine(p.owner)) return false; foreach (var p in i.Prefixes) if (!Optimizations.IsMine(p.owner) && p.PatchMethod.ReturnType == typeof(bool)) return false; return true; }
+        static bool Untouched(MethodBase m) { var i = m == null ? null : Harmony.GetPatchInfo(m); return m != null && (i == null || i.Owners.All(Optimizations.IsMine)); }
+        static bool Nearby(MapDrawer d)
+        {
+            if (NearOff || WorldComponent_GravshipController.GravshipRenderInProgess || !Crowd.OnMain) return false; var o = Get(d); if (o == null || !o.plain) return false;
+            if (nearLook-- <= 0) { nearLook = 3000; nearOk = Alone(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh))) && Alone(AccessTools.Method(typeof(Section), nameof(Section.DrawDynamicSections))) && Untouched(AccessTools.Method(typeof(Section).Assembly.GetType("Verse.SectionLayer_SunShadows") ?? typeof(Section).Assembly.GetType("RimWorld.SectionLayer_SunShadows"), "ShouldDrawDynamic")) && Untouched(AccessTools.Method(typeof(Section).Assembly.GetType("Verse.SectionLayer_EdgeShadows") ?? typeof(Section).Assembly.GetType("RimWorld.SectionLayer_EdgeShadows"), "ShouldDrawDynamic")); } if (!nearOk) return false;
+            lock (o.changed) { foreach (int i in o.changed) { o.noted[i] = false; Hang(o, i); } o.changed.Clear(); }
+            var map = MapOf(d); var view = View(d); foreach (var l in Global(d)) if (l.Visible) { if (l.Dirty) { l.Regenerate(); l.RefreshSubMeshBounds(); } l.DrawLayer(); }
+            var sun = SunView(map, view); int S = Section.Size, x0 = Math.Max(0, Math.Min(view.minX - o.over, sun.minX)) / S, x1 = Math.Min(o.nx - 1, Math.Max(view.maxX + o.over, sun.maxX) / S), z0 = Math.Max(0, Math.Min(view.minZ - o.over, sun.minZ)) / S, z1 = Math.Min(o.nz - 1, Math.Max(view.maxZ + o.over, sun.maxZ) / S);
+            near.Clear(); for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) near.Add(x * o.nz + z); if (o.far.Count > 0) { int n = near.Count; foreach (int i in o.far) { int x = i / o.nz, z = i % o.nz; if ((x < x0 || x > x1 || z < z0 || z > z1) && view.Overlaps(Bounds(o.s[x, z]))) near.Add(i); } if (near.Count > n) near.Sort(); }
+            nearPictures++; nearSquares += near.Count; for (int k = 0; k < near.Count; k++) { int i = near[k]; var s = o.s[i / o.nz, i % o.nz]; if (view.Overlaps(Bounds(s))) s.DrawSection(); else s.DrawDynamicSections(view); } return true;
+        }
+        // how far the things of a square hang over its edge. A square that was never made has no real place yet: these are few or many, but each is looked at by itself
+        const int FarOver = 64; static void Hang(Of o, int i) { int h = Hangs(o.s[i / o.nz, i % o.nz]); if (h > FarOver) o.far.Add(i); else { o.over = Math.Max(o.over, h); if (o.far.Count > 0) o.far.Remove(i); } }
         static readonly List<(int from, int n, SectionLayer ask)> parts = new List<(int, int, SectionLayer)>();
         static Block Make(Section s, int version, int sw)
         {
@@ -152,6 +170,7 @@ namespace GoneToPlaid
             static bool Prepare() => Mine;
             static bool Prefix(MapDrawer __instance)
             {
+                if (!MapWork.Has(MapWork.Blocks) && !ModCompat.Small(MapOf(__instance))) { if (nearProblem != "") return true; try { return !Nearby(__instance); } catch (Exception e) { nearProblem = e.Message; Log.Warning("[Gone to Plaid] Only the map's squares near the view: off, the game looks at all of them. " + e); return true; } }
                 if (!MapWork.Has(MapWork.Blocks) || problem != "" || ModCompat.Small(MapOf(__instance))) return true; try { return !Draw(__instance); } catch (Exception e) { problem = e.Message; MapWork.Fail("the map's kept draw commands", e); return false; }
             }
         }

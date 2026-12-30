@@ -46,9 +46,16 @@ namespace GoneToPlaid
         [ThreadStatic] static Later later;
         static bool Patchy(object __instance, Map __0, IntVec3 __1, BiomeDef __2, float __3, ref TerrainDef __result) { var l = later; if (l == null) return true; if (l.n == l.list.Length) Array.Resize(ref l.list, l.n * 2); ref var t = ref l.list[l.n++]; t.i = l.now; t.fert = __3; t.biome = __2; if (!ReferenceEquals(__2, l.last)) { l.last = __2; if (!l.biomes.Contains(__2)) l.biomes.Add(__2); } if (l.self == null) { l.self = __instance; l.map = __0; } else if (l.self != __instance || l.map != __0) l.several = true; __result = null; return false; }
 
+        // for previews of maps with floors (PreviewRows)
+        static AccessTools.FieldRef<object, object> formOf; static MethodInfo biomeGrid;
+        internal static bool InRows => inside && !stopped && !Off; internal static bool IsLandform(TileMutatorWorker w) => inside && w != null && w.GetType() == tpm.DeclaringType;
+        // does this landform say which biome is where? (then there is more than one, and that is worked out for the whole map)
+        internal static bool Biomes(TileMutatorWorker w) { try { if (formOf == null) { var f = AccessTools.Field(w.GetType(), "Landform"); biomeGrid = AccessTools.PropertyGetter(f.FieldType, "OutputBiomeGrid"); formOf = AccessTools.FieldRefAccess<object, object>(f); } var l = formOf(w); return l != null && (biomeGrid == null || biomeGrid.Invoke(l, null) != null); } catch (Exception) { return true; } }
+
+        // zs: the rows that are worked out, in order. All of them, but for a preview only those somebody sees. Tiles are counted column by column within these rows
         public static void Buffered<T>(object self, IntVec3 size, Func<IntVec3, T> f, Action<IntVec3, T> put)
         {
-            int w = size.x, h = size.z, n = w * h; var v = new T[n]; bool done = false;
+            int w = size.x; var zs = PreviewRows.Lines(w, size.z); int h = zs != null ? zs.Length : size.z, n = w * h; if (zs == null) { zs = new int[h]; for (int z = 0; z < h; z++) zs[z] = z; } var v = new T[n]; bool done = false;
             if (Making.OnHere && !Making.OffHere && !Off && !stopped && n >= 10000)
             {
                 if (!Known(f, out string no)) why = no;
@@ -57,29 +64,29 @@ namespace GoneToPlaid
                     var sw = Stopwatch.StartNew(); _ = MapGenerator.Elevation; _ = MapGenerator.Fertility; _ = MapGenerator.Caves;      // (made when they are asked for the first time)
                     try
                     {
-                        v[0] = f(IntVec3.Zero); var notes = new List<Later>(); WorkScheduler.For(w, 1, (a, b) =>
+                        v[0] = f(new IntVec3(0, 0, zs[0])); var notes = new List<Later>(); WorkScheduler.For(w, 1, (a, b) =>
                         {
-                            var mine = new Later(); later = mine; try { for (int x = a; x < b; x++) for (int z = 0, i = x * h; z < h; z++, i++) { if (i == 0) continue; mine.now = i; v[i] = f(new IntVec3(x, 0, z)); } } finally { later = null; } if (mine.n > 0) lock (notes) notes.Add(mine);
+                            var mine = new Later(); later = mine; try { for (int x = a; x < b; x++) for (int z = 0, i = x * h; z < h; z++, i++) { if (i == 0) continue; mine.now = i; v[i] = f(new IntVec3(x, 0, zs[z])); } } finally { later = null; } if (mine.n > 0) lock (notes) notes.Add(mine);
                         });
-                        done = true; if (notes.Count > 0) { notes.Sort((p, q) => p.list[0].i.CompareTo(q.list[0].i)); Patches(notes, (TerrainDef[])(object)v, w, h); }
+                        done = true; if (notes.Count > 0) { notes.Sort((p, q) => p.list[0].i.CompareTo(q.list[0].i)); Patches(notes, (TerrainDef[])(object)v, w, h, zs); }
                         // the same function again for a few of them
-                        for (int k = 0; k < 24; k++) { int i = (int)((uint)(k * 7919 + 13) * 2654435761u % (uint)n); var g = f(new IntVec3(i / h, 0, i % h)); asked++; if (!EqualityComparer<T>.Default.Equals(g, v[i])) { wrong++; stopped = true; done = false; why = "asked twice it gave two answers"; Log.Warning($"[Gone to Plaid] Landforms on all cores: at {i / h}, {i % h} {v[i]} instead of {g}. Geological Landforms works them out itself from now on."); break; } }
+                        for (int k = 0; k < 24; k++) { int i = (int)((uint)(k * 7919 + 13) * 2654435761u % (uint)n); var g = f(new IntVec3(i / h, 0, zs[i % h])); asked++; if (!EqualityComparer<T>.Default.Equals(g, v[i])) { wrong++; stopped = true; done = false; why = "asked twice it gave two answers"; Log.Warning($"[Gone to Plaid] Landforms on all cores: at {i / h}, {i % h} {v[i]} instead of {g}. Geological Landforms works them out itself from now on."); break; } }
                     }
                     catch (Exception e) { done = false; stopped = true; why = (e.InnerException ?? e).Message; Log.Warning("[Gone to Plaid] Landforms on all cores: " + e + "\nGeological Landforms works them out itself from now on."); }
                     if (done) { atOnce += n; ms += sw.Elapsed.TotalMilliseconds; }
                 }
             }
-            if (!done) { singles += n; for (int x = 0, i = 0; x < w; x++) for (int z = 0; z < h; z++) v[i++] = f(new IntVec3(x, 0, z)); }
-            for (int x = 0, i = 0; x < w; x++) for (int z = 0; z < h; z++) put(new IntVec3(x, 0, z), v[i++]);
+            if (!done) { singles += n; for (int x = 0, i = 0; x < w; x++) for (int z = 0; z < h; z++) v[i++] = f(new IntVec3(x, 0, zs[z])); }
+            for (int x = 0, i = 0; x < w; x++) for (int z = 0; z < h; z++) put(new IntVec3(x, 0, zs[z]), v[i++]);
         }
 
         // ------------------------------------------------------------------------------------------------------------
         // Ground in patches (TpmTerrainAt): the first one of the biome's makers of patches that has something for this tile.
         static readonly AccessTools.FieldRef<TerrainPatchMaker, Verse.Noise.ModuleBase> NoiseOf = AccessTools.FieldRefAccess<TerrainPatchMaker, Verse.Noise.ModuleBase>("noise"); static bool lookedMakers, othersMakers;
-        static unsafe void Patches(List<Later> notes, TerrainDef[] v, int w, int h)
+        static unsafe void Patches(List<Later> notes, TerrainDef[] v, int w, int h, int[] zs)
         {
             int n = 0; foreach (var l in notes) n += l.n; var all = new Tile_[n]; { int at = 0; foreach (var l in notes) { Array.Copy(l.list, 0, all, at, l.n); at += l.n; } } patchy += n; var self = notes[0].self; var map = notes[0].map; var biomes = notes.SelectMany(l => l.biomes).Distinct().ToList(); var makers = biomes.SelectMany(b => b.terrainPatchMakers).Distinct().ToList();
-            void Game(int k) { ref var t = ref all[k]; if (askPatch(self, map, new IntVec3(t.i / h, 0, t.i % h), t.biome, t.fert) is { } got) v[t.i] = got; } if (notes.Any(l => l.several || l.self != self || l.map != map)) throw new Exception("two landforms at once");
+            void Game(int k) { ref var t = ref all[k]; if (askPatch(self, map, new IntVec3(t.i / h, 0, zs[t.i % h]), t.biome, t.fert) is { } got) v[t.i] = got; } if (notes.Any(l => l.several || l.self != self || l.map != map)) throw new Exception("two landforms at once");
             if (!lookedMakers) { lookedMakers = true; othersMakers = Optimizations.OthersPatch(AccessTools.Method(typeof(TerrainPatchMaker), nameof(TerrainPatchMaker.TerrainAt))); }
             if (othersMakers || makers.Any(m => m.minSize > 0)) { why = othersMakers ? "another mod changes ground in patches" : "patches of a smallest size"; for (int k = 0; k < n; k++) Game(k); return; }
             var mutators = map.TileInfo.Mutators.ToList(); if (mutators.Any(m => m.preventPatches)) return; bool noPonds = mutators.Any(m => m.preventsPondGeneration);
@@ -91,7 +98,7 @@ namespace GoneToPlaid
                 {
                     if (!Noise(x, 0)) { why = "the noise of the patches isn't known"; for (; from < open.Length; from++) Game(open[from]); return; }
                     // most of the map asks: row by row, many tiles at a time
-                    float[] t = null; if (NoiseWide.On && open.Length - from > w * h / 4 && Making.NoiseBands.Plain(x, 0)) { t = GC.AllocateUninitializedArray<float>(w * h); WorkScheduler.For(h, 1, (a, b) => { fixed (float* o = t) for (int z = a; z < b; z++) NoiseWide.Row(x, 0, z, w, o + z * w); }); } tables[m] = t;
+                    float[] t = null; if (NoiseWide.On && open.Length - from > w * h / 4 && Making.NoiseBands.Plain(x, 0)) { t = GC.AllocateUninitializedArray<float>(w * h); WorkScheduler.For(h, 1, (a, b) => { fixed (float* o = t) for (int z = a; z < b; z++) NoiseWide.Row(x, 0, zs[z], w, o + z * w); }); } tables[m] = t;
                 }
                 var kinds = sorts.ToDictionary(k => k.Key, k => k.Value.Select(m => tables.TryGetValue(m, out var t) ? t : null).ToArray()); var ready = sorts.ToDictionary(k => k.Key, k => k.Value.Select(m => tables.ContainsKey(m)).ToArray());
                 var missing = new List<(int first, List<int> l)>(); int start = from; WorkScheduler.For(open.Length - start, 512, (a, b) =>
@@ -101,7 +108,7 @@ namespace GoneToPlaid
                         int k = open[start + q]; ref var t = ref all[k]; int x = t.i / h, z = t.i % h; float fert = t.fert; if (!ReferenceEquals(t.biome, was)) { was = t.biome; ms = sorts[was]; ts = kinds[was]; rs = ready[was]; } TerrainDef got = null; bool can = true; for (int j = 0; j < ms.Length; j++)
                         {
                             var m = ms[j]; if (fert < m.minFertility || fert > m.maxFertility) continue; if (!rs[j]) { can = false; break; }
-                            got = TerrainThreshold.TerrainAtValue(m.thresholds, ts[j] != null ? ts[j][z * w + x] : NoiseOf(m).GetValue(new IntVec3(x, 0, z))); if (got != null) break;
+                            got = TerrainThreshold.TerrainAtValue(m.thresholds, ts[j] != null ? ts[j][z * w + x] : NoiseOf(m).GetValue(new IntVec3(x, 0, zs[z]))); if (got != null) break;
                         }
                         if (!can) (no ??= new List<int>()).Add(k); else if (got != null) v[t.i] = got;
                     }

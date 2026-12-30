@@ -3,7 +3,7 @@
   <name>WE'VE GONE TO PLAID!!!</name>
   <author>WE'VE GONE TO PLAID!!!</author>
   <packageId>wevegone.toplaid</packageId>
-  <modVersion IgnoreIfNoMatchingField="True">0.9.4.4</modVersion>
+  <modVersion IgnoreIfNoMatchingField="True">0.9.4.7</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -99,18 +99,20 @@ New map: the most it took while making it. The others: at the end of the test. L
 
 &lt;size=18&gt;&lt;b&gt;OTHER MODS&lt;/b&gt;&lt;/size&gt;
 
-&lt;b&gt;All other mods still count as "in testing".&lt;/b&gt; The code of more than 300 of them was looked at and this mod was adjusted to them, but they haven't been played with for long enough. The list:
+&lt;b&gt;More than 100 mods are compatible.&lt;/b&gt; About 200 more are still in testing. The list:
 https://github.com/Q-collateral/WEVEGONETOPLAID/blob/main/COMPATIBILITY.md
 
 A window at the main menu shows your mods in three colors:
- -  &lt;b&gt;Blue:&lt;/b&gt; compatible
- -  &lt;b&gt;Yellow:&lt;/b&gt; in testing, problems are possible
  -  &lt;b&gt;Red:&lt;/b&gt; not tested or not compatible
+ -  &lt;b&gt;Yellow:&lt;/b&gt; in testing, problems are possible
+ -  &lt;b&gt;Blue:&lt;/b&gt; compatible
+A blue mod can go back to yellow after it is updated.
 
 What you can do there:
- -  &lt;b&gt;OK:&lt;/b&gt; play with all of them. You are only asked again about new ones.
+ -  &lt;b&gt;OK:&lt;/b&gt; play with all of them.
+ -  &lt;b&gt;Keep only compatible:&lt;/b&gt; this mod and the blue ones stay on, all others go off.
  -  &lt;b&gt;Turn this mod off:&lt;/b&gt; all your other mods stay on.
- -  &lt;b&gt;Make mod list:&lt;/b&gt; writes a file that you can send in on GitHub, so your mods can be tested. The window shows where it is.
+ -  &lt;b&gt;Make mod list:&lt;/b&gt; writes a file that you can send in on GitHub, so your mods can be tested.
 
 
 &lt;size=18&gt;&lt;b&gt;WHAT YOU WILL NOTICE&lt;/b&gt;&lt;/size&gt;

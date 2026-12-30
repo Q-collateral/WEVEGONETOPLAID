@@ -17,11 +17,11 @@ namespace GoneToPlaid
     // seed, a few steps that could all be undone, so that every tile comes exactly once. Eight at a time, the next few hundred ahead. The whole list is only made if somebody asks for the whole list, and thrown away when the map is ready.
     public static unsafe class TileOrder
     {
-        public static bool Off; public static long asked, worked, listsMade, listsDropped, bytesSaved; const int Ahead = 256;
+        public static bool Off; public static long asked, worked, listsMade, listsDropped, bytesSaved, droppedInPlay; public static string madeBy = ""; const int Ahead = 256;
         sealed class Strip { public int from = -1, n; public int[] tile = new int[Ahead]; }
         public sealed class Order
         {
-            internal int n, w, h; readonly uint[] key = new uint[Rounds]; const int Rounds = 4; const uint M1 = 0x9E3779B1u, M2 = 0x85EBCA77u; readonly Strip[] strips = { new Strip(), new Strip(), new Strip(), new Strip(), new Strip(), new Strip() }; int last, turn, single = -2; readonly int run;
+            internal int n, w, h, dropped = int.MinValue; readonly uint[] key = new uint[Rounds]; const int Rounds = 4; const uint M1 = 0x9E3779B1u, M2 = 0x85EBCA77u; readonly Strip[] strips = { new Strip(), new Strip(), new Strip(), new Strip(), new Strip(), new Strip() }; int last, turn, single = -2; readonly int run;
             // run: up to eight tiles that lie side by side in a row come one after the other (the rows are moved by an amount that is the same for eight columns). Everything the game keeps for a tile lies in rows, so eight tiles share a piece of memory
             // instead of waiting for eight. Every tile still comes once in each round. The list for making a map (GetAll) keeps single tiles, so that the same seed gives the same map as before.
             public Order(int width, int height, int seed, bool runs = true)
@@ -72,13 +72,23 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
         {
             if (ReferenceEquals(o, lastFor)) return lastOrder; if (!orders.TryGetValue(o, out var x)) { var m = o.map; x = new Order(m.Size.x, m.Size.z, Seed(m)); orders.Add(o, x); bytesSaved += m.Area * 12L; } lastFor = o; lastOrder = x; return x;
         }
-        public static void Forget() { lastFor = null; lastOrder = null; Patch_Gas.order = null; GasFast.Forget(); }
+        public static void Forget() { lastFor = null; lastOrder = null; Patch_Gas.order = null; GasFast.Forget(); TurretFloors.Forget(); TurretsWait.Forget(); }
         static int Seed(Map m) => Find.World.info.Seed ^ m.Tile.GetHashCode();
-        static bool looked, others; public static bool On { get { if (Off || !(PlaidMod.Settings?.speedMaking ?? false)) return false; if (!looked) { looked = true; foreach (var n in new[] { "Get", "GetAll", "CreateListIfShould" }) others |= Optimizations.OthersPatch(AccessTools.Method(typeof(MapCellsInRandomOrder), n)); } return !others; } }
+        static bool looked, others; public static bool On { get { if (Off || !(PlaidMod.Settings?.speedMaking ?? false)) return false; if (!looked) { looked = true; foreach (var n in new[] { "Get", "GetAll", "CreateListIfShould" }) others |= Optimizations.OthersPatch(AccessTools.Method(typeof(MapCellsInRandomOrder), n), ModCompat.For.Order); } return !others; } }
         internal static bool Fits(Map m) => m.Size.y == 1 && m.Size.x < 65536 && m.Size.z < 65536;
         static bool Main => Environment.CurrentManagedThreadId == SpeedCaches.mainThread;
         static IntVec3 Tile(MapCellsInRandomOrder o, int i) { if (!Main) { var y = orders.TryGetValue(o, out var k) ? k : null; if (y == null) lock (orders) y = Of(o); return At(y.One(i)); } var x = Of(o); return At(x.At(i)); }
         static IntVec3 At(int t) => new IntVec3(t & 0xffff, 0, t >>> 16);
+
+        // Somebody asked for the whole list during play (a quest that looks for a clear area, a landform's list of open tiles). It would stay for as long as the map lives, 12 bytes a tile, 325 MB on a map of 1300 x 20,832. Whoever has it keeps
+        // it as long as he needs it; the map lets go of it, once a day at most, so that somebody who asks again and again doesn't have it made each time. (Until 30 December gas and weather took the game's own way as long as there was one: gas
+        // alone 26 ms a tick on that map.)
+        internal static void LetGo(Map m)
+        {
+            var o = m.cellsInRandomOrder; if (o == null || o.randomizedCells == null || !On || !Fits(m) || Current.ProgramState != ProgramState.Playing || ReferenceEquals(m, MapGenerator.mapBeingGenerated)) return;
+            var x = Of(o); int t = GenTicks.TicksGame; if (x.dropped != int.MinValue && t >= x.dropped && t - x.dropped < 60000) return; x.dropped = t; o.randomizedCells = null; droppedInPlay++;
+        }
+        static void Who() { try { if (madeBy != "" || Current.ProgramState != ProgramState.Playing || MapGenerator.mapBeingGenerated != null) return; var l = new List<string>(); foreach (var f in new System.Diagnostics.StackTrace(2, false).GetFrames()) { var m = f.GetMethod(); var t = m?.DeclaringType; if (t == null || t == typeof(MapCellsInRandomOrder) || t.Namespace == "GoneToPlaid" || t.Namespace == "HarmonyLib") continue; l.Add(t.Name + "." + m.Name); if (l.Count == 4) break; } madeBy = l.Count == 0 ? "somebody" : string.Join(" < ", l); Log.Message("[Gone to Plaid] The whole random order of a map's tiles was asked for during play (" + madeBy + "); it is let go of again."); } catch { madeBy = "somebody"; } }
 
         [HarmonyPatch(typeof(MapCellsInRandomOrder), nameof(MapCellsInRandomOrder.Get))]
         static class Patch_Get { static bool Prefix(MapCellsInRandomOrder __instance, int __0, ref IntVec3 __result) { if (!On || !Fits(__instance.map)) return true; if ((uint)__0 >= (uint)__instance.map.Area) return true; __result = Tile(__instance, __0); return false; } }
@@ -87,7 +97,7 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
         {
             static bool Prefix(MapCellsInRandomOrder __instance)
             {
-                if (__instance.randomizedCells != null || !On || !Fits(__instance.map)) return true; var x = Of(__instance); int n = x.n; var l = new List<IntVec3>(n); System.Runtime.InteropServices.CollectionsMarshal.SetCount(l, n);
+                if (__instance.randomizedCells != null || !On || !Fits(__instance.map)) return true; Who(); var x = Of(__instance); int n = x.n; var l = new List<IntVec3>(n); System.Runtime.InteropServices.CollectionsMarshal.SetCount(l, n);
                 var plain = new Order(x.w, x.h, Seed(__instance.map), false);
                 WorkScheduler.For(n, 16384, (a, b) => { int* t = stackalloc int[256]; var to = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(l); for (int i = a; i < b; i += 256) { int c = Math.Min(256, b - i); plain.Some(i, c, t); for (int k = 0; k < c; k++) to[i + k] = At(t[k]); } }); __instance.randomizedCells = l; listsMade++; return false;
             }
@@ -101,7 +111,7 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
         static class Patch_Gas
         {
             internal static MapCellsInRandomOrder order; static readonly List<IntVec3> nothing = new List<IntVec3>();
-            static List<IntVec3> All(MapCellsInRandomOrder o) { if (!On || !Fits(o.map) || o.randomizedCells != null) { order = null; return o.GetAll(); } order = o; return nothing; }
+            static List<IntVec3> All(MapCellsInRandomOrder o) { if (!On || !Fits(o.map)) { order = null; return o.GetAll(); } order = o; return nothing; }
             static IntVec3 One(List<IntVec3> l, int i) => order == null || !ReferenceEquals(l, nothing) ? l[i] : Tile(order, i);
             static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
             {
@@ -110,6 +120,6 @@ var k0 = Vector256.Create(key[0]); var k1 = Vector256.Create(key[1]); var k2 = V
             }
         }
         public static void Zero() { asked = worked = listsMade = listsDropped = 0; }
-        public static string Report() => $"random order of the tiles: {asked:N0} asked for, {worked:N0} worked out; whole lists made {listsMade}, thrown away {listsDropped}; memory not needed {bytesSaved / 1048576.0:0.0} MB";
+        public static string Report() => $"random order of the tiles: {asked:N0} asked for, {worked:N0} worked out; whole lists made {listsMade}, thrown away {listsDropped}, let go of during play {droppedInPlay}{(madeBy == "" ? "" : " (" + madeBy + ")")}; memory not needed {bytesSaved / 1048576.0:0.0} MB";
     }
 }

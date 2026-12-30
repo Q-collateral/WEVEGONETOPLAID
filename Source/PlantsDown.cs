@@ -103,7 +103,7 @@ namespace GoneToPlaid
             // whose turn it is when; and everybody else who wants to know
             var turns = new TickList[nd]; for (int k = 0; k < nd; k++) if (amount[k] > 0) for (int q = 0; q < n; q++) if (kind[q] == k) { turns[k] = tm.TickListFor(all[from + q]); break; } foreach (var l in turns.Where(x => x != null).Distinct()) { var to = l.thingsToRegister; int c = 0; for (int k = 0; k < nd; k++) if (ReferenceEquals(turns[k], l)) c += amount[k]; to.EnsureCapacity(to.Count + c); for (int q = 0; q < n; q++) if (ReferenceEquals(turns[kind[q]], l)) to.Add(all[from + q]); }
             for (int k = 0; k < nd; k++) if (amount[k] > 0) Find.HiddenItemsManager.SetDiscovered(ds[k]); if (some) PlantsOwn.Say(m, all, from, n, kind, own); WeatherTiles.CameAll(m, tile, n); MapChanges.CameAll(m, tile, n); if (HivesFast.Listening) for (int q = 0; q < n; q++) HivesFast.Heard(m, all[from + q]); if (MapSearch.On) for (int q = 0; q < n; q++) MapSearch.Came(all[from + q]);
-            if (cameOf(m.events) != null) for (int q = 0; q < n; q++) m.events.Notify_ThingSpawned(all[from + q]); if (playing) for (int q = 0; q < n; q++) ((Plant)all[from + q]).CheckMakeLeafless(); placed += n; bulk += n; walk = null; doors = null; if (Verify) CheckDown(m, all, from, n); return true;
+            if (cameOf(m.events) != null) for (int q = 0; q < n; q++) m.events.Notify_ThingSpawned(all[from + q]); if (playing) for (int q = 0; q < n; q++) ((Plant)all[from + q]).CheckMakeLeafless(); Tally(all, from, n); placed += n; bulk += n; walk = null; doors = null; if (Verify) CheckDown(m, all, from, n); return true;
         }
         static bool Flushed() => todos != 0;
 

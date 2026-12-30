@@ -31,13 +31,13 @@ using Verse;
 
 namespace GoneToPlaid
 {
-    public static unsafe class VehicleRoom
+    public static unsafe partial class VehicleRoom
     {
         public const string Id = "wevegone.toplaid.vehicles"; static bool put; public static bool Off; public static string Problem = "";
         public static long From = 300 * 300;                                                    // tiles from which the sums are left out
         public static long kinds, made, spared, own, straight, zeroed, freed; static readonly HashSet<string> which = new HashSet<string>();
-        public static void Zero() { kinds = made = spared = own = straight = zeroed = freed = 0; which.Clear(); }
-        public static string Report() => !put ? Problem == "" ? "" : "vehicles left as they are: " + Problem : $"vehicles: {kinds:N0} kinds known, {made:N0} looked for a way{(which.Count > 0 ? " (" + string.Join(", ", which) + ")" : "")}, {spared / 1048576.0 / 1024:0.0} GB not kept, {own:N0} maps of costs, {zeroed:N0} notes of searches";
+        public static void Zero() { kinds = made = spared = own = straight = zeroed = freed = 0; joined = kept = quick = quickTiles = 0; quickMs = 0; VehicleAreas.Zero(); which.Clear(); }
+        public static string Report() => !put ? Problem == "" ? "" : "vehicles left as they are: " + Problem : $"vehicles: {kinds:N0} kinds known, {made:N0} looked for a way{(which.Count > 0 ? " (" + string.Join(", ", which) + ")" : "")}, {spared / 1048576.0 / 1024:0.0} GB not kept, {own:N0} maps of costs, {zeroed:N0} notes of searches{CostReport()}";
 
         static FieldInfo finders, pathing, costs, defOf; static ConstructorInfo impl; static MethodInfo gridOf, indexOf;
         static AccessTools.FieldRef<object, NativeArray<int>> grid;
@@ -57,7 +57,7 @@ namespace GoneToPlaid
                 h.Patch(M(man, "CreatePathFinders"), prefix: H(nameof(NoneYet), Priority.First));
                 foreach (var n in new[] { "FindPath", "RequestPath" }) h.Patch(M(man, n), prefix: H(nameof(Now), Priority.First + 100));
                 var notify = AccessTools.GetDeclaredMethods(man).FirstOrDefault(m => m.Name.EndsWith("NotifyWritingToGrid")) ?? throw new Exception("NotifyWritingToGrid not found"); h.Patch(notify, transpiler: H(nameof(PassOver))); h.Patch(M(man, "Dispose"), transpiler: H(nameof(PassOver)));
-                h.Patch(AccessTools.GetDeclaredConstructors(cost, false).Single(), transpiler: H(nameof(ZerosFirst))); h.Patch(M(cost, "RecalculateAllPerceivedPathCosts"), prefix: H(nameof(OwnFirst), Priority.First));
+                h.Patch(AccessTools.GetDeclaredConstructors(cost, false).Single(), transpiler: H(nameof(ZerosFirst))); h.Patch(M(cost, "RecalculateAllPerceivedPathCosts"), prefix: H(nameof(OwnFirst), Priority.First), postfix: H(nameof(AllDone)));
                 // 2. no sums over the whole map
                 h.Patch(AccessTools.GetDeclaredConstructors(table, false).Single(), transpiler: H(nameof(NoRoom)));
                 foreach (var n in new[] { "get_Table", "get_BlockTable" }) h.Patch(M(table, n), transpiler: H(nameof(TheCosts))); h.Patch(M(table, "Recalculate"), transpiler: H(nameof(NothingToAdd))); h.Patch(M(table, "ScheduleRecalculate"), transpiler: H(nameof(NothingToAdd)));
@@ -66,6 +66,7 @@ namespace GoneToPlaid
                 h.Patch(AccessTools.GetDeclaredConstructors(notes, false).Single(c => c.GetParameters().Length > 0), transpiler: H(nameof(OnlyWhereUsed))); h.Patch(M(notes, "Dispose"), transpiler: H(nameof(GiveBack))); put = true;
             }
             catch (Exception e) { Problem = (e.InnerException ?? e).Message; try { h.UnpatchAll(Id); } catch { } Log.Warning("[Gone to Plaid] Vehicle Framework looks different than expected and is left as it is: " + Problem); }
+            if (put) InstallCosts(); VehicleAreas.Install();
         }
         static readonly MethodInfo[] Patches = { AccessTools.Method(typeof(VehicleRoom), nameof(Room)), AccessTools.Method(typeof(VehicleRoom), nameof(Blocked)), AccessTools.Method(typeof(VehicleRoom), nameof(BlockedTurned)), AccessTools.Method(typeof(VehicleRoom), nameof(Sum)) };
 
@@ -88,7 +89,7 @@ namespace GoneToPlaid
 
         // ---- a map of zeros for all who have no costs of their own yet
         sealed class Block { public readonly IntPtr at; public Block(long bytes) { at = (IntPtr)NativeMemory.AllocZeroed((nuint)bytes); } ~Block() { NativeMemory.Free((void*)at); Interlocked.Increment(ref freed); } }
-        sealed class Holds { public Block zeros, own; }
+        sealed class Holds { public Block zeros, own; public Costs with; }
         static readonly ConditionalWeakTable<object, Holds> holds = new ConditionalWeakTable<object, Holds>(); static readonly Dictionary<int, System.WeakReference<Block>> zeros = new Dictionary<int, System.WeakReference<Block>>();
         static class Over<T> where T : struct { [UnsafeAccessor(UnsafeAccessorKind.Constructor)] public static extern NativeArray<T> New(void* at, int length, Allocator allocator, bool owns); }
         public static NativeArray<int> Zeros(int length, Allocator a, NativeArrayOptions o, object grid)
@@ -102,10 +103,10 @@ namespace GoneToPlaid
         }
         static bool Makes(CodeInstruction c, Type of) => c.opcode == OpCodes.Newobj && c.operand is ConstructorInfo k && k.DeclaringType == typeof(NativeArray<>).MakeGenericType(of) && k.GetParameters().Length == 3 && k.GetParameters()[0].ParameterType == typeof(int);
         // its own from now on. (Same length: whoever reads at this moment gets a zero from the one or from the other)
-        static void OwnFirst(object __instance) => Own(__instance);
+        static bool OwnFirst(object __instance) { Own(__instance); return !Together(__instance); }
         static void Own(object g)
         {
-            if (g == null || !holds.TryGetValue(g, out var h) || h.own != null) return; lock (h) { if (h.own != null) return; ref var a = ref grid(g); var b = new Block(a.Length * 4L); a = Over<int>.New((void*)b.at, a.Length, Allocator.Persistent, false); h.own = b; own++; spared -= a.Length * 4L; }
+            if (g == null || !holds.TryGetValue(g, out var h) || h.own != null) return; lock (h) { if (h.own != null) return; ref var a = ref grid(g); var c = Same(g, a.Length); var b = c?.at ?? new Block(a.Length * 4L); a = Over<int>.New((void*)b.at, a.Length, Allocator.Persistent, false); h.with = c; h.own = b; if (c == null || c.grids.Count == 1) { own++; spared -= a.Length * 4L; } }
         }
 
         // ---- 2. no sums over the whole map
